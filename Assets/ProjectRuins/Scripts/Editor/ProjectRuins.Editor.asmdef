@@ -1,0 +1,6 @@
+{
+    "name": "ProjectRuins.Editor",
+    "rootNamespace": "ProjectRuins.Editor",
+    "references": ["ProjectRuins.Runtime", "ProjectRuins.Simulation"],
+    "includePlatforms": ["Editor"]
+}

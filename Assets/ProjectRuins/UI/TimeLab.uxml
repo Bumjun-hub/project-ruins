@@ -1,0 +1,41 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="TimeLab.uss" />
+    <ui:VisualElement class="lab" picking-mode="Ignore">
+        <ui:VisualElement class="row header">
+            <ui:VisualElement class="row emblem">
+                <ui:VisualElement class="bar high" />
+                <ui:VisualElement class="bar medium" />
+                <ui:VisualElement class="bar low" />
+            </ui:VisualElement>
+            <ui:Label text="PROJECT RUINS" class="brand" />
+            <ui:VisualElement class="separator" />
+            <ui:Label text="TIME LAB" class="caption" />
+            <ui:VisualElement class="space" />
+            <ui:VisualElement name="indicator" />
+            <ui:Label name="status" class="caption" text="PAUSED" />
+        </ui:VisualElement>
+        <ui:VisualElement class="console">
+            <ui:VisualElement class="row controls">
+                <ui:Label text="YEAR" class="caption" />
+                <ui:Label name="year" text="0.00" />
+                <ui:Button name="play" text="PLAY" />
+                <ui:Button name="reverse" text="REVERSE" />
+                <ui:VisualElement class="separator" />
+                <ui:VisualElement name="rates" class="row" />
+                <ui:Label text="yr / s" class="units" />
+                <ui:VisualElement class="space" />
+                <ui:Label text="JUMP TO" class="caption" />
+                <ui:TextField name="target" value="0" max-length="16" />
+                <ui:Button name="go" text="GO" />
+            </ui:VisualElement>
+            <ui:Slider name="timeline" low-value="0" high-value="1000" />
+            <ui:VisualElement class="row scale">
+                <ui:Label text="0" />
+                <ui:Label text="250" />
+                <ui:Label text="500" />
+                <ui:Label text="750" />
+                <ui:Label text="1000" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

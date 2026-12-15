@@ -1,0 +1,10 @@
+{
+    "name": "ProjectRuins.Tests",
+    "rootNamespace": "ProjectRuins.Tests",
+    "references": ["ProjectRuins.Simulation", "ProjectRuins.Runtime", "ProjectRuins.Editor", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}
