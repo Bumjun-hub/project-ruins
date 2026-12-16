@@ -49,7 +49,7 @@ namespace ProjectRuins.Editor
         public override bool RequiresConstantRepaint() =>
             Application.isPlaying && ((IntersectionWorld)target).Clock.IsPlaying;
 
-        internal static void Timeline(IntersectionWorld world)
+        internal static void Timeline(IntersectionWorld world, StructurePlan plan = null)
         {
             var clock = world.Clock;
             EditorGUILayout.Space();
@@ -66,6 +66,16 @@ namespace ProjectRuins.Editor
                 if (GUILayout.Button("50")) Seek(50);
                 if (GUILayout.Button("100")) Seek(100);
                 if (GUILayout.Button("1000")) Seek(1000);
+            }
+            if (plan != null)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("Glass")) Seek(plan.GlassYear);
+                    if (GUILayout.Button("Facade")) Seek(plan.FacadeYear);
+                    if (GUILayout.Button("Collapse")) Seek(plan.CollapseYear);
+                    if (GUILayout.Button("Ruins")) Seek(plan.RuinYear);
+                }
             }
             if (Application.IsPlaying(world.gameObject))
             {
@@ -167,8 +177,16 @@ namespace ProjectRuins.Editor
             var material = DecayModel.PrimaryMaterial(site.Kind);
             if (material.HasValue && world && !string.IsNullOrEmpty(site.Id))
             {
-                IntersectionInspector.Timeline(world);
-                var state = ((WorldSite)target).State;
+                var view = (WorldSite)target;
+                var plan = view.Structure;
+                IntersectionInspector.Timeline(world, plan);
+                if (plan != null)
+                {
+                    EditorGUILayout.LabelField("Structure", view.Stage.ToString());
+                    EditorGUILayout.LabelField("Glass / Facade", $"{plan.GlassYear} / {plan.FacadeYear} yr");
+                    EditorGUILayout.LabelField("Collapse / Ruins", $"{plan.CollapseYear} / {plan.RuinYear} yr");
+                }
+                var state = view.State;
                 EditorGUILayout.LabelField($"Decay v{DecayModel.Version} · {material.Value}", EditorStyles.boldLabel);
                 EditorGUILayout.LabelField("Wear", state.Wear.ToString("P2"));
                 EditorGUILayout.LabelField("Corrosion", state.Corrosion.ToString("P2"));

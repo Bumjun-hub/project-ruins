@@ -8,6 +8,43 @@ namespace ProjectRuins.WorldGeneration
         public Site Placement { get; internal set; }
         public string Id => Placement.Id;
         public DecayState State { get; private set; }
+        public StructurePlan Structure { get; private set; }
+        public DamageStage Stage { get; private set; }
+        private (Mesh mesh, Material[] materials)[] stages;
+        private MeshFilter filter;
+        private MeshRenderer meshRenderer;
+        private MeshCollider collision;
+
+        internal void PrepareBuilding(int seed, int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
+        {
+            Structure = new StructurePlan(seed, Placement);
+            filter = GetComponent<MeshFilter>();
+            meshRenderer = GetComponent<MeshRenderer>();
+            collision = gameObject.AddComponent<MeshCollider>();
+            collision.sharedMesh = filter.sharedMesh;
+            stages = new (Mesh, Material[])[(int)DamageStage.Ruins + 1];
+            stages[0] = (filter.sharedMesh, meshRenderer.sharedMaterials);
+            for (int i = 1; i < stages.Length; i++)
+            {
+                var builder = new BlockMesh();
+                StreetGeometry.Building(builder, Placement, (DamageStage)i);
+                var mesh = builder.Finish(Id + "/" + (DamageStage)i, palette, slot, out var materials);
+                owned.Add(mesh);
+                stages[i] = (mesh, materials);
+            }
+        }
+
+        private void ApplyStructure(double year)
+        {
+            var next = Structure.Evaluate(year);
+            if (next == Stage) return;
+            var shape = stages[(int)next];
+            filter.sharedMesh = shape.mesh;
+            meshRenderer.sharedMaterials = shape.materials;
+            collision.sharedMesh = shape.mesh;
+            Stage = next;
+        }
+
         private DecayModel primary, trim, glass, timber;
 
         internal bool Bind(int seed)
@@ -29,6 +66,7 @@ namespace ProjectRuins.WorldGeneration
 
         internal Color EvaluateSurface(double year)
         {
+            if (Structure != null) ApplyStructure(year);
             State = primary.Evaluate(year);
             return new Color((float)State.Wear,
                 (float)(trim?.Evaluate(year).Corrosion ?? State.Corrosion),

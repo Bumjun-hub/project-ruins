@@ -11,13 +11,17 @@ namespace ProjectRuins.Simulation
         public readonly PlantKind Kind;
         public readonly float X, Y, Z, Yaw, Width, Height;
         public readonly float LeanX, LeanZ;
+        public readonly string SupportId;
+        public readonly bool LostOnCollapse;
         private readonly float arrival, duration, moistureNeed;
 
         internal Plant(string id, PlantKind kind, float x, float y, float z, float yaw,
             float width, float height, float arrival, float duration, float moistureNeed,
-            float leanX = 0, float leanZ = 0)
+            float leanX = 0, float leanZ = 0, string supportId = null, bool lostOnCollapse = false)
         {
             Id = id;
+            SupportId = supportId;
+            LostOnCollapse = lostOnCollapse;
             Kind = kind;
             X = x;
             Y = y;
@@ -120,6 +124,16 @@ namespace ProjectRuins.Simulation
                             float need = .82f * R(root,"water");
                             float phase = R(root,"phase") * 6.28f;
                             float tangent = offset;
+                            bool lost = false;
+                            int bays = StructurePlan.Bays(site);
+                            float WallHeight(float along)
+                            {
+                                float dx = nx * radius + nz * along;
+                                float dz = nz * radius - nx * along;
+                                float x = site.Turn switch { 0 => dx, 1 => -dz, 2 => -dx, _ => dz };
+                                int bay = Math.Clamp((int)((x / (site.Width - 1.4f) + .5f) * bays), 0, bays - 1);
+                                return StructurePlan.RemainingFloors(site, bay) * 3.2f + .6f;
+                            }
                             float depth = radius - .51f;
                             for (int layer = 0; layer < (int)limit; layer++)
                             {
@@ -129,10 +143,12 @@ namespace ProjectRuins.Simulation
                                 float nextDepth = radius - (layer == 2 ? .13f : layer < 3 ? .51f : .61f);
                                 float outward = nextDepth - depth;
                                 float across = next - tangent;
+                                // Once severed, higher segments cannot reconnect above the break.
+                                lost |= layer + 1 > Math.Min(WallHeight(tangent), WallHeight(next));
                                 plants.Add(new Plant(id, PlantKind.Vine, site.X + nx * depth + nz * tangent,
                                     IntersectionPlan.CurbHeight + layer, site.Z + nz * depth - nx * tangent,
                                     90 * (1 - face), .7f + R(id,"width"), 1, start + layer * pace, pace, need,
-                                    nx * outward + nz * across, nz * outward - nx * across));
+                                    nx * outward + nz * across, nz * outward - nx * across, site.Id, lost));
                                 tangent = next;
                                 depth = nextDepth;
                             }

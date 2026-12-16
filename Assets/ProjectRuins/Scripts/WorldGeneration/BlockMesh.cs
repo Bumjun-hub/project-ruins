@@ -7,7 +7,7 @@ namespace ProjectRuins.WorldGeneration
     {
         Asphalt, Concrete, Ivory, Sand, Brick, Slate, Glass, Shadow, Yellow,
         Rust, Teal, Red, Green, Bark, Leaf, Olive, Moss, Blue, Cloud,
-        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass
+        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass, Interior
     }
 
     // One mesh per logical site, one submesh per used colour. No primitive GameObjects per window.
@@ -22,7 +22,7 @@ namespace ProjectRuins.WorldGeneration
             Paint.Asphalt => 0,
             Paint.Stripe or Paint.CenterLine => 1,
             Paint.Paving => 2,
-            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete or Paint.Curb or Paint.Stone => 3,
+            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete or Paint.Curb or Paint.Stone or Paint.Interior => 3,
             Paint.Pane or Paint.SkyPane or Paint.ShopGlass or Paint.EntryGlass => 4,
             Paint.Leaf or Paint.Olive or Paint.Moss => 5,
             Paint.Rust or Paint.Teal or Paint.Blue or Paint.Slate or Paint.BodySand or
@@ -39,7 +39,7 @@ namespace ProjectRuins.WorldGeneration
                 "253844", "272829", "DEAA48", "AA5031", "21615D", "F14028", "55C795",
                 "674736", "5D7044", "878543", "415C40", "52677A", "9EB1B4",
                 "D4CCB5", "DBA13B", "A49E91", "D1C9BA", "354552", "526573",
-                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B" };
+                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B", "161618" };
             var result = new Material[colors.Length];
             for (int i = 0; i < colors.Length; i++)
             {
@@ -117,6 +117,18 @@ namespace ProjectRuins.WorldGeneration
                     triangles.Add(k + 3);
                 }
             }
+        }
+
+        public void Shard(Vector3 a, Vector3 b, Vector3 tip)
+        {
+            int start = vertices.Count;
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(tip);
+            var triangles = Triangles(Paint.Glass);
+            triangles.Add(start);
+            triangles.Add(start + 1);
+            triangles.Add(start + 2);
         }
 
         public void Box(Paint paint, float x, float y, float z, float w, float h, float d,

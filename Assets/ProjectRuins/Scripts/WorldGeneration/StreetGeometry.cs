@@ -130,7 +130,7 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        private static void Building(BlockMesh m, Site site)
+        public static void Building(BlockMesh m, Site site, DamageStage stage = DamageStage.Intact)
         {
             bool shop = site.Kind == SiteKind.Shop;
             int v = site.Variant;
@@ -139,15 +139,25 @@ namespace ProjectRuins.WorldGeneration
             float w = site.Width, d = site.Depth;
             Paint wall = ((v / 7) % 4) switch { 0 => Brick, 1 => Limestone, 2 => Sand, _ => Concrete };
             Paint accent = site.Turn % 2 == 0 ? Rust : Teal;
-            m.Box(wall, 0, height / 2, 0, w - 1.4f, height, d - 1.4f);
-            m.Box(Ivory, 0, height, 0, w - .86f, .42f, d - .86f);
-            m.Box(Slate, 0, height + .22f, 0, w - 1.5f, .08f, d - 1.5f);
-            m.Box(Concrete, w * .14f, height + 1.37f, 2, 4.3f, 2.26f, 4.7f);
-            m.Box(Ivory, w * .14f, height + 2.5f, 2, 4.55f, .22f, 5);
-            for (int i = 0; i < 3; i++)
+            bool collapsed = stage == DamageStage.PartialCollapse;
+            if (stage == DamageStage.Ruins)
             {
-                m.Box(Concrete, i * 2 - 2, height + .66f, -3, 1.5f, .8f, 1.9f);
-                m.Box(Shadow, i * 2 - 2, height + 1.08f, -3, 1.12f, .08f, 1.3f);
+                RuinGeometry.Foundation(m, site, wall);
+                return;
+            }
+            if (collapsed) RuinGeometry.Shell(m, site, wall);
+            else
+            {
+                m.Box(wall, 0, height / 2, 0, w - 1.4f, height, d - 1.4f);
+                m.Box(Ivory, 0, height, 0, w - .86f, .42f, d - .86f);
+                m.Box(Slate, 0, height + .22f, 0, w - 1.5f, .08f, d - 1.5f);
+                m.Box(Concrete, w * .14f, height + 1.37f, 2, 4.3f, 2.26f, 4.7f);
+                m.Box(Ivory, w * .14f, height + 2.5f, 2, 4.55f, .22f, 5);
+                for (int i = 0; i < 3; i++)
+                {
+                    m.Box(Concrete, i * 2 - 2, height + .66f, -3, 1.5f, .8f, 1.9f);
+                    m.Box(Shadow, i * 2 - 2, height + 1.08f, -3, 1.12f, .08f, 1.3f);
+                }
             }
 
             // Use a common facade coordinate system. Negative local Z faces the street.
@@ -174,20 +184,24 @@ namespace ProjectRuins.WorldGeneration
                     float width = step - .28f;
                     float sill = door ? .035f : .34f;
                     Paint glazing = door ? EntryGlass : shop ? ShopGlass : Pane;
-                    Panel(glazing, x, (2.78f + sill) * .5f, width, 2.78f - sill, .09f, .11f);
+                    bool broken = stage >= DamageStage.BrokenGlass &&
+                        (bay + face + v % 5) % 5 < (int)stage;
+                    if (broken)
+                        RuinGeometry.Opening(m, rot, edge, x, (2.78f + sill) * .5f, width, 2.78f - sill, false);
+                    else Panel(glazing, x, (2.78f + sill) * .5f, width, 2.78f - sill, .09f, .11f);
                     Panel(Stone, x, sill * .5f, width, sill, .19f, .116f);
                     Panel(Shadow, x, 2.32f, width, .072f, .067f, .175f);
                     Panel(Shadow, x, 1.42f, .063f, 2.68f, .061f, .17f);
                     for (int side = -1; side <= 1; side += 2)
                     {
                         Panel(Stone, x + side * (width * .5f + .07f), 1.39f, .138f, 2.78f, .165f, .139f);
-                        if (!door) continue;
+                        if (!door || broken) continue;
                         Panel(Slate, x + side * .95f, 1.16f, .054f, 2.31f, .082f, .189f);
                         Panel(Cloud, x + side * .146f, 1.08f, .031f, .71f, .053f, .223f);
                         Panel(Cloud, x + side * .146f, .76f, .033f, .034f, .079f, .18f);
                         Panel(Cloud, x + side * .146f, 1.40f, .033f, .034f, .079f, .18f);
                     }
-                    if (door)
+                    if (door && !broken)
                     {
                         Panel(Cloud, x - .57f, 1.51f, .34f, .23f, .016f, .161f);
                         Panel(accent, x - .57f, 1.56f, .34f, .068f, .016f, .171f);
@@ -195,16 +209,26 @@ namespace ProjectRuins.WorldGeneration
                         Panel(Slate, x, .118f, 1.92f, .16f, .036f, .176f);
                         Panel(Shadow, x, .014f, 2.01f, .025f, .433f, .431f);
                     }
-                    else if (shop)
+                    else if (shop && !broken)
                     {
                         Panel(Shadow, x, .34f, width, .048f, .19f, .161f);
                         Panel(Cloud, x, 1.07f, width, .024f, .012f, .157f);
                     }
-                    for (int floor = 1; floor < floors; floor++)
+                    int last = StructurePlan.Bays(site) - 1;
+                    int column = face switch { 0 => bay, 1 => 0, 2 => last - bay, _ => last };
+                    int top = collapsed ? StructurePlan.RemainingFloors(site, column) : floors;
+                    for (int floor = 1; floor < top; floor++)
                     {
                         float y = 2.25f + floor * 3.2f;
                         Paint pane = ((v >> (floor + bay)) & 3) == 0 ? SkyPane : Pane;
-                        Panel(pane, x, y, step * .68f, 1.86f, .08f, .03f);
+                        int damage = (v % 7 + floor * 3 + bay * 5 + face) % 7;
+                        bool stripped = stage >= DamageStage.ExposedFacade && damage < (int)stage - 1;
+                        if (stage >= DamageStage.BrokenGlass && damage < (int)stage * 2)
+                        {
+                            RuinGeometry.Opening(m, rot, edge, x, y, step * .68f, 1.86f, stripped);
+                            if (stripped) continue;
+                        }
+                        else Panel(pane, x, y, step * .68f, 1.86f, .08f, .03f);
                         Panel(Ivory, x, y - .94f, step * .74f, .13f, .24f, .09f);
                         Panel(Slate, x, y, .075f, 1.86f, .04f, .09f);
                         if (!shop && bay % 2 == 0)
@@ -214,6 +238,7 @@ namespace ProjectRuins.WorldGeneration
                         }
                     }
                 }
+                if (collapsed) continue;
                 if (shop)
                 {
                     Panel(accent, 0, 3.12f, span - .1f, .64f, .48f, .32f);

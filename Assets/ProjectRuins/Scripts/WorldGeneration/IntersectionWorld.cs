@@ -96,6 +96,7 @@ namespace ProjectRuins.WorldGeneration
                 if (material.shader == streetShader) material.SetTexture("_DecayMap", decayMap);
             generated = Child("EP.01 [TEST]", transform).transform;
             var trees = new Dictionary<string, Transform>();
+            var buildings = new Dictionary<string, WorldSite>();
             foreach (var site in sites)
             {
                 var go = Child(site.Id, generated);
@@ -118,8 +119,13 @@ namespace ProjectRuins.WorldGeneration
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials = materials;
+                if (site.Floors > 0)
+                {
+                    view.PrepareBuilding(seed, slot, palette, meshes);
+                    buildings.Add(site.Id, view);
+                }
             }
-            vegetation = new VegetationView(transform, plants, trees);
+            vegetation = new VegetationView(transform, plants, trees, buildings);
             ApplyYear(Clock.Year);
         }
 

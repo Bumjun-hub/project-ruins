@@ -12,6 +12,7 @@ namespace ProjectRuins.WorldGeneration
         private readonly Transform root;
         private readonly List<Plant> plants;
         private readonly Dictionary<string, Transform> streetTrees;
+        private readonly Dictionary<string, WorldSite> buildings;
         private readonly Mesh[] meshes = new Mesh[6];
         private readonly Matrix4x4[][] batches = new Matrix4x4[6][];
         private readonly int[] used = new int[6];
@@ -28,9 +29,11 @@ namespace ProjectRuins.WorldGeneration
         public int Far { get; private set; }
         public int Draws { get; private set; }
 
-        public VegetationView(Transform root, List<Plant> plants, Dictionary<string, Transform> trees)
+        public VegetationView(Transform root, List<Plant> plants, Dictionary<string, Transform> trees,
+            Dictionary<string, WorldSite> buildings)
         {
             this.root = root;
+            this.buildings = buildings;
             this.plants = plants;
             streetTrees = trees;
             instances = new Matrix4x4[plants.Count];
@@ -53,6 +56,12 @@ namespace ProjectRuins.WorldGeneration
             count = Weeds = Vines = Saplings = 0;
             foreach (Plant plant in plants)
             {
+                if (plant.Kind == PlantKind.Vine)
+                {
+                    var stage = buildings[plant.SupportId].Stage;
+                    if (stage == DamageStage.Ruins || stage == DamageStage.PartialCollapse && plant.LostOnCollapse)
+                        continue;
+                }
                 float growth = plant.Growth(year, climate);
                 if (plant.Kind == PlantKind.StreetTree)
                 {
