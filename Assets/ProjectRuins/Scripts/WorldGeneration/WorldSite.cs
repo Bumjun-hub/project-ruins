@@ -6,6 +6,7 @@ namespace ProjectRuins.WorldGeneration
     public sealed class WorldSite : MonoBehaviour
     {
         public Site Placement { get; internal set; }
+        public bool Production { get; internal set; }
         public string Id => Placement.Id;
         public DecayState State { get; private set; }
         public StructurePlan Structure { get; private set; }
@@ -61,7 +62,7 @@ namespace ProjectRuins.WorldGeneration
                 trim = new DecayModel(seed, Id + "/grate", DecayMaterial.Steel);
             else if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Bench)
                 trim = new DecayModel(seed, Id + "/trim", DecayMaterial.PaintedSteel);
-            if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Car)
+            if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Car or SiteKind.Shelter)
                 glass = new DecayModel(seed, Id + "/glass", DecayMaterial.Glass);
             if (kind == SiteKind.Shelter)
                 timber = new DecayModel(seed, Id + "/seat", DecayMaterial.Wood);

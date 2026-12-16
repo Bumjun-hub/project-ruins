@@ -135,26 +135,34 @@ namespace ProjectRuins.WorldGeneration
             palette = BlockMesh.CreatePalette(prototype, streetShader);
             foreach (var material in palette)
                 if (material.shader == streetShader) material.SetTexture("_DecayMap", decayMap);
-            generated = Child("EP.01 [TEST]", transform).transform;
+            var furniture = new FurnitureSet();
+            generated = Child("EP.01", transform).transform;
             var trees = new Dictionary<string, Transform>();
             var buildings = new Dictionary<string, WorldSite>();
             foreach (var site in sites)
             {
-                var go = Child(site.Id, generated);
+                var go = furniture.Spawn(site, generated);
+                bool production = go != null;
+                if (!production) go = Child(site.Id, generated);
                 go.transform.localPosition = new Vector3(site.X,
                     site.Surface || site.Kind == SiteKind.Car ? 0 : IntersectionPlan.CurbHeight, site.Z);
                 go.transform.localRotation = Quaternion.Euler(0, site.Turn * 90, 0);
                 var view = go.AddComponent<WorldSite>();
                 view.Placement = site;
                 if (site.Kind == SiteKind.Tree) trees.Add(site.Id, go.transform);
-                var builder = new BlockMesh();
-                StreetGeometry.Build(builder, site);
                 int slot = 0;
                 if (view.Bind(seed))
                 {
                     surfaces.Add(view);
                     slot = surfaces.Count;
                 }
+                if (production)
+                {
+                    FurnitureSet.Bind(view, slot, palette, meshes);
+                    continue;
+                }
+                var builder = new BlockMesh();
+                StreetGeometry.Build(builder, site);
                 Mesh mesh = builder.Finish(site.Id, palette, slot, out Material[] materials);
                 meshes.Add(mesh);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;

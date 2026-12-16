@@ -2,7 +2,7 @@
 
 **The World After Us.** 사람이 사라진 현대 도시가 시간과 기후에 따라 달라지는 과정을 관찰하는 Windows PC 환경 시뮬레이션.
 
-현재 **Phase 10**까지 구현했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
+현재 **Phase 11의 자체 제작 거리 시설물**까지 구현했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
 
 ## EP.01 — The Last Intersection
 
@@ -12,7 +12,11 @@
 4. **Reset to 1707**로 기본 배치를 복원한다. 다른 배치를 유지하려면 편집 모드에서 Seed를 변경하고 씬을 저장한다. 생성된 자식의 개별 편집은 재생성할 때 사라진다.
 5. **EP.01 [TEST]** 아래의 항목을 선택하면 Inspector에서 ID, 종류, 위치, 배치 크기와 회전을 볼 수 있다.
 
-88 × 88m 안에 상가 4동, 아파트 4동, 차 8대, 신호등 4개, 가로등 16개, 정류장 2곳, 독립 벤치 6개, 쓰레기통 4개, 초기 가로수 32그루가 있다. 도로·횡단보도·인도와 주요 소품의 자리는 고정된다. 건물 위치와 층수, 차량·나무 위치, 색상은 Seed에 따라 달라진다. 거리와 건물은 테스트 형상이며 차량은 움직이지 않는다.
+88 × 88m 안에 상가 4동, 아파트 4동, 차 8대, 신호등 4개, 가로등 16개, 정류장 2곳, 독립 벤치 6개, 쓰레기통 4개, 초기 가로수 32그루가 있다. 도로·횡단보도·인도와 주요 소품의 자리는 고정된다. 건물 위치와 층수, 차량·나무 위치, 색상은 Seed에 따라 달라진다. 신호등·가로등·정류장·벤치·쓰레기통 32곳은 자체 제작 프리팹을 사용한다. 건물·차량·식생 등은 테스트 형상이며 차량은 움직이지 않는다.
+
+### 거리 시설물 확인
+
+**시점 → 자유 이동**에서 동쪽 상가 앞으로 이동하면 07번 정류장이 보인다. **H**로 UI를 숨기거나 **타임랩스 → 현재 구도 고정**으로 변화를 촬영한다. 이미 열려 있던 씬에서 이전 형상이 보이면 Play를 종료하고 The Last Intersection의 **Regenerate**를 누른다. 개별 시설물의 Inspector에서 제작용 여부를 확인한다. [제작 규격과 등록 카드](docs/ASSET_GUIDE.md)를 참고한다.
 
 기본 Seed `1707`에서 Game 뷰를 1920×1080으로 맞추면 아침 햇빛과 도로 반사, 창호와 보도블록을 같은 구도로 비교할 수 있다. 멀리 보이는 도로와 건물은 고정 카메라용 배경이다. [조명과 재질 설정](docs/VISUAL_GUIDE.md)은 교차로 씬에만 적용한다.
 
@@ -104,7 +108,7 @@ Seed 1713에서 **EP.01 [TEST] → E-tree-a**를 선택하고 Scene 뷰에서 F�
 - [SimulationClock](Assets/ProjectRuins/Scripts/Simulation/SimulationClock.cs)은 순수 C# 시계다. [SimulationDriver](Assets/ProjectRuins/Scripts/Core/SimulationDriver.cs)가 Unity의 실제 경과 시간을 공급한다.
 - [TimeLabControls](Assets/ProjectRuins/Scripts/UI/TimeLabControls.cs)와 [UI 리소스](Assets/ProjectRuins/UI)는 UI Toolkit을 사용한다. [TimelineProbe](Assets/ProjectRuins/Scripts/Environment/TimelineProbe.cs)는 이벤트로 받은 절대 연도에서 형상을 계산한다.
 - [Editor 도구](Assets/ProjectRuins/Scripts/Editor/TimeLabScene.cs)가 Primitive, 공유 URP Lit 재질, 카메라, 조명과 UI 참조를 구성한다. 원본 SampleScene과 Build Settings는 유지한다.
-- [IntersectionPlan](Assets/ProjectRuins/Scripts/Simulation/IntersectionPlan.cs)이 순수 C#으로 배치를 계산하고 [IntersectionWorld](Assets/ProjectRuins/Scripts/WorldGeneration/IntersectionWorld.cs)가 테스트 형상을 만든다.
+- [IntersectionPlan](Assets/ProjectRuins/Scripts/Simulation/IntersectionPlan.cs)이 순수 C#으로 배치를 계산하고 [IntersectionWorld](Assets/ProjectRuins/Scripts/WorldGeneration/IntersectionWorld.cs)가 제작 프리팹과 테스트 형상을 배치한다.
 - [자동화 테스트](Assets/ProjectRuins/Tests/Editor)는 Unity Test Runner의 **EditMode → ProjectRuins.Tests**에서 실행한다. Time Lab과 교차로 통합 테스트는 일시적으로 Play 모드에 진입한다. CLI 실행법과 검증 범위는 [테스트 계획](docs/TEST_PLAN.md)에 있다.
 
 ## 환경 확인 기록
@@ -130,4 +134,4 @@ Seed 1713에서 **EP.01 [TEST] → E-tree-a**를 선택하고 Scene 뷰에서 F�
 - [에셋 가이드](docs/ASSET_GUIDE.md) · [시각 가이드](docs/VISUAL_GUIDE.md)
 - [성능 계획](docs/PERFORMANCE.md) · [테스트 계획 및 결과](docs/TEST_PLAN.md) · [개발 지침](AGENTS.md)
 
-다음 범위는 Phase 11의 최종 에셋과 화면 개선다.
+Phase 11의 외부 모델 검수·통합은 승인된 모델과 권리 자료가 준비될 때 진행한다.

@@ -2,7 +2,23 @@
 
 ## 현재 자산
 
-Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porcelain`, `Lab Graphite`, `Lab Copper`는 프로젝트에서 만든 URP Lit 테스트 머티리얼이다. 테스트 씬 밖에서 제작용 모델로 간주하지 않는다. 이번 단계에서 생성 서비스, 외부 모델이나 사용자 제작 텍스처는 필요하지 않다.
+Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porcelain`, `Lab Graphite`, `Lab Copper`는 프로젝트에서 만든 URP Lit 테스트 머티리얼이다. 테스트 씬 밖에서 제작용 모델로 간주하지 않는다. EP.01의 제작용 시설물은 아래에서 별도 관리한다.
+
+## EP.01 자체 제작 거리 시설물
+
+2026-12-17, PROJECT RUINS에서 [StreetFurniture.cs](../Assets/ProjectRuins/Scripts/Editor/StreetFurniture.cs)로 작성한 v1 형상과 프로젝트의 Street Surface 재질을 사용한다. 외부 모델·텍스처·로고를 사용하지 않았다. 정류장 아이콘과 노선도는 프로젝트용 도형이다. 실행 파일·촬영 영상 사용 근거는 [등록 카드](../Assets/ProjectRuins/Editor/Records)에 기록한다.
+
+| 카드 | 수량 | X × Y × Z (m) | 삼각형 LOD0 → LOD1 |
+| --- | ---: | --- | ---: |
+| Lamp | 16 | 0.40 × 7.088 × 1.30 | 308 → 60 |
+| Signal | 4 | 0.50 × 4.49 × 0.66 | 428 → 84 |
+| Shelter | 2 | 5.40 × 2.834 × 2.10 | 1116 → 264 |
+| Bench | 6 | 2.20 × 0.955 × 0.685 | 360 → 120 |
+| Bin | 4 | 0.66 × 1.068 × 0.66 | 552 → 60 |
+
+프리팹은 +Z 정면, 바닥 중앙 피벗, 스케일 1이다. 정류장 안의 좌석은 정류장 메시에 포함한다. UV0는 미터 단위 면 투영이며 중첩을 허용한다. UV1은 노후도 조회용이다. 시설물은 관찰용으로 콜라이더가 없다.
+
+[프리팹](../Assets/ProjectRuins/Prefabs/Production/Resources/EP01)은 그대로 사용한다. 형상을 수정할 때만 **Tools → Project Ruins → Rebuild Street Furniture**를 실행한다. 같은 경로의 메시·프리팹과 카드 규격·출처를 다시 쓰므로 수동 수정이 있으면 먼저 확인한다. 공유 머티리얼은 누락된 것만 만든다. 재생성 후 **Validate Asset Records**와 EditMode 테스트를 실행한다.
 
 ## Asset Lab에서 확인하기
 
@@ -27,7 +43,7 @@ Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porce
 
 - 루트 스케일은 (1, 1, 1), 회전은 기본값이 기준이다. 루트 위치를 제외하고 비활성 자식을 포함해 MeshRenderer와 SkinnedMeshRenderer의 메시 경계 상자 여덟 꼭짓점을 변환한다. 전체 크기와 피벗의 축별 허용 오차는 1cm다.
 - 회전한 비정형 메시, 변형된 스킨, 여러 LOD와 숨겨진 부품의 합산 경계는 실제 보이는 표면보다 클 수 있다. 기준 수치는 제작 사양에서 가져온다. 메시 자체의 정면, 라이선스 유효성, 텍스처 품질과 LOD 전환은 사람이 확인한다.
-- 누락된 모델·스크립트·메시·MeshCollider 메시·머티리얼·셰이더, 슬롯과 서브메시 수 차이, URP 태그를 검사한다. 커스텀 셰이더는 URP에서 동작해도 태그가 다르면 보고될 수 있다. 콜라이더와 LOD 그룹은 수량만 보여 준다. 검사기는 원본을 자동 수정하지 않는다.
+- 누락된 모델·스크립트·메시·MeshCollider 메시·머티리얼·셰이더, 슬롯과 서브메시 수 차이, URP 태그를 검사한다. 커스텀 셰이더는 URP에서 동작해도 태그가 다르면 보고될 수 있다. 콜라이더는 수량을 표시한다. 제작 모델은 UV0 유무와 LOD 전환값 순서, 렌더러 참조 누락과 외부 참조도 검사한다. 검사기는 원본을 자동 수정하지 않는다.
 
 ## 제작 요청 전
 

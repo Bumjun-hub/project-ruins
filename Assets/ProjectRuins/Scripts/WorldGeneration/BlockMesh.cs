@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("ProjectRuins.Editor")]
+
 namespace ProjectRuins.WorldGeneration
 {
     // Values are shared with StreetSurface.shader and its material Inspector.
@@ -10,7 +12,7 @@ namespace ProjectRuins.WorldGeneration
     {
         Asphalt, Concrete, Ivory, Sand, Brick, Slate, Glass, Shadow, Yellow,
         Rust, Teal, Red, Green, Bark, Leaf, Olive, Moss, Blue, Cloud,
-        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass, Interior
+        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass, Interior, Frosted
     }
 
     // One mesh per logical site, one submesh per used colour. No primitive GameObjects per window.
@@ -30,7 +32,7 @@ namespace ProjectRuins.WorldGeneration
             Paint.Leaf or Paint.Olive or Paint.Moss => StreetFinish.Canopy,
             Paint.Rust or Paint.Teal or Paint.Blue or Paint.Slate or Paint.BodySand or
                 Paint.Shadow or Paint.Yellow or Paint.Ivory or Paint.Cloud or Paint.Grate => StreetFinish.Metal,
-            Paint.Glass => StreetFinish.Glass,
+            Paint.Glass or Paint.Frosted => StreetFinish.Glass,
             Paint.Timber => StreetFinish.Wood,
             Paint.Red or Paint.Green => StreetFinish.Lamp,
             _ => null
@@ -42,7 +44,7 @@ namespace ProjectRuins.WorldGeneration
                 "253844", "272829", "DEAA48", "AA5031", "21615D", "F14028", "55C795",
                 "674736", "5D7044", "878543", "415C40", "52677A", "9EB1B4",
                 "D4CCB5", "DBA13B", "A49E91", "D1C9BA", "354552", "526573",
-                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B", "161618" };
+                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B", "161618", "78979E" };
             var result = new Material[colors.Length];
             for (int i = 0; i < colors.Length; i++)
             {
@@ -67,7 +69,7 @@ namespace ProjectRuins.WorldGeneration
                 }
                 ColorUtility.TryParseHtmlString("#" + colors[i], out Color color);
                 mat.SetColor("_BaseColor", color);
-                mat.SetFloat("_Smoothness", i == (int)Paint.Glass ? .68f : .19f);
+                mat.SetFloat("_Smoothness", finish == StreetFinish.Glass ? .68f : .19f);
                 if (!streetShader && (i == (int)Paint.Green || i == (int)Paint.Red))
                 {
                     mat.EnableKeyword("_EMISSION");

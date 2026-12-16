@@ -44,6 +44,22 @@ namespace ProjectRuins.Editor
 
             report.Colliders = model.GetComponentsInChildren<Collider>(true).Length;
             report.LodGroups = model.GetComponentsInChildren<LODGroup>(true).Length;
+            if (record.usage == AssetUse.Production)
+            {
+                foreach (var group in model.GetComponentsInChildren<LODGroup>(true))
+                {
+                    float previous = float.PositiveInfinity;
+                    foreach (var level in group.GetLODs())
+                    {
+                        if (!(level.screenRelativeTransitionHeight >= 0 && level.screenRelativeTransitionHeight < previous))
+                            report.Errors.Add($"{group.name} LOD 전환 순서를 확인해 줘.");
+                        previous = level.screenRelativeTransitionHeight;
+                        if (level.renderers.Length == 0 || System.Array.Exists(level.renderers,
+                            r => !r || !r.transform.IsChildOf(root)))
+                            report.Errors.Add($"{group.name} LOD 렌더러가 비었거나 모델 외부를 참조해.");
+                    }
+                }
+            }
             foreach (Transform t in model.GetComponentsInChildren<Transform>(true))
             {
                 if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(t.gameObject) > 0)
@@ -53,10 +69,10 @@ namespace ProjectRuins.Editor
                 if (t.TryGetComponent(out MeshRenderer renderer))
                 {
                     Mesh mesh = t.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
-                    report.Inspect(renderer, mesh, root);
+                    report.Inspect(renderer, mesh, root, record.usage);
                 }
                 if (t.TryGetComponent(out SkinnedMeshRenderer skin))
-                    report.Inspect(skin, skin.sharedMesh, root);
+                    report.Inspect(skin, skin.sharedMesh, root, record.usage);
             }
 
             if (!report.HasGeometry)
@@ -74,7 +90,7 @@ namespace ProjectRuins.Editor
             return report;
         }
 
-        private void Inspect(Renderer renderer, Mesh mesh, Transform root)
+        private void Inspect(Renderer renderer, Mesh mesh, Transform root, AssetUse usage)
         {
             Renderers++;
             string label = renderer.name;
@@ -84,6 +100,8 @@ namespace ProjectRuins.Editor
                 return;
             }
 
+            if (usage == AssetUse.Production && !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0))
+                Errors.Add($"{label}에 UV0가 없어.");
             Material[] materials = renderer.sharedMaterials;
             if (materials.Length != mesh.subMeshCount || materials.Length == 0)
                 Errors.Add($"{label}의 머티리얼 슬롯 {materials.Length}개와 서브메시 {mesh.subMeshCount}개를 확인해 줘.");

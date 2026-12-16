@@ -88,6 +88,12 @@
 - [TimelapseShot](../Assets/ProjectRuins/Scripts/Camera/TimelapseShot.cs)은 양 끝을 포함한 프레임 번호로 절대 연도와 위치·회전을 계산한다. 거리 진입은 베지어 곡선, 공중 선회는 원호, 고정은 시작 자세를 사용한다. 1000년 시간 곡선은 진행률의 세제곱이다. 미리보기는 실제 경과 시간에 맞춰 프레임을 선택한다.
 - Editor에서만 [IntersectionMovie](../Assets/ProjectRuins/Scripts/Editor/IntersectionMovie.cs)가 출력기를 등록한다. LateUpdate에서 한 프레임씩 시계를 이동하고 카메라를 전용 RenderTexture에 그린다. RGBA32로 읽은 이미지를 UnityEditor.Media.MediaEncoder에 전달한다. 인코더를 닫은 뒤 완료본의 이름을 변경한다. 같은 환경에서 두 촬영의 CSV를 비교하면 압축 전 픽셀 해시까지 대조할 수 있다.
 
+## Phase 11 거리 시설물
+
+- Editor의 [FurnitureBaker](../Assets/ProjectRuins/Scripts/Editor/FurnitureBaker.cs)가 근경과 원경 메시, 재질, LODGroup과 등록 카드를 만든다. 프리팹 루트에 LOD0, 자식에 LOD1을 둔다. 벤치·쓰레기통은 화면 비율 0.08, 나머지는 0.16을 전환 기준으로 사용한다.
+- [FurnitureSet](../Assets/ProjectRuins/Scripts/WorldGeneration/FurnitureSet.cs)은 월드 생성 때 EP01의 다섯 모델을 불러온다. 프리팹·메시·슬롯이 누락되면 경고와 함께 해당 종류만 기존 테스트 형상으로 대체한다. WorldSite.Production으로 구분한다.
+- 두 메시를 배치별로 복제해 UV1에 같은 노후화 슬롯을 지정하고 월드의 공유 재질을 연결한다. 원본은 수정하지 않는다. 신호등은 방향에 따라 한 가지 신호만 켠다. 정류장은 유리와 목재의 상태를 분리한다. 재생성 시 복제한 메시를 월드와 함께 해제한다.
+
 ## 후속 모듈의 경계
 
 아래는 확장 방향이다. Time Lab 시계와 교차로 시계는 독립적으로 동작한다.

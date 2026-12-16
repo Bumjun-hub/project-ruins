@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27be00865d4d5314793bdd7c1b47221e, type: 3}
+  m_Name: Lamp
+  m_EditorClassIdentifier: ProjectRuins.Editor::ProjectRuins.Editor.AssetRecord
+  model: {fileID: 8758965869721173213, guid: 2c2ff82c51cfc3a4ca0c4289f9cc90f9, type: 3}
+  usage: 1
+  purpose: EP.01 / Lamp
+  source: PROJECT RUINS / StreetFurniture.cs / Lamp v1 / 2026-12-17
+  rights: "\uD504\uB85C\uC81D\uD2B8 \uC790\uCCB4 \uC81C\uC791 \uBA54\uC2DC\uC640 \uC7AC\uC9C8. EP.01 \uC2E4\uD589 \uD30C\uC77C \uBC0F \uCD2C\uC601 \uC601\uC0C1\uC6A9. \uC678\uBD80 \uBAA8\uB378\xB7\uD14D\uC2A4\uCC98 \uC5C6\uC74C."
+  expectedSize: {x: 0.4, y: 7.088, z: 1.3}
+  pivot: 0

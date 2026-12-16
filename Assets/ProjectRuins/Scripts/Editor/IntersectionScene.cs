@@ -179,7 +179,7 @@ namespace ProjectRuins.Editor
                 EditorGUILayout.LabelField("New trees", world.SaplingCount.ToString());
                 EditorGUILayout.HelpBox("0년부터 같은 기후였다고 보고 재질·식생·건물을 다시 계산해. 기후는 씬에 저장되지 않아.", MessageType.Info);
             }
-            EditorGUILayout.HelpBox("Enter로 Seed를 적용해. 생성된 테스트 형상은 씬을 열 때 다시 만들어져.", MessageType.Info);
+            EditorGUILayout.HelpBox("Enter로 Seed를 적용해. 거리 시설물과 테스트 형상은 씬을 열 때 다시 만들어져.", MessageType.Info);
         }
     }
 
@@ -218,7 +218,9 @@ namespace ProjectRuins.Editor
                 EditorGUILayout.LabelField("Wear", state.Wear.ToString("P2"));
                 EditorGUILayout.LabelField("Corrosion", state.Corrosion.ToString("P2"));
             }
-            EditorGUILayout.HelpBox("자동 생성된 테스트 형상이야. 개별 수정은 재생성할 때 사라져.", MessageType.Info);
+            EditorGUILayout.HelpBox(((WorldSite)target).Production
+                ? "제작용 거리 시설물이야. 원본은 Prefabs/Production에서 확인해."
+                : "자동 생성된 테스트 형상이야. 개별 수정은 재생성할 때 사라져.", MessageType.Info);
         }
     }
 }
