@@ -1,7 +1,7 @@
 {
     "name": "ProjectRuins.Tests",
     "rootNamespace": "ProjectRuins.Tests",
-    "references": ["ProjectRuins.Simulation", "ProjectRuins.Runtime", "ProjectRuins.Editor",
+    "references": ["ProjectRuins.Simulation", "ProjectRuins.Runtime", "ProjectRuins.Editor", "Unity.InputSystem",
         "UnityEngine.TestRunner", "UnityEditor.TestRunner", "Unity.RenderPipelines.Core.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"],
     "includePlatforms": ["Editor"],

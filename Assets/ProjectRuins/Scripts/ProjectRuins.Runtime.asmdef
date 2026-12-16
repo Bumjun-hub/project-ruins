@@ -1,5 +1,5 @@
 {
     "name": "ProjectRuins.Runtime",
     "rootNamespace": "ProjectRuins",
-    "references": ["ProjectRuins.Simulation"]
+    "references": ["ProjectRuins.Simulation", "Unity.InputSystem"]
 }

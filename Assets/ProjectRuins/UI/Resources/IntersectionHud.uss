@@ -1,0 +1,84 @@
+.hud {
+    flex-grow: 1;
+    padding: 26px 34px;
+    color: #f1f1e9;
+    font-size: 18px;
+}
+.hud Label { margin: 0; padding: 0; }
+.row { flex-direction: row; align-items: center; }
+.space { flex-grow: 1; }
+.header { align-items: flex-start; }
+.plate { background-color: rgba(15,23,25,0.93); border-radius: 9px; }
+.mast { padding: 11px 21px 12px 17px; }
+.emblem { align-items: flex-end; margin-right: 13px; }
+.bar { width: 6px; margin-right: 3px; background-color: #ecece2; }
+.high { height: 33px; }
+.mid { height: 24px; }
+.low { height: 14px; background-color: #ff955b; }
+.brand { font-size: 19px; letter-spacing: 2px; -unity-font-style: bold; }
+.micro { font-size: 14px; letter-spacing: 1.6px; color: #bdcac6; -unity-font-style: bold; }
+.accent { color: #ffa36a; }
+.tools { padding: 6px; }
+.hud Button {
+    background-image: none;
+    background-color: rgba(255,255,255,0);
+    border-width: 0;
+    border-radius: 5px;
+    color: #e8ece8;
+    font-size: 17px;
+    padding: 0 15px;
+    margin: 0 1px;
+    height: 39px;
+}
+.hud Button:hover { background-color: #3d4949; color: white; }
+.hud Button:active { background-color: #667570; }
+.hud Button.active { color: #ffb582; background-color: #43332c; }
+.hud Button:disabled { color: #929b9a; opacity: 1; }
+#camera { min-width: 150px; }
+#climate { min-width: 151px; }
+#compare { min-width: 116px; }
+#hide { color: #bac6c4; }
+.popup {
+    position: absolute;
+    right: 34px;
+    top: 87px;
+    padding: 20px;
+    background-color: rgba(15,23,25,0.97);
+}
+#options { width: 500px; }
+#presets { margin: 13px 0 12px; }
+#presets Button { flex-grow: 1; padding: 0 11px; }
+#views { right: 435px; width: 182px; padding: 9px; }
+.channel { height: 46px; }
+.channel Label { width: 60px; }
+.channel .value { -unity-text-align: middle-right; width: 52px; color: #ffc39b; }
+.hint { font-size: 15px; color: #b9c5c1; }
+#options .hint { margin-top: 14px; }
+#preview { align-self: center; padding: 10px 22px; margin-bottom: 13px; color: #ffbd8a; }
+#dock { padding: 15px 24px 10px; }
+.readout { width: 185px; }
+#year { font-size: 39px; margin-left: 12px; -unity-font-style: bold; }
+#play { color: #192323; background-color: #ffa36a; min-width: 110px; -unity-font-style: bold; }
+#play:hover { background-color: #ffbf95; }
+#play:disabled { background-color: #7d827d; }
+#reverse { min-width: 98px; margin-right: 7px; background-color: #313f3f; }
+.divider { height: 28px; width: 1px; background-color: #52605f; margin: 0 17px; }
+#rates Button { min-width: 56px; padding: 0 11px; }
+#rates Button.active { background-color: #e6ebe4; color: #182323; }
+.metric { min-width: 147px; padding-left: 19px; border-left-width: 1px; border-left-color: #465454; }
+.metric Label { color: #c4cecb; font-size: 16px; }
+.metric .number { color: #f4f5ed; font-size: 21px; margin-left: 11px; -unity-font-style: bold; }
+.hud Slider { height: 35px; margin: 0; flex-grow: 1; }
+.hud .unity-base-slider__tracker {
+    height: 4px;
+    background-color: #576363;
+    border-width: 0;
+    border-radius: 2px;
+}
+.hud .unity-base-slider__dragger { background-color: #ff9e5d; width: 18px; height: 18px; border-radius: 10px; border-width: 2px; border-color: #1e2a29; }
+.hud .unity-base-slider__dragger-border { display: none; }
+.fill { position: absolute; background-color: #ff9e5d; height: 4px; }
+#jumps Button, #details { height: 31px; font-size: 16px; color: #c7d1ce; padding: 0 14px; }
+#jumps Button.active { color: #ffb581; }
+#legend { top: auto; bottom: 184px; }
+#definitions { margin-top: 9px; font-size: 17px; }

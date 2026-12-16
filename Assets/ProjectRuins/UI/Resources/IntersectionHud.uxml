@@ -1,0 +1,60 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="IntersectionHud.uss" />
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement class="row header" picking-mode="Ignore">
+            <ui:VisualElement class="row plate mast">
+                <ui:VisualElement class="row emblem">
+                    <ui:VisualElement class="bar high"/>
+                    <ui:VisualElement class="bar mid"/>
+                    <ui:VisualElement class="bar low"/>
+                </ui:VisualElement>
+                <ui:VisualElement>
+                    <ui:Label class="brand" text="PROJECT RUINS"/>
+                    <ui:Label name="seed" class="micro"/>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="space" picking-mode="Ignore"/>
+            <ui:VisualElement class="row plate tools">
+                <ui:Button name="camera"/>
+                <ui:Button name="climate"/>
+                <ui:Button name="compare" text="0년 비교"/>
+                <ui:Button name="hide" text="UI 숨김  H"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="options" class="plate popup">
+            <ui:Label text="WORLD CLIMATE" class="micro accent"/>
+            <ui:VisualElement name="presets" class="row"/>
+            <ui:VisualElement name="channels"/>
+            <ui:Label text="0년부터 같은 기후를 적용해 변화를 비교합니다." class="hint"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="views" class="plate popup"/>
+        <ui:VisualElement class="space" picking-mode="Ignore"/>
+        <ui:Label name="preview" class="plate"/>
+        <ui:VisualElement name="dock" class="plate">
+            <ui:VisualElement class="row">
+                <ui:VisualElement class="row readout">
+                    <ui:Label text="YEAR" class="micro accent"/>
+                    <ui:Label name="year"/>
+                </ui:VisualElement>
+                <ui:VisualElement name="transport" class="row">
+                    <ui:Button name="reverse"/>
+                    <ui:Button name="play"/>
+                    <ui:VisualElement class="divider"/>
+                    <ui:VisualElement name="rates" class="row"/>
+                </ui:VisualElement>
+                <ui:VisualElement class="space"/>
+                <ui:VisualElement name="stats" class="row"/>
+            </ui:VisualElement>
+            <ui:Slider name="timeline" low-value="0" high-value="1000" page-size="0"/>
+            <ui:VisualElement class="row">
+                <ui:VisualElement name="jumps" class="row"/>
+                <ui:VisualElement class="space"/>
+                <ui:Button name="details" text="지표 기준"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="legend" class="plate popup">
+            <ui:Label class="micro accent" text="FIELD NOTES"/>
+            <ui:Label name="definitions"/>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

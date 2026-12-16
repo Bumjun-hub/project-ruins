@@ -74,6 +74,14 @@
 - IntersectionWorld.SetClimate는 시계를 유지하고 기후가 달라졌을 때만 건물별 전환 연도와 월드 재질의 수분을 갱신한다. 현재 연도를 다시 적용해 구조물 메시·충돌 판정과 표면 상태 텍스처를 먼저 바꾸고 식생을 계산한다.
 - 같은 월드의 Seed 재생성은 기후를 유지한다. 프리셋과 수동 입력은 씬에 저장하지 않는다. 날씨 입자나 하늘, 조명 전환은 적용하지 않는다.
 
+## Phase 09 교차로 UI
+
+- 교차로의 IntersectionWorld.Start가 Play 모드에만 [IntersectionHud](../Assets/ProjectRuins/Scripts/UI/IntersectionHud.cs)를 붙인다. UI Toolkit 문서·스타일·테마는 [UI/Resources](../Assets/ProjectRuins/UI/Resources)에서 로드한다. Time Lab과 별도 패널을 사용하며 씬 파일을 변경하지 않는다.
+- 화면은 1600×900을 기준으로 확장한다. Windows의 malgun.ttf를 런타임에 TextCore SDF로 읽고 Standard 텍스트 생성기를 사용한다. 폰트 파일은 배포물에 복사하지 않는다.
+- IntersectionWorld.ApplyYear에서 기존 표면 순회 중 노후화·금속 부식·붕괴를 합산한다. 식생을 갱신한 뒤 StateChanged를 발행한다. HUD는 이 이벤트와 PlaybackChanged만 구독하고 H·Esc 입력은 설치된 Input System으로 확인한다.
+- 식생 분모는 가로수를 제외한 모든 후보 수다. 분자는 거리별 LOD 제출 전 성장 임계값과 지지벽 조건을 통과한 수다. 각 덩굴 구간은 한 항목으로 센다. 노후화·부식은 대상별 대표 재질의 산술평균이다. 건물은 부분 붕괴 이상을 센다.
+- 초기 비교는 시계를 일시정지하고 0년으로 이동한다. 비교 중 시간·기후 입력은 잠그며 종료 시 연도와 재생 상태를 되돌린다. 고정 시점 네 개는 기존 Main Camera를 이동한다.
+
 ## 후속 모듈의 경계
 
 아래는 확장 방향이다. Time Lab 시계와 교차로 시계는 독립적으로 동작한다.
@@ -85,6 +93,6 @@
 | Material 확장 | 제작 에셋의 표면별 상태 연결과 필요한 데칼을 검토한다. |
 | Vegetation 확장 | 제작 식생 메시와 잎 윤곽을 개선하고 구조물 손상에 맞춰 덩굴의 지지점을 갱신한다. |
 | Structural 확장 | 제작 모델 교체 후 손상 단계별 메시와 콜라이더를 검수한다. |
-| Cinematic / UI | 관찰 시점과 시간 명령을 제어하고 실제 상태를 표시한다. |
+| Cinematic | 자유·드론 이동과 경로 촬영을 고정 시점 선택에 연결한다. |
 
 새로운 공통 설정이 필요하면 ScriptableObject로 편집하고 계산 코드에는 필요한 데이터만 전달한다. 모델 등록, 프리팹 생성과 검증은 Editor에 둔다.

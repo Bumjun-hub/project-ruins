@@ -15,6 +15,16 @@ namespace ProjectRuins.WorldGeneration
         public SimulationClock Clock { get; } = new SimulationClock();
         public DecayEnvironment Climate { get; private set; } = DecayEnvironment.Baseline;
         private VegetationView vegetation;
+        public event Action StateChanged;
+        public int PlantCandidates { get; private set; }
+        public int ActivePlants => WeedCount + VineSections + SaplingCount;
+        public int SurfaceCount => surfaces.Count;
+        public int MetalCount { get; private set; }
+        public double AverageWear { get; private set; }
+        public double AverageCorrosion { get; private set; }
+        public int BuildingCount { get; private set; }
+        public int CollapsedCount { get; private set; }
+
         public int WeedCount => vegetation?.Weeds ?? 0;
         public int VineSections => vegetation?.Vines ?? 0;
         public int SaplingCount => vegetation?.Saplings ?? 0;
@@ -68,6 +78,12 @@ namespace ProjectRuins.WorldGeneration
         }
 #endif
 
+        private void Start()
+        {
+            if (Application.IsPlaying(gameObject) && !GetComponent<ProjectRuins.UI.IntersectionHud>())
+                gameObject.AddComponent<ProjectRuins.UI.IntersectionHud>();
+        }
+
         private void Update()
         {
             if (Application.IsPlaying(gameObject) && Clock.IsPlaying)
@@ -77,11 +93,26 @@ namespace ProjectRuins.WorldGeneration
         private void ApplyYear(double year)
         {
             if (!decayMap) return;
+            double wear = 0, corrosion = 0;
+            MetalCount = CollapsedCount = 0;
             for (int i = 0; i < surfaces.Count; i++)
-                surfaceValues[i + 1] = surfaces[i].EvaluateSurface(year, Climate);
+            {
+                var site = surfaces[i];
+                surfaceValues[i + 1] = site.EvaluateSurface(year, Climate);
+                wear += site.State.Wear;
+                if (DecayModel.PrimaryMaterial(site.Placement.Kind) is DecayMaterial.Steel or DecayMaterial.PaintedSteel)
+                {
+                    MetalCount++;
+                    corrosion += site.State.Corrosion;
+                }
+                if (site.Stage >= DamageStage.PartialCollapse) CollapsedCount++;
+            }
+            AverageWear = wear / surfaces.Count;
+            AverageCorrosion = MetalCount == 0 ? 0 : corrosion / MetalCount;
             decayMap.SetPixels(surfaceValues);
             decayMap.Apply(false);
             vegetation?.Evaluate(year, Climate);
+            StateChanged?.Invoke();
         }
 
         public void Generate(int worldSeed)
@@ -135,6 +166,8 @@ namespace ProjectRuins.WorldGeneration
                     buildings.Add(site.Id, view);
                 }
             }
+            BuildingCount = buildings.Count;
+            PlantCandidates = plants.Count - trees.Count;
             vegetation = new VegetationView(transform, plants, trees, buildings);
             ApplyClimate();
         }
