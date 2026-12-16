@@ -35,7 +35,7 @@ if ($run.ExitCode -ne 0 -or !(Test-Path $xml) -or (Get-Item $xml).LastWriteTime 
 }
 $result = ([xml](Get-Content -LiteralPath $xml -Raw -Encoding UTF8)).'test-run'
 $result | Format-List result,total,passed,failed,skipped,inconclusive
-if ($result.result -ne 'Passed' -or [int]$result.passed -lt 44) { throw 'Check the test result XML.' }
+if ($result.result -ne 'Passed' -or [int]$result.passed -lt 52) { throw 'Check the test result XML.' }
 ```
 
 설치된 Editor의 `Manual/EditorCommandLineArguments.html`과 `Manual/test-framework/reference-command-line.html`에서 명령 지원을 확인했다. 테스트 실행에는 `-quit`를 붙이지 않는다. Test Runner가 결과를 기록한 뒤 종료한다. GPU를 사용하는 실행은 `-nographics`를 제외한다. 로그와 결과 XML은 Git에서 제외한다.
@@ -99,13 +99,21 @@ Unity 6000.7.0f1에서 그래픽을 켠 별도 프로젝트로 **44건 통과, �
 
 기본 Seed 1707에서 [시각 가이드](VISUAL_GUIDE.md)의 구도로 이전 화면과 아침 화면을 비교했다. 로컬 파일은 `Logs/P03-Street.png`, `Logs/P035-Street.png`, `Logs/P035-final.xml`이다. 캡처용 도구는 최종 테스트에서 제외했다. Windows 빌드와 GPU 프레임 시간, 메모리 사용량은 검증하지 않았다.
 
+## Phase 04 검증 기록
+
+2026-12-16 KST, Unity 6000.7.0f1에서 그래픽을 켠 별도 프로젝트로 **52건 통과, 실패 0건, 건너뜀 0건**을 확인했다. 원본과 검증본의 `Assets/ProjectRuins` 파일 114개가 모두 같은 해시였다. 결과 XML은 로컬 `Logs/P04-final.xml`에 있다.
+
+[DecayTests](../Assets/ProjectRuins/Tests/Editor/DecayTests.cs) 8건에서 기준 차량 수치, 57개 배치의 10→1000→10년 복원과 순서 독립성, 초기 손상과 연도 경계, 여섯 재질의 0~1000년 정수 연도별 범위와 단조성, Seed·ID 편차, 내구성과 녹 방지 차이, 환경 변경과 복원, 잘못된 입력 거부를 검증했다.
+
+Inspector 슬라이더는 수동 조작하지 않았다. [실행 방법](../README.md)에 따라 차량과 상가를 선택해 수치와 단위를 확인한다. 가로수에는 슬라이더가 없어야 한다. 표면과 시계의 실시간 연동은 후속 검증 범위다.
+
 ## 이후 단계의 검증
 
 | 도입 단계 | 필수 시나리오 |
 | --- | --- |
-| 04~05 | 재질과 개체별 편차, 수치 범위, 임의 순서로 이동해도 같은 상태와 표면이 복원되는지 확인 |
+| 05 | 재질과 개체별 편차, 수치 범위, 임의 순서로 이동해도 같은 상태와 표면이 복원되는지 확인 |
 | 06~08 | 식생·구조 단계와 기후 변경의 영향, 같은 기후로 돌아온 뒤 재현, LOD와 콜라이더 점검 |
 | 09~10 | 실제 집계와 UI 대조, 초기 비교, 카메라 경로와 촬영 재현, UI 숨김 |
 | 11~13 | 실제 모델 참조와 권리 기록, [Profiler 측정](PERFORMANCE.md), Windows 빌드·오프라인 실행·재실행, 촬영물 검수 |
 
-후속 검증은 아직 실행하지 않았다. Phase 01의 시간 테스트로 기후·노후화나 성능을 보증하지 않는다.
+그래픽 개선 단계의 전후 비교는 [로드맵](ROADMAP.md)의 05.5, 07.5, 11.5 기준을 따른다. 후속 검증은 아직 실행하지 않았다.

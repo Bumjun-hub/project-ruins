@@ -4,7 +4,7 @@
 
 | 어셈블리 | 책임 | 경계 |
 | --- | --- | --- |
-| `ProjectRuins.Simulation` | 시계, 교차로 배치와 검증 | `noEngineReferences`로 Unity 의존성을 차단한다. |
+| `ProjectRuins.Simulation` | 시계, 교차로 배치와 검증, 노후화 계산 | `noEngineReferences`로 Unity 의존성을 차단한다. |
 | `ProjectRuins.Runtime` | 시간 공급, UI 입력, 진단용 형상과 교차로 표현 | Editor 실행 취소 연동은 UNITY_EDITOR 조건으로 제외한다. |
 | `ProjectRuins.Editor` | 세 씬 생성과 열기, 모델 등록·검증·미리보기, 교차로 Inspector | Editor에서만 컴파일한다. |
 | `ProjectRuins.Tests` | 순수 C# NUnit 테스트와 저장한 씬의 Play 모드 검증 | Editor의 Test Runner에서 실행한다. |
@@ -43,6 +43,12 @@
 
 `IntersectionLighting`은 씬 생성 시 태양과 환경광, 하늘 재질, 카메라의 URP 설정과 전역 Volume을 연결한다. 기존 씬을 열 때 설정을 덮어쓰지 않는다. 노면 무늬는 월드 좌표를 기준으로 이어지고 창틀과 블라인드는 메시의 UV를 사용한다. 배경은 Morning Sky 셰이더에서 그리므로 배치 ID와 충돌 영역이 생기지 않는다.
 
+## Phase 04 노후화 계산
+
+[DecayModel](../Assets/ProjectRuins/Scripts/Simulation/DecayModel.cs)은 생성 시 불변 초기 상태와 재질별 속도를 보관한다. `Evaluate(year, environment)`는 절대 연도의 `DecayState`를 반환한다. ID별 편차는 기존 배치 해시 함수를 공유하며 손상 종류와 규칙 버전으로 키를 분리한다. [계산 규칙](SIMULATION_RULES.md)을 참고한다.
+
+`WorldSiteInspector`는 선택한 배치의 모델을 한 번 준비하고 미리보기 연도로 평가한다. 월드 재생성 시 배치 객체와 함께 교체된다. 런타임 씬과 시간 이벤트 연결은 표면을 표시하는 단계에서 진행한다.
+
 ## 후속 모듈의 경계
 
 아래는 확장 방향이다. 현재 시계와 교차로 생성은 독립적으로 동작한다.
@@ -52,7 +58,6 @@
 | World Generator 확장 | 제작 모델을 같은 배치 ID에 연결하고 실제 규격으로 간섭을 다시 검사한다. |
 | Asset Pipeline 확장 | 검증을 마친 모델의 제작 프리팹 구성과 LOD 전환, 텍스처 품질을 검토한다. |
 | Climate | 기온, 습도, 강수량, 바람과 프리셋을 계산용 데이터로 공급한다. |
-| Decay | 초기 상태, 재질, 기후, 규칙 버전과 절대 연도로 손상 정도를 계산한다. |
 | Material | 상태를 URP 재질, 셰이더 파라미터, 필요한 데칼로 변환한다. |
 | Vegetation | 안정적인 위치 후보와 기후에서 성장과 분포를 계산하고 인스턴싱 및 LOD를 적용한다. |
 | Structural | 손상 임계값을 메시·유리·외벽 단계로 연결한다. |

@@ -48,7 +48,7 @@ namespace ProjectRuins.Simulation
         public const float CurbHeight = .15f;
 
         // Fixed integer mixing per slot avoids dependence on enumeration order or process hashes.
-        private static uint Sample(int seed, string key)
+        internal static uint Sample(int seed, string key)
         {
             unchecked
             {

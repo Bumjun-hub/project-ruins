@@ -81,6 +81,9 @@ namespace ProjectRuins.Editor
     [CustomEditor(typeof(WorldSite))]
     public sealed class WorldSiteInspector : UnityEditor.Editor
     {
+        private DecayModel preview;
+        private float year = 10;
+
         public override void OnInspectorGUI()
         {
             Site site = ((WorldSite)target).Placement;
@@ -89,6 +92,24 @@ namespace ProjectRuins.Editor
             EditorGUILayout.LabelField("Position X / Z", $"{site.X:F3} / {site.Z:F3} m");
             EditorGUILayout.LabelField("Local footprint", $"{site.Width:F2} × {site.Depth:F2} m");
             EditorGUILayout.LabelField("Rotation Y", $"{site.Turn * 90}°");
+            var material = DecayModel.PrimaryMaterial(site.Kind);
+            if (material.HasValue && !string.IsNullOrEmpty(site.Id))
+            {
+                if (preview == null)
+                {
+                    var world = ((WorldSite)target).GetComponentInParent<IntersectionWorld>();
+                    if (world) preview = new DecayModel(world.Seed, site.Id, material.Value);
+                }
+                if (preview != null)
+                {
+                    EditorGUILayout.Space();
+                    EditorGUILayout.LabelField($"Decay v{DecayModel.Version} · {preview.Material}", EditorStyles.boldLabel);
+                    year = EditorGUILayout.Slider("Preview Year", year, 0, (float)SimulationClock.MaxYear);
+                    var state = preview.Evaluate(year);
+                    EditorGUILayout.LabelField("Wear", state.Wear.ToString("P2"));
+                    EditorGUILayout.LabelField("Corrosion", state.Corrosion.ToString("P2"));
+                }
+            }
             EditorGUILayout.HelpBox("자동 생성된 테스트 형상이야. 개별 수정은 재생성할 때 사라져.", MessageType.Info);
         }
     }
