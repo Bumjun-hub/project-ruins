@@ -16,7 +16,9 @@ namespace ProjectRuins.WorldGeneration
             var material = DecayModel.PrimaryMaterial(kind);
             if (!material.HasValue) return false;
             primary = new DecayModel(seed, Id, material.Value);
-            if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Bench)
+            if (kind == SiteKind.Road)
+                trim = new DecayModel(seed, Id + "/grate", DecayMaterial.Steel);
+            else if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Bench)
                 trim = new DecayModel(seed, Id + "/trim", DecayMaterial.PaintedSteel);
             if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Car)
                 glass = new DecayModel(seed, Id + "/glass", DecayMaterial.Glass);

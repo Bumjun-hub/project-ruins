@@ -112,7 +112,13 @@ namespace ProjectRuins.Tests
                     Assert.That(middle[slots[i]].b, Is.GreaterThan(0));
                     Assert.That(original[i].Any(m => m.HasProperty("_Finish") && m.GetFloat("_Finish") == 6), Is.True);
                 }
-                if (site.Placement.Kind == SiteKind.Road) Assert.That(middle[slots[i]].g, Is.Zero);
+                if (site.Placement.Kind == SiteKind.Road)
+                {
+                    var grate = new DecayModel(world.Seed, site.Id + "/grate", DecayMaterial.Steel);
+                    Assert.That(site.State.Corrosion, Is.Zero, "Asphalt cannot rust");
+                    Assert.That(middle[slots[i]].g, Is.EqualTo((float)grate.Evaluate(50).Corrosion));
+                }
+                if (site.Placement.Kind == SiteKind.Junction) Assert.That(middle[slots[i]].g, Is.Zero);
             }
 
             world.Clock.Seek(1000);
@@ -160,6 +166,52 @@ namespace ProjectRuins.Tests
             Assert.That(center.State, Is.EqualTo(new DecayModel(1707, "center", DecayMaterial.Asphalt).Evaluate(80)));
             world.Clock.Seek(0);
             Assert.That(center.State, Is.EqualTo(default(DecayState)));
+        }
+
+        [UnityTest]
+        public IEnumerator StreetDetailsStayWithinRoadAndUseDistinctShopGlass()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            foreach (int seed in new[] { 1707, 471 })
+            {
+                world.Generate(seed);
+                yield return null;
+                var sites = world.GetComponentsInChildren<WorldSite>();
+                Assert.That(sites.Length, Is.EqualTo(89));
+                var roads = sites.Where(x => x.Placement.Kind == SiteKind.Road).ToArray();
+                Assert.That(roads.Length, Is.EqualTo(4));
+                foreach (var road in roads)
+                {
+                    var mats = road.GetComponent<MeshRenderer>().sharedMaterials;
+                    int grate = System.Array.FindIndex(mats, m => m.name == "Grate");
+                    Assert.That(grate, Is.GreaterThanOrEqualTo(0));
+                    Assert.That(mats[grate].GetFloat("_Finish"), Is.EqualTo(6));
+                    var mesh = road.GetComponent<MeshFilter>().sharedMesh;
+                    var vertices = mesh.vertices;
+                    var points = mesh.GetIndices(grate).Select(i => vertices[i]).ToArray();
+                    Assert.That(points.All(p => Mathf.Abs(p.z) > 7.715f && Mathf.Abs(p.z) < 8 &&
+                        Mathf.Abs(p.x) < 18 && p.y > 0 && p.y < IntersectionPlan.CurbHeight), Is.True);
+                    foreach (int side in new[] { -1, 1 })
+                        foreach (float x in new[] { -13.7f, 1.5f, 14.1f })
+                            Assert.That(points.Any(p => p.z * side > 0 && Mathf.Abs(p.x - x) < .45f), Is.True);
+                }
+                var shops = sites.Where(x => x.Placement.Kind == SiteKind.Shop).ToArray();
+                Assert.That(shops.Length, Is.EqualTo(4));
+                foreach (var shop in shops)
+                {
+                    var mats = shop.GetComponent<MeshRenderer>().sharedMaterials;
+                    var display = mats.Single(m => m.name == "ShopGlass");
+                    Assert.That(display.GetFloat("_Detail"), Is.EqualTo(5));
+                    Assert.That(mats.Single(m => m.name == "EntryGlass").GetFloat("_Detail"), Is.EqualTo(6));
+                    Assert.That(mats.Any(m => m.HasProperty("_Finish") && m.GetFloat("_Finish") == 4 &&
+                        m.GetFloat("_Detail") == 0), Is.True);
+                    Assert.That(mats.Any(m => m.name == "Stone" && m.GetFloat("_Detail") == 2), Is.True);
+                }
+            }
         }
 
         [UnityTearDown]

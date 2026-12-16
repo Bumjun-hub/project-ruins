@@ -35,7 +35,7 @@ if ($run.ExitCode -ne 0 -or !(Test-Path $xml) -or (Get-Item $xml).LastWriteTime 
 }
 $result = ([xml](Get-Content -LiteralPath $xml -Raw -Encoding UTF8)).'test-run'
 $result | Format-List result,total,passed,failed,skipped,inconclusive
-if ($result.result -ne 'Passed' -or [int]$result.passed -lt 54) { throw 'Check the test result XML.' }
+if ($result.result -ne 'Passed' -or [int]$result.passed -lt 55) { throw 'Check the test result XML.' }
 ```
 
 설치된 Editor의 `Manual/EditorCommandLineArguments.html`과 `Manual/test-framework/reference-command-line.html`에서 명령 지원을 확인했다. 테스트 실행에는 `-quit`를 붙이지 않는다. Test Runner가 결과를 기록한 뒤 종료한다. GPU를 사용하는 실행은 `-nographics`를 제외한다. 로그와 결과 XML은 Git에서 제외한다.
@@ -117,6 +117,14 @@ Inspector 슬라이더는 수동 조작하지 않았다. [실행 방법](../READ
 
 Inspector 버튼과 슬라이더의 마우스 조작, Windows 빌드와 프레임 비용은 검증하지 않았다.
 
+## Phase 05.5 검증 기록
+
+2026-12-16 KST, 그래픽을 켠 Unity 6000.7.0f1 배치에서 **55건 통과, 실패 0건, 건너뜀 0건**이다. 검증용 프로젝트와 원본의 `Assets/ProjectRuins` 파일 118개 해시가 일치했다. [교차로 테스트](../Assets/ProjectRuins/Tests/Editor/IntersectionLightingTests.cs)에서 두 Seed의 배수구 위치와 금속 재질, 쇼윈도·출입문·상층 유리 구분, 배수구 부식과 아스팔트 상태 분리를 확인했다.
+
+`6492c51`과 개선본에서 [네 구도](VISUAL_GUIDE.md)의 1080p 이미지를 촬영했다. 0·50·1000년은 구도마다 서로 달랐다. 0년으로 돌아온 이미지는 두 버전의 네 구도에서 각각 처음 찍은 PNG와 SHA-256이 일치했다. [프레임 간격과 할당량](PERFORMANCE.md)을 별도로 기록했다.
+
+로컬 결과는 `Logs/P055-final.xml`, `Logs/P055-compare.html`과 같은 폴더의 `P055-base-*.png`, `P055-street-*.png`다. 캡처 도구는 검증본에서만 사용하고 최종 테스트 전에 제외했다. 비교 화면의 선택 동작과 24개 파일 연결은 스크립트로 검사했다. 브라우저 수동 조작과 Windows 빌드는 확인하지 않았다.
+
 ## 이후 단계의 검증
 
 | 도입 단계 | 필수 시나리오 |
@@ -125,4 +133,4 @@ Inspector 버튼과 슬라이더의 마우스 조작, Windows 빌드와 프레�
 | 09~10 | 실제 집계와 UI 대조, 초기 비교, 카메라 경로와 촬영 재현, UI 숨김 |
 | 11~13 | 실제 모델 참조와 권리 기록, [Profiler 측정](PERFORMANCE.md), Windows 빌드·오프라인 실행·재실행, 촬영물 검수 |
 
-그래픽 개선 단계의 전후 비교는 [로드맵](ROADMAP.md)의 05.5, 07.5, 11.5 기준을 따른다. 후속 검증은 아직 실행하지 않았다.
+그래픽 개선 단계의 전후 비교는 [로드맵](ROADMAP.md)의 07.5, 11.5 기준을 따른다. 후속 검증은 아직 실행하지 않았다.

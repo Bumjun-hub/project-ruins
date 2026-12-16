@@ -5,6 +5,7 @@ Shader "Project Ruins/Street Surface"
         [MainColor] _BaseColor ("Tint", Color) = (1,1,1,1)
         _Smoothness ("Smoothness", Range(0,1)) = .23
         [Enum(Asphalt,0,Paint,1,Paving,2,Facade,3,Window,4,Canopy,5,Metal,6,Glass,7,Wood,8,Lamp,9)] _Finish ("Surface", Float) = 0
+        [HideInInspector] _Detail ("Construction", Float) = 0
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("Depth", Float) = 1
@@ -34,10 +35,12 @@ Shader "Project Ruins/Street Surface"
                 half4 _BaseColor;
                 half _Smoothness;
                 float _Finish;
+                float _Detail;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
 
             #include "SurfaceDecay.hlsl"
+            #include "StreetDetail.hlsl"
 
             struct Varyings
             {
@@ -73,26 +76,15 @@ Shader "Project Ruins/Street Surface"
                 float variation = .76 + .50 * patch + (grain * .33 + grit * .39) * fine;
                 variation *= 1 - wheel * .22 - smoothstep(7.45,8,curb) * .27;
                 s.albedo *= variation;
-                s.smoothness = .23 + .22 * patch + .065 * wheel + grit * .06 * fine;
+                s.smoothness = .188 + .184 * patch + .048 * wheel + grit * .045 * fine;
                 normal = normalize(normal + float3(grain,0,grit) * .074 * fine);
                 if (_Finish > .5)
                 {
-                    float coverage = smoothstep(.06,.33,patch + (grain * .49 + grit * .42) * fine);
+                    float coverage = smoothstep(.035,.31,patch + (grain * .41 + grit * .36) * fine);
                     s.albedo *= lerp(.14, .94, coverage);
                     s.smoothness *= .64;
                 }
-            }
-
-            void Paving(float2 p, inout SurfaceData s)
-            {
-                float2 cell = p / float2(1.2,.8);
-                float2 dist = abs(frac(cell + .5) - .5);
-                float2 edge = smoothstep(0, max(.012, fwidth(cell)), dist);
-                float joints = min(edge.x,edge.y);
-                float grain = CityNoise(p * 17);
-                float tone = CityHash(floor(cell));
-                s.albedo *= (.77 + .19 * tone + grain * .2) * (.62 + .38 * joints);
-                s.smoothness = .19 + tone * .1;
+                else AsphaltWork(p, axis, patch, grain, grit, s, normal);
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -116,31 +108,16 @@ Shader "Project Ruins/Street Surface"
                 if (_Finish < 1.5)
                     Road(i.world.xz, s, lighting.normalWS);
                 else if (_Finish < 2.5)
-                    Paving(i.world.xz, s);
+                    Sidewalk(i.world.xz, s, lighting.normalWS);
                 else if (_Finish < 3.5)
                 {
                     float2 uv = abs(i.normal.y) > .5 ? i.world.xz : facade;
-                    float mottling = CityNoise(uv * .7) + CityNoise(uv * 6) * .6;
-                    s.albedo *= .81 + mottling * .23;
+                    Cladding(uv, i.world.y, abs(i.normal.y) > .5, s);
                     s.occlusion = .63 + .37 * smoothstep(.12,1.1,i.world.y);
                 }
                 else if (_Finish < 4.5)
                 {
-                    // Per-pane blinds, framing and a sky reflection on opaque proxy windows.
-                    float2 border = min(i.uv.xy,1-i.uv.xy);
-                    float frame = smoothstep(.01,.045,min(border.x,border.y));
-                    float room = i.uv.z;
-                    float blind = smoothstep(.26,.29,i.uv.y - room * .88)
-                        * (.74 + .23 * sin(i.uv.y * 100) * saturate(1 - fwidth(i.uv.y) * 22));
-                    float curtain = step(room,.35) * step(border.x,.16) * (.7 + .2 * sin(i.uv.x * 47));
-                    float3 reflected = reflect(-lighting.viewDirectionWS, lighting.normalWS);
-                    float skyline = CityHash(floor(float2(reflected.x + reflected.z, .6) * 19)) * .23;
-                    float sky = smoothstep(skyline - .04, skyline + .02, reflected.y + .13);
-                    s.albedo *= frame * (.33 + .45 * CityNoise(facade * 2));
-                    s.emission = frame * (lerp(float3(.007,.013,.018),float3(.11,.18,.23),sky)
-                        * (.35 + room * .8) + max(blind,curtain) * float3(.11,.082,.055));
-                    s.smoothness = .76;
-                    s.metallic = .3;
+                    Glazing(i.world, i.normal, lighting.viewDirectionWS, i.uv, facade, s);
                 }
                 else if (_Finish < 5.5)
                 {

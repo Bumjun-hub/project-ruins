@@ -54,6 +54,13 @@
 3. 생성 직후와 연도 변경 시에만 57개 대상의 상태를 월드 소유의 선형 RGBAFloat 텍스처 한 줄에 쓴다. R은 대표 노후도, G는 금속 부식도, B는 유리 노후도, A는 목재용 노후도다. UV1에 기록한 정수로 조회하며 0번은 가로수를 위해 비워 둔다.
 4. [Street Surface](../Assets/ProjectRuins/Shaders/StreetSurface.shader)가 정점에서 상태를 읽고 [SurfaceDecay](../Assets/ProjectRuins/Shaders/SurfaceDecay.hlsl)가 월드 좌표와 재질 종류로 마스크를 계산한다. 연도 탐색 시 메시·재질·텍스처를 교체하지 않는다. Seed 재생성 시에는 이전 자원을 해제하고 현재 연도를 새 배치에 적용한다.
 
+## Phase 05.5 거리 표면
+
+- [StreetDetail](../Assets/ProjectRuins/Shaders/StreetDetail.hlsl)은 0년부터 보이는 포장 이음매, 보수 자국, 맨홀, 보도 줄눈과 점자블록을 월드 좌표로 그린다. 이후 SurfaceDecay가 같은 표면 위에 연도별 변화를 적용한다.
+- 도로 메시 하나에 금속 배수구 6개를 합친다. 도로의 G 채널은 배수구 전용 강철 모델(`/grate`)에서 온다. 대표 재질인 아스팔트의 부식도는 0으로 유지한다.
+- `_Finish`는 기존 재질 종류와 노후화 경로를 유지한다. `_Detail`은 벽돌·석재·패널·연석·쇼윈도·출입문 유리를 구분한다. 창의 각도와 위치에 따른 실내와 맞은편 건물의 상은 셰이더에서 근사한다. 유리 너머에 별도 모델이나 반사 카메라가 없다.
+- 간판 획, 문틀과 손잡이는 기존 건물 메시로 합친다. NOVA와 MONO는 테스트용 간판이다. 배치 ID나 별도 GameObject를 추가하지 않는다.
+
 ## 후속 모듈의 경계
 
 아래는 확장 방향이다. Time Lab 시계와 교차로 시계는 독립적으로 동작한다.
