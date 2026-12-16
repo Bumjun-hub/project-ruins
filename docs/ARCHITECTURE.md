@@ -82,6 +82,12 @@
 - 식생 분모는 가로수를 제외한 모든 후보 수다. 분자는 거리별 LOD 제출 전 성장 임계값과 지지벽 조건을 통과한 수다. 각 덩굴 구간은 한 항목으로 센다. 노후화·부식은 대상별 대표 재질의 산술평균이다. 건물은 부분 붕괴 이상을 센다.
 - 초기 비교는 시계를 일시정지하고 0년으로 이동한다. 비교 중 시간·기후 입력은 잠그며 종료 시 연도와 재생 상태를 되돌린다. 고정 시점 네 개는 기존 Main Camera를 이동한다.
 
+## Phase 10 시네마틱 카메라
+
+- [CinematicCamera](../Assets/ProjectRuins/Scripts/Camera/CinematicCamera.cs)는 교차로 HUD가 소유한다. 고정·자유·드론이 Main Camera를 공유한다. 촬영을 시작하면 시계를 멈추고 연도·배속·재생 상태와 카메라 자세를 보관한다. 종료·취소·비활성화 시 복원한다. Seed나 기후가 바뀌면 촬영을 중단한다.
+- [TimelapseShot](../Assets/ProjectRuins/Scripts/Camera/TimelapseShot.cs)은 양 끝을 포함한 프레임 번호로 절대 연도와 위치·회전을 계산한다. 거리 진입은 베지어 곡선, 공중 선회는 원호, 고정은 시작 자세를 사용한다. 1000년 시간 곡선은 진행률의 세제곱이다. 미리보기는 실제 경과 시간에 맞춰 프레임을 선택한다.
+- Editor에서만 [IntersectionMovie](../Assets/ProjectRuins/Scripts/Editor/IntersectionMovie.cs)가 출력기를 등록한다. LateUpdate에서 한 프레임씩 시계를 이동하고 카메라를 전용 RenderTexture에 그린다. RGBA32로 읽은 이미지를 UnityEditor.Media.MediaEncoder에 전달한다. 인코더를 닫은 뒤 완료본의 이름을 변경한다. 같은 환경에서 두 촬영의 CSV를 비교하면 압축 전 픽셀 해시까지 대조할 수 있다.
+
 ## 후속 모듈의 경계
 
 아래는 확장 방향이다. Time Lab 시계와 교차로 시계는 독립적으로 동작한다.
@@ -93,6 +99,5 @@
 | Material 확장 | 제작 에셋의 표면별 상태 연결과 필요한 데칼을 검토한다. |
 | Vegetation 확장 | 제작 식생 메시와 잎 윤곽을 개선하고 구조물 손상에 맞춰 덩굴의 지지점을 갱신한다. |
 | Structural 확장 | 제작 모델 교체 후 손상 단계별 메시와 콜라이더를 검수한다. |
-| Cinematic | 자유·드론 이동과 경로 촬영을 고정 시점 선택에 연결한다. |
 
 새로운 공통 설정이 필요하면 ScriptableObject로 편집하고 계산 코드에는 필요한 데이터만 전달한다. 모델 등록, 프리팹 생성과 검증은 Editor에 둔다.

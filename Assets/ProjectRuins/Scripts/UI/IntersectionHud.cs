@@ -1,5 +1,6 @@
 using System;
 using ProjectRuins.Simulation;
+using ProjectRuins.Cinematics;
 using ProjectRuins.WorldGeneration;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,7 +16,7 @@ namespace ProjectRuins.UI
         private static readonly int[] Rates = { 1, 5, 10, 25, 100 };
         private static readonly int[] Years = { 0, 1, 10, 25, 50, 100, 250, 500, 1000 };
         private static readonly string[] Climates = { "온대", "건조", "고온다습", "한랭", "강풍 해안" };
-        private static readonly string[] Views = { "교차로", "가로수", "모퉁이 상가", "횡단보도" };
+        private static readonly string[] Views = { "교차로", "가로수", "모퉁이 상가", "횡단보도", "자유 이동", "드론" };
         private static readonly string[] Percent = MakePercent();
         private static string[] MakePercent()
         {
@@ -29,6 +30,12 @@ namespace ProjectRuins.UI
         private InputAction toggleUi, cancel;
         private Camera sceneCamera;
         private Pose original;
+        private CinematicCamera director;
+        private VisualElement film;
+        private Button cinema;
+        private Label filmStatus;
+        private int pathIndex, rangeIndex, seconds = 10;
+        private bool exporting;
         private UIDocument document;
         private PanelSettings panel;
         private FontAsset font;
@@ -50,7 +57,11 @@ namespace ProjectRuins.UI
             world = GetComponent<IntersectionWorld>();
             clock = world.Clock;
             sceneCamera = Camera.main;
-            if (sceneCamera) original = new Pose(sceneCamera.transform.position, sceneCamera.transform.rotation);
+            if (sceneCamera)
+            {
+                original = new Pose(sceneCamera.transform.position, sceneCamera.transform.rotation);
+                director = new CinematicCamera(world, sceneCamera);
+            }
             first = true;
             hidden = comparing = false;
             panel = ScriptableObject.CreateInstance<PanelSettings>();
@@ -89,6 +100,7 @@ namespace ProjectRuins.UI
         private void OnDisable()
         {
             if (clock == null) return;
+            director?.Stop();
             toggleUi?.Dispose();
             cancel?.Dispose();
             world.StateChanged -= Refresh;
@@ -146,9 +158,10 @@ namespace ProjectRuins.UI
             for (int i = 0; i < Views.Length; i++)
             {
                 int index = i;
-                views.Add(new Button(() => SelectView(index)) { name = "view" + i, text = Views[i] });
+                views.Insert(i, new Button(() => SelectView(index)) { name = "view" + i, text = Views[i] });
             }
             views[0].AddToClassList("active");
+            BindCinema();
             for (int i = 0; i < Climates.Length; i++)
             {
                 var preset = (ClimatePreset)i;
@@ -200,11 +213,12 @@ namespace ProjectRuins.UI
             if (open) menu.style.display = DisplayStyle.Flex;
         }
 
-        private void CloseMenus() => options.style.display = views.style.display = legend.style.display = DisplayStyle.None;
+        private void CloseMenus() => film.style.display = options.style.display = views.style.display = legend.style.display = DisplayStyle.None;
 
         private void SelectView(int index)
         {
             if (!sceneCamera) return;
+            director.Select(index == 4 ? NavigationMode.Free : index == 5 ? NavigationMode.Drone : NavigationMode.Fixed);
             var t = sceneCamera.transform;
             switch (index)
             {
@@ -216,6 +230,91 @@ namespace ProjectRuins.UI
             for (int i = 0; i < Views.Length; i++) views[i].EnableInClassList("active", i == index);
             cameraMenu.text = "시점  ·  " + Views[index];
             CloseMenus();
+        }
+
+        private void BindCinema()
+        {
+            film = hud.Q("film");
+            filmStatus = hud.Q<Label>("filmStatus");
+            cinema = hud.Q<Button>("cinema");
+            cinema.SetEnabled(sceneCamera != null);
+            cinema.clicked += () => ToggleMenu(film);
+            Choices("paths", new[] { "거리 진입", "공중 선회", "현재 구도 고정" }, pathIndex, i => pathIndex = i);
+            Choices("ranges", new[] { "0 → 1000년", "0 → 100년", "1000 → 0년" }, rangeIndex, i => rangeIndex = i);
+            Choices("duration", new[] { "10초", "20초", "30초" }, seconds / 10 - 1, i => seconds = (i + 1) * 10);
+            hud.Q<Button>("watch").clicked += () => StartTake(false);
+            var record = hud.Q<Button>("record");
+            if (CinematicCamera.OpenWriter != null)
+            {
+                record.clicked += () => StartTake(true);
+                filmStatus.text = "1920 × 1080   /   30 fps   /   프로젝트의 Recordings 폴더";
+            }
+            else record.style.display = DisplayStyle.None;
+
+            void Choices(string id, string[] titles, int selected, Action<int> select)
+            {
+                var row = film.Q(id);
+                for (int i = 0; i < titles.Length; i++)
+                {
+                    int index = i;
+                    var button = new Button(() =>
+                    {
+                        select(index);
+                        for (int j = 0; j < row.childCount; j++)
+                            row[j].EnableInClassList("active", index == j);
+                    }) { name = id + i, text = titles[i] };
+                    button.EnableInClassList("active", selected == i);
+                    row.Add(button);
+                }
+            }
+        }
+
+        private void StartTake(bool export)
+        {
+            if (director == null || director.Running || comparing) return;
+            try
+            {
+                director.Begin(new TimelapseShot((ShotPath)pathIndex, (ShotYears)rangeIndex, seconds), export);
+                exporting = export;
+                CloseMenus();
+                hidden = true;
+                hud.style.display = DisplayStyle.None;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                filmStatus.text = "촬영 시작 실패 · Console을 확인해 줘.";
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (director == null) return;
+            if (!director.Running)
+            {
+                director.Navigate(Time.unscaledDeltaTime);
+                return;
+            }
+            try
+            {
+                director.Tick(Time.unscaledDeltaTime);
+                if (!director.Running)
+                    EndTake(!exporting ? null : director.Result == null ?
+                        "촬영이 중단됐어." : "저장 완료 · Recordings 폴더에서 확인해 줘.");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                EndTake("촬영 실패 · Console을 확인해 줘.");
+            }
+        }
+
+        private void EndTake(string message)
+        {
+            if (hidden) ToggleHidden();
+            if (message == null) return;
+            filmStatus.text = message;
+            film.style.display = DisplayStyle.Flex;
         }
 
         private void Seek(double value)
@@ -261,10 +360,12 @@ namespace ProjectRuins.UI
             timeline.SetEnabled(!comparing);
             jumps.SetEnabled(!comparing);
             climate.SetEnabled(!comparing);
+            cinema.SetEnabled(!comparing && sceneCamera);
         }
 
         public void ToggleHidden()
         {
+            if (director != null && director.Running) return;
             CloseMenus();
             hidden = !hidden;
             hud.style.display = hidden ? DisplayStyle.None : DisplayStyle.Flex;
@@ -273,7 +374,12 @@ namespace ProjectRuins.UI
 
         private void Cancel()
         {
-            if (hidden) ToggleHidden();
+            if (director != null && director.Running)
+            {
+                try { director.Stop(); }
+                finally { EndTake("중단했어. 이전 시점으로 돌아왔어."); }
+            }
+            else if (hidden) ToggleHidden();
             else if (comparing) Restore();
             else CloseMenus();
         }

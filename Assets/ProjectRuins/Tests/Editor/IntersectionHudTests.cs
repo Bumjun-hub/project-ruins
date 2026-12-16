@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using NUnit.Framework;
 using ProjectRuins.Editor;
+using ProjectRuins.Cinematics;
 using ProjectRuins.Simulation;
 using ProjectRuins.UI;
 using ProjectRuins.WorldGeneration;
@@ -144,6 +145,70 @@ namespace ProjectRuins.Tests
                 yield return null;
                 Assert.That(root.Q("hud").style.display.value, Is.EqualTo(DisplayStyle.Flex));
                 Assert.That(world.Clock.Year, Is.GreaterThan(hiddenYear));
+            }
+            finally
+            {
+                InputSystem.settings.editorInputBehaviorInPlayMode = routing;
+                InputSystem.settings.backgroundBehavior = background;
+                InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TimelapseRestoresPlaybackAndCamera()
+        {
+            var camera = Camera.main;
+            var clock = world.Clock;
+            Press("jump50");
+            Press("camera");
+            Press("view5");
+            var start = camera.transform.position;
+            Assert.That(start.y, Is.EqualTo(30));
+            Press("camera");
+            Press("view4");
+            Assert.That(camera.transform.position, Is.EqualTo(start));
+            Press("compare");
+            Assert.IsFalse(root.Q<Button>("cinema").enabledInHierarchy);
+            Press("compare");
+            Press("play");
+            var director = new CinematicCamera(world, camera);
+            director.Begin(new TimelapseShot(ShotPath.Orbit, ShotYears.Century, 10), false);
+            Assert.IsFalse(clock.IsPlaying);
+            director.Tick(12);
+            Assert.That(clock.Year, Is.Zero);
+            director.Tick(.1);
+            Assert.That(clock.Year, Is.EqualTo(100));
+            Assert.That(camera.transform.position, Is.Not.EqualTo(start));
+            director.Tick(.1);
+            Assert.IsFalse(director.Running);
+            Assert.That(camera.transform.position, Is.EqualTo(start));
+            Assert.That(clock.Year, Is.EqualTo(50));
+            Assert.IsTrue(clock.IsPlaying);
+            Press("play");
+            Press("cinema");
+            Press("ranges2");
+            Press("paths1");
+            Press("duration1");
+            Press("watch");
+            yield return null;
+            Assert.That(root.Q("hud").style.display.value, Is.EqualTo(DisplayStyle.None));
+            Assert.That(clock.Year, Is.GreaterThan(50));
+            var routing = InputSystem.settings.editorInputBehaviorInPlayMode;
+            var background = InputSystem.settings.backgroundBehavior;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                InputSystem.settings.editorInputBehaviorInPlayMode =
+                    InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                InputSystem.EnableDevice(keyboard);
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Escape));
+                InputSystem.Update();
+                yield return null;
+                Assert.That(clock.Year, Is.EqualTo(50));
+                Assert.IsFalse(clock.IsPlaying);
+                Assert.That(camera.transform.position, Is.EqualTo(start));
+                Assert.That(root.Q("hud").style.display.value, Is.EqualTo(DisplayStyle.Flex));
             }
             finally
             {

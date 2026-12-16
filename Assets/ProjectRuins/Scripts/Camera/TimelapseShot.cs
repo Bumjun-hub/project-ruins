@@ -1,0 +1,65 @@
+using System;
+using ProjectRuins.Simulation;
+using UnityEngine;
+
+namespace ProjectRuins.Cinematics
+{
+    public enum ShotPath { Approach, Orbit, Hold }
+    public enum ShotYears { Millennium, Century, Rewind }
+
+    // Preview and export sample the same closed interval, including both endpoints.
+    public readonly struct TimelapseShot
+    {
+        public const int Version = 1;
+        public const int Fps = 30;
+        public readonly ShotPath Path;
+        public readonly ShotYears Years;
+        public readonly int Seconds;
+        public int FrameCount => Seconds * Fps;
+
+        public TimelapseShot(ShotPath path, ShotYears years, int seconds)
+        {
+            if (path < ShotPath.Approach || path > ShotPath.Hold) throw new ArgumentOutOfRangeException(nameof(path));
+            if (years < ShotYears.Millennium || years > ShotYears.Rewind) throw new ArgumentOutOfRangeException(nameof(years));
+            if (seconds < 1 || seconds > 60) throw new ArgumentOutOfRangeException(nameof(seconds));
+            Path = path;
+            Years = years;
+            Seconds = seconds;
+        }
+
+        public (double year, Pose pose) Sample(int frame, Pose anchor)
+        {
+            if (frame < 0 || frame >= FrameCount) throw new ArgumentOutOfRangeException(nameof(frame));
+            double fraction = frame / (double)(FrameCount - 1);
+            if (Years == ShotYears.Rewind) fraction = (FrameCount - 1 - frame) / (double)(FrameCount - 1);
+            // Give the first century enough screen time for the changes in the street to read.
+            double year = Years == ShotYears.Century ? fraction * 100 :
+                SimulationClock.MaxYear * fraction * fraction * fraction;
+            if (Path == ShotPath.Hold) return (year, anchor);
+
+            float u = (float)fraction;
+            float t = u * u * (3 - 2 * u);
+            Vector3 eye, target;
+            if (Path == ShotPath.Approach)
+            {
+                eye = Curve(new Vector3(-3, 2.4f, -29), new Vector3(-4, 3, -14),
+                    new Vector3(3, 9, -4), new Vector3(7, 15, 4), t);
+                target = Curve(new Vector3(1, 4, 6), new Vector3(2, 5, 10),
+                    new Vector3(14, 3, 13), new Vector3(13, 0, 12), t);
+            }
+            else
+            {
+                float angle = Mathf.Lerp(-.31f, 1.85f, t);
+                eye = new Vector3(Mathf.Sin(angle) * 22, 27 + 6 * Mathf.Sin(t * Mathf.PI), -Mathf.Cos(angle) * 22);
+                target = new Vector3(0, 1, 0);
+            }
+            return (year, new Pose(eye, Quaternion.LookRotation(target - eye, Vector3.up)));
+        }
+
+        private static Vector3 Curve(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float t)
+        {
+            float s = 1 - t;
+            return a * (s * s * s) + b * (3 * s * s * t) + c * (3 * s * t * t) + d * (t * t * t);
+        }
+    }
+}

@@ -17,6 +17,7 @@
             <ui:VisualElement class="row plate tools">
                 <ui:Button name="camera"/>
                 <ui:Button name="climate"/>
+                <ui:Button name="cinema" text="타임랩스"/>
                 <ui:Button name="compare" text="0년 비교"/>
                 <ui:Button name="hide" text="UI 숨김  H"/>
             </ui:VisualElement>
@@ -27,7 +28,24 @@
             <ui:VisualElement name="channels"/>
             <ui:Label text="0년부터 같은 기후를 적용해 변화를 비교합니다." class="hint"/>
         </ui:VisualElement>
-        <ui:VisualElement name="views" class="plate popup"/>
+        <ui:VisualElement name="views" class="plate popup">
+            <ui:Label class="hint" text="WASD 이동   Q/E 하강·상승&#10;우클릭 드래그 회전   Shift 가속"/>
+        </ui:VisualElement>
+        <ui:VisualElement name="film" class="plate popup">
+            <ui:Label class="micro accent" text="TIMELAPSE   /   EP.01"/>
+            <ui:Label class="field" text="카메라 경로"/>
+            <ui:VisualElement class="row" name="paths"/>
+            <ui:Label class="field" text="경과 연도"/>
+            <ui:VisualElement class="row" name="ranges"/>
+            <ui:Label class="field" text="재생 길이"/>
+            <ui:VisualElement class="row" name="duration"/>
+            <ui:Label class="hint" name="filmHint" text="촬영 중 UI 숨김   /   Esc 중단   /   종료 후 원래 시점 복귀"/>
+            <ui:VisualElement class="row">
+                <ui:Button name="watch" text="미리보기"/>
+                <ui:Button name="record" text="MP4 저장"/>
+            </ui:VisualElement>
+            <ui:Label class="hint" name="filmStatus"/>
+        </ui:VisualElement>
         <ui:VisualElement class="space" picking-mode="Ignore"/>
         <ui:Label name="preview" class="plate"/>
         <ui:VisualElement name="dock" class="plate">
