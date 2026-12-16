@@ -80,14 +80,7 @@ namespace ProjectRuins.WorldGeneration
                     m.Box(Yellow, 0, .84f, 0, .6f, .07f, .6f);
                     break;
                 case SiteKind.Tree:
-                    float y = 3.65f + v % 13 * .1f;
-                    Paint leaf = v % 3 == 0 ? Olive : v % 3 == 1 ? Leaf : Moss;
-                    m.Box(Slate, 0, .016f, 0, 1.45f, .032f, 1.45f);
-                    m.Box(Bark, 0, y / 2, 0, .25f, y, .25f);
-                    m.Box(Bark, .33f, y - 1.25f, 0, .13f, 1.5f, .13f, 0, -35);
-                    m.Round(leaf, new Vector3(0, y, 0), new Vector3(1.51f, 1.55f, 1.48f));
-                    m.Round(leaf, new Vector3(.26f, y + 1, -.12f), new Vector3(1.23f, 1.32f, 1.26f));
-                    m.Round(leaf, new Vector3(-.71f, y + .17f, .71f), new Vector3(.94f, 1.12f, .94f));
+                    StreetTree.Build(m, v);
                     break;
             }
         }
@@ -217,6 +210,18 @@ namespace ProjectRuins.WorldGeneration
                     int last = StructurePlan.Bays(site) - 1;
                     int column = face switch { 0 => bay, 1 => 0, 2 => last - bay, _ => last };
                     int top = collapsed ? StructurePlan.RemainingFloors(site, column) : floors;
+                    // Mount the riser on a pier, cut off at the surviving roof line.
+                    float pier = x - step * .5f + .14f;
+                    bool pipe = bay == 1 + (v / 17 + face) % (bays - 1);
+                    if (pipe && top > 1)
+                    {
+                        Vector3 bottom = rot * new Vector3(pier, 3.82f, -edge - .135f);
+                        Vector3 finish = bottom + Vector3.up * (top * 3.2f - 3.29f);
+                        m.Tube(Slate, bottom, finish, .065f, .065f, 8);
+                        m.Tube(Slate, finish, finish + rot * Vector3.forward * .17f, .065f, .065f);
+                        for (int level = 1; level < top; level++)
+                            Panel(Stone, pier, level * 3.2f + 1.18f, .176f, .081f, .226f, .112f);
+                    }
                     for (int floor = 1; floor < top; floor++)
                     {
                         float y = 2.25f + floor * 3.2f;
@@ -231,10 +236,35 @@ namespace ProjectRuins.WorldGeneration
                         else Panel(pane, x, y, step * .68f, 1.86f, .08f, .03f);
                         Panel(Ivory, x, y - .94f, step * .74f, .13f, .24f, .09f);
                         Panel(Slate, x, y, .075f, 1.86f, .04f, .09f);
+                        float rim = step * .345f;
+                        Panel(Slate, x - rim, y, .062f, 1.91f, .14f, .072f);
+                        Panel(Slate, x + rim, y, .062f, 1.91f, .14f, .072f);
+                        Panel(Stone, x, y + .956f, step * .723f, .098f, .21f, .093f);
+                        if (((v >> (bay + face)) + floor) % 3 == 1)
+                            Panel(Slate, x, y + .45f, step * .68f, .051f, .052f, .093f);
                         if (!shop && bay % 2 == 0)
                         {
                             Panel(Concrete, x, y - 1.24f, step * .88f, .21f, .65f, .32f);
-                            Panel(Slate, x, y - .81f, step * .88f, .7f, .1f, .6f);
+                            Panel(Stone, x, y - 1, step * .88f, .35f, .10f, .60f);
+                            Panel(Slate, x, y - .45f, step * .88f, .049f, .056f, .60f);
+                            for (int post = -3; post <= 3; post++)
+                                Panel(Slate, x + step * .143f * post, y - .64f, .031f, .39f, .035f, .60f);
+                        }
+                        else if ((v / 13 + bay * 3 + floor * 7 + face) % 5 < 2)
+                        {
+                            float unit = x + ((bay + face) % 2 == 0 ? .43f : -.43f);
+                            float cy = y - 1.34f;
+                            Panel(Stone, unit, cy, .91f, .55f, .38f, .218f);
+                            Panel(Ivory, unit, cy + .27f, .95f, .052f, .42f, .213f);
+                            Panel(Shadow, unit - .145f, cy, .48f, .458f, .02f, .416f);
+                            for (int fin = -4; fin <= 4; fin++)
+                                Panel(Slate, unit - .145f, cy + .05f * fin, .466f, .024f, .035f, .44f);
+                            for (int side = -1; side <= 1; side += 2)
+                                Panel(Slate, unit + side * .32f, cy - .298f, .06f, .057f, .45f, .22f);
+                            Panel(Cloud, unit + .27f, cy + .11f, .18f, .064f, .02f, .415f);
+                            Panel(Slate, unit + .51f, cy, .043f, .45f, .042f, .09f);
+                            Panel(Slate, unit + .483f, cy - .21f, .083f, .045f, .042f, .09f);
+                            Panel(Slate, unit + .51f, cy + .21f, .043f, .045f, .12f, .048f);
                         }
                     }
                 }

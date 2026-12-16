@@ -4,7 +4,7 @@ Shader "Project Ruins/Street Surface"
     {
         [MainColor] _BaseColor ("Tint", Color) = (1,1,1,1)
         _Smoothness ("Smoothness", Range(0,1)) = .23
-        [Enum(Asphalt,0,Paint,1,Paving,2,Facade,3,Window,4,Canopy,5,Metal,6,Glass,7,Wood,8,Lamp,9)] _Finish ("Surface", Float) = 0
+        [Enum(ProjectRuins.WorldGeneration.StreetFinish)] _Finish ("Surface", Float) = 0
         [HideInInspector] _Detail ("Construction", Float) = 0
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
@@ -17,6 +17,7 @@ Shader "Project Ruins/Street Surface"
         Pass
         {
             Name "Street"
+            Cull [_Cull]
             Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
             #pragma target 3.5
@@ -98,6 +99,19 @@ Shader "Project Ruins/Street Surface"
                 lighting.shadowMask = 1;
                 lighting.preExposureMultiplier = GetPreExposureMultiplier();
 
+                // A thin blade transmits light on both sides. Keep the same shadow map as the street.
+                if (_Finish == 5)
+                {
+                    Light sun = GetMainLight(lighting.shadowCoord);
+                    half3 n = lighting.normalWS;
+                    half transmission = .23 + .71 * abs(dot(n, sun.direction));
+                    half3 ambient = EvaluateAmbientProbe(half3(0, 1, 0)) + half3(.15,.18,.09);
+                    half variation = .76 + .22 * n.x + .25 * saturate((i.world.y - 2) * .32);
+                    half3 leaf = _BaseColor.rgb * variation *
+                        (ambient + sun.color * transmission * sun.shadowAttenuation * .59);
+                    return half4(ClampExposed(lighting.preExposureMultiplier * BlendDistanceFog(leaf, i.clip)), 1);
+                }
+
                 SurfaceData s = (SurfaceData)0;
                 s.alpha = 1;
                 s.albedo = _BaseColor.rgb;
@@ -119,18 +133,6 @@ Shader "Project Ruins/Street Surface"
                 {
                     Glazing(i.world, i.normal, lighting.viewDirectionWS, i.uv, facade, s);
                 }
-                else if (_Finish < 5.5)
-                {
-                    float3 weights = i.normal * i.normal;
-                    float clump = dot(weights, float3(CityNoise(i.world.yz * 6.1),
-                        CityNoise(i.world.xz * 5.7), CityNoise(i.world.xy * 6.6)));
-                    clump = .64 * clump + .36 * CityNoise((i.world.xy + i.world.z * float2(.83,.74)) * 19);
-                    float light = saturate(.42 + lighting.normalWS.y * .45 + clump * .69 - .34);
-                    s.albedo *= .56 + .8 * clump;
-                    s.emission = s.albedo * light * float3(.65,.61,.35);
-                    s.smoothness = .07;
-                }
-
                 if (_Finish == 9)
                 {
                     float power = 1 - smoothstep(0,.006,i.decay.x);

@@ -24,7 +24,10 @@ namespace ProjectRuins.WorldGeneration
                 Panel(Stone, -width * .66f, -.05f, .18f, 2.95f, .29f, .13f);
                 Panel(Stone, width * .65f, -.86f, .22f, 1.26f, .31f, .13f);
                 Panel(Rust, width * .61f, .27f, .038f, 1.18f, .04f, .17f, 8);
-                Panel(Slate, -.15f, .48f, width * .79f, .09f, .08f, .14f, -42);
+                float tilt = -26 - 33 * Mathf.Repeat(x + y * .71f, 1);
+                float reach = width * .42f;
+                Panel(Slate, -width * .64f + reach * Mathf.Cos(tilt * Mathf.Deg2Rad),
+                    1.13f + reach * Mathf.Sin(tilt * Mathf.Deg2Rad), reach * 2, .09f, .08f, .14f, tilt);
                 return;
             }
 
@@ -33,11 +36,11 @@ namespace ProjectRuins.WorldGeneration
             Vector3 Point(float u, float v) => rotation * new Vector3(x + u, y + v, -edge - .147f);
             for (int i = 0; i < 9; i++)
             {
-                float length = .09f + .39f * Mathf.Repeat((x + y + i) * .617f, 1);
-                float sign = i % 2 == 0 ? 1 : -1;
+                float length = .045f + .43f * Mathf.Repeat((x + y + i) * .617f, 1);
+                float sign = Mathf.Sin(x * 19 + i * 7.97f + y * 3) > 0 ? 1 : -1;
                 float mid = (i - 4) * width / 9;
                 float rim = sign * height * .5f;
-                mesh.Shard(Point(mid - sign * width / 18, rim), Point(mid + sign * width / 18, rim),
+                mesh.Triangle(Glass, Point(mid - sign * width / 18, rim), Point(mid + sign * width / 18, rim),
                     Point(mid + .12f * Mathf.Sin(x + i), rim - sign * length));
             }
         }
@@ -83,7 +86,7 @@ namespace ProjectRuins.WorldGeneration
                     mesh.Box(Concrete, x, h + .24f + height / 2, z, .35f, height, .38f);
                     mesh.Box(Rust, x + .06f, h + .49f + height, z, .04f, .55f, .04f, 0, 9);
                 }
-                Debris(mesh, site, x, h + .24f, step, depth, 34, bay);
+                Debris(mesh, site, x, h + .24f, step, depth, bay, false);
             }
         }
 
@@ -106,11 +109,11 @@ namespace ProjectRuins.WorldGeneration
                     mesh.Box(Rust, x, .48f + post, z, .05f, .41f, .05f, 0, -14);
                 }
             }
-            Debris(mesh, site, 0, .3f, width, depth, 280, 0);
+            Debris(mesh, site, 0, .3f, width, depth, 0, true);
         }
 
         private static void Debris(BlockMesh mesh, Site site, float center, float baseY,
-            float width, float depth, int count, int bay)
+            float width, float depth, int bay, bool foundation)
         {
             uint state = (uint)site.Variant + (uint)bay;
             float Next()
@@ -119,19 +122,56 @@ namespace ProjectRuins.WorldGeneration
                 return (state >> 8) / 16777216f;
             }
 
-            for (int i = 0; i < count; i++)
+            // Pack the largest slabs first, then fill gaps with chips. Rects are in local XZ.
+            var occupied = new System.Collections.Generic.List<Rect>();
+            int cols = foundation ? 5 : 1;
+            int rows = foundation ? 3 : 4;
+            float pitch = foundation ? depth / 2 - 1.2f : (depth - 1) / 3;
+            for (int i = 0; i < cols; i++)
+            for (int j = 0; j < rows; j++)
             {
-                float w = .18f + Next() * Next() * Mathf.Min(width * .57f, 3.4f);
-                float h = .09f + Next() * .32f;
-                float d = .18f + Next() * .7f;
-                float angle = (Next() - .5f) * 94;
-                float rad = angle * Mathf.Deg2Rad;
-                float rise = (w * Mathf.Abs(Mathf.Sin(rad)) + h * Mathf.Cos(rad)) / 2;
-                float margin = Mathf.Sqrt(w * w + h * h + d * d);
-                float x = center + (Next() - .5f) * (width - margin);
-                float z = (Next() - .5f) * (depth - margin);
-                Paint paint = i % 5 == 0 ? Brick : i % 3 == 0 ? Concrete : Stone;
-                mesh.Box(paint, x, baseY + rise, z, w, h, d, Next() * 180, angle);
+                float px = (i - (cols - 1) * .5f) * width / cols;
+                float pz = (j - (rows - 1) * .5f) * pitch;
+                occupied.Add(new Rect(px - .23f, pz - .23f, .46f, .46f));
+            }
+            float extent = width * .5f - (foundation ? 0 : .5f);
+            var lower = new Vector3[6];
+            var upper = new Vector3[6];
+            int attempts = foundation ? 2400 : 300;
+            int budget = foundation ? 360 : 60;
+            for (int attempt = 0; attempt < attempts && budget > 0; attempt++)
+            {
+                float size = attempt < attempts / 10 ? 1.55f : attempt < attempts / 3 ? .71f : .28f;
+                float rx = Mathf.Min(extent * .85f, size * (.29f + Next() * .71f));
+                float rz = size * (.23f + .66f * Next());
+                float x = (2 * Next() - 1) * (extent - rx);
+                float z = (Next() - .5f) * (depth - .56f - 2 * rz) - .25f;
+                var bounds = new Rect(x - rx, z - rz, 2 * rx, 2 * rz);
+                bool blocked = false;
+                foreach (Rect other in occupied)
+                    if (other.Overlaps(bounds)) { blocked = true; break; }
+                if (blocked) continue;
+                occupied.Add(bounds);
+                budget--;
+                float height = (.19f + Next() * Next() * (foundation ? .84f : .55f)) * (rx + rz);
+                Paint tint = Next() < .18f ? Brick : Next() < .5f ? Concrete : Stone;
+                var origin = new Vector3(center + x, baseY, z);
+                float phase = Next() * Mathf.PI;
+                for (int i = 0; i < 6; i++)
+                {
+                    float angle = phase + i * Mathf.PI / 3;
+                    Vector3 radius = new Vector3(Mathf.Cos(angle) * rx, 0, Mathf.Sin(angle) * rz);
+                    lower[i] = origin + radius;
+                    upper[i] = origin + radius * (.52f + .4f * Next()) +
+                        Vector3.up * (height * (.27f + .69f * Next()));
+                }
+                for (int i = 0; i < 6; i++)
+                {
+                    int j = (i + 1) % 6;
+                    mesh.Quad(tint, lower[i], upper[i], upper[j], lower[j]);
+                    mesh.Triangle(tint, upper[i], origin + Vector3.up * height, upper[j]);
+                    mesh.Triangle(tint, origin, lower[i], lower[j]);
+                }
             }
         }
     }

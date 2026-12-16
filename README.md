@@ -2,7 +2,7 @@
 
 **The World After Us.** 사람이 사라진 현대 도시가 시간과 기후에 따라 달라지는 과정을 관찰하는 Windows PC 환경 시뮬레이션.
 
-현재 **Phase 07**까지 구현했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
+현재 **Phase 07.5**까지 구현했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
 
 ## EP.01 — The Last Intersection
 
@@ -23,6 +23,10 @@
 ### 교차로 시간 탐색
 
 **The Last Intersection**을 선택하고 Inspector에서 **World Year**를 움직인다. 0 / 1 / 10 / 25 / 50 / 100 / 1000 버튼으로 바로 이동할 수 있다. 편집 모드와 Play 모드 모두 Game 뷰에서 전체 교차로의 표면과 식생, 건물 형상이 바뀐다. Play 모드에서는 **25 yr/s ▶**로 재생하고 **◀ 25 yr/s**로 되감는다. **Pause** 또는 직접 이동으로 멈춘다.
+
+### 가로수와 외벽 비교
+
+Seed 1713에서 **EP.01 [TEST] → E-tree-a**를 선택하고 Scene 뷰에서 F를 누른다. 정류장 옆 가로수와 E-corner가 보이는 위치에서 **The Last Intersection → World Year**를 0 → 25 → 100 → 1000 → 0으로 바꾼다. 가로수의 잔가지와 그림자, 창 사이를 타고 오르는 덩굴, 외벽과 함께 사라지는 실외기, 바닥판에 남는 파편을 비교한다. [비교 구도](docs/VISUAL_GUIDE.md)와 [Editor 측정 결과](docs/PERFORMANCE.md)를 기록했다.
 
 ### 구조물 손상과 붕괴
 
@@ -99,4 +103,4 @@
 - [에셋 가이드](docs/ASSET_GUIDE.md) · [시각 가이드](docs/VISUAL_GUIDE.md)
 - [성능 계획](docs/PERFORMANCE.md) · [테스트 계획 및 결과](docs/TEST_PLAN.md) · [개발 지침](AGENTS.md)
 
-다음 범위는 Phase 07.5의 식생과 건물 그래픽 개선이다.
+다음 범위는 Phase 08의 기후 프리셋과 재질·식생·구조물 변화 연결이다.

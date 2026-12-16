@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace ProjectRuins.WorldGeneration
 {
+    // Values are shared with StreetSurface.shader and its material Inspector.
+    public enum StreetFinish { Asphalt, Paint, Paving, Facade, Window, Canopy, Metal, Glass, Wood, Lamp }
+
     internal enum Paint
     {
         Asphalt, Concrete, Ivory, Sand, Brick, Slate, Glass, Shadow, Yellow,
@@ -17,20 +20,20 @@ namespace ProjectRuins.WorldGeneration
         private readonly List<int> windowFaces = new List<int>();
         private readonly Dictionary<Paint, List<int>> indices = new Dictionary<Paint, List<int>>();
 
-        private static int FinishFor(Paint paint) => paint switch
+        private static StreetFinish? FinishFor(Paint paint) => paint switch
         {
-            Paint.Asphalt => 0,
-            Paint.Stripe or Paint.CenterLine => 1,
-            Paint.Paving => 2,
-            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete or Paint.Curb or Paint.Stone or Paint.Interior => 3,
-            Paint.Pane or Paint.SkyPane or Paint.ShopGlass or Paint.EntryGlass => 4,
-            Paint.Leaf or Paint.Olive or Paint.Moss => 5,
+            Paint.Asphalt => StreetFinish.Asphalt,
+            Paint.Stripe or Paint.CenterLine => StreetFinish.Paint,
+            Paint.Paving => StreetFinish.Paving,
+            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete or Paint.Curb or Paint.Stone or Paint.Interior => StreetFinish.Facade,
+            Paint.Pane or Paint.SkyPane or Paint.ShopGlass or Paint.EntryGlass => StreetFinish.Window,
+            Paint.Leaf or Paint.Olive or Paint.Moss => StreetFinish.Canopy,
             Paint.Rust or Paint.Teal or Paint.Blue or Paint.Slate or Paint.BodySand or
-                Paint.Shadow or Paint.Yellow or Paint.Ivory or Paint.Cloud or Paint.Grate => 6,
-            Paint.Glass => 7,
-            Paint.Timber => 8,
-            Paint.Red or Paint.Green => 9,
-            _ => -1
+                Paint.Shadow or Paint.Yellow or Paint.Ivory or Paint.Cloud or Paint.Grate => StreetFinish.Metal,
+            Paint.Glass => StreetFinish.Glass,
+            Paint.Timber => StreetFinish.Wood,
+            Paint.Red or Paint.Green => StreetFinish.Lamp,
+            _ => null
         };
 
         public static Material[] CreatePalette(Material template, Shader streetShader)
@@ -43,13 +46,14 @@ namespace ProjectRuins.WorldGeneration
             var result = new Material[colors.Length];
             for (int i = 0; i < colors.Length; i++)
             {
-                int finish = FinishFor((Paint)i);
-                var mat = finish >= 0 && streetShader ? new Material(streetShader) : new Material(template);
+                var finish = FinishFor((Paint)i);
+                var mat = finish.HasValue && streetShader ? new Material(streetShader) : new Material(template);
                 mat.hideFlags = HideFlags.DontSave;
                 mat.name = ((Paint)i).ToString();
-                if (finish >= 0 && streetShader)
+                if (finish.HasValue && streetShader)
                 {
-                    mat.SetFloat("_Finish", finish);
+                    mat.SetFloat("_Finish", (int)finish.Value);
+                    if (finish == StreetFinish.Canopy) mat.SetFloat("_Cull", 0);
                     mat.SetFloat("_Detail", (Paint)i switch
                     {
                         Paint.Brick => 1,
@@ -119,16 +123,46 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        public void Shard(Vector3 a, Vector3 b, Vector3 tip)
+        public void Triangle(Paint paint, Vector3 a, Vector3 b, Vector3 c)
         {
             int start = vertices.Count;
             vertices.Add(a);
             vertices.Add(b);
-            vertices.Add(tip);
-            var triangles = Triangles(Paint.Glass);
+            vertices.Add(c);
+            var triangles = Triangles(paint);
             triangles.Add(start);
             triangles.Add(start + 1);
             triangles.Add(start + 2);
+        }
+
+        public void Quad(Paint paint, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            int start = vertices.Count;
+            vertices.Add(a);
+            vertices.Add(b);
+            vertices.Add(c);
+            vertices.Add(d);
+            var triangles = Triangles(paint);
+            triangles.Add(start);
+            triangles.Add(start + 1);
+            triangles.Add(start + 2);
+            triangles.Add(start);
+            triangles.Add(start + 2);
+            triangles.Add(start + 3);
+        }
+
+        // Tapered limbs, pipes and brackets share the same local-space axis.
+        public void Tube(Paint paint, Vector3 a, Vector3 b, float root, float tip, int sides = 6)
+        {
+            var frame = Quaternion.FromToRotation(Vector3.up, b - a);
+            Vector3 previous = frame * Vector3.right;
+            for (int i = 1; i <= sides; i++)
+            {
+                float angle = i * (2 * Mathf.PI / sides);
+                Vector3 next = frame * new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                Quad(paint, a + previous * root, b + previous * tip, b + next * tip, a + next * root);
+                previous = next;
+            }
         }
 
         public void Box(Paint paint, float x, float y, float z, float w, float h, float d,

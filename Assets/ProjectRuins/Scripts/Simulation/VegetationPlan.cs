@@ -59,11 +59,13 @@ namespace ProjectRuins.Simulation
 
     public static class VegetationPlan
     {
-        public const int Version = 1;
+        public const int Version = 2;
+        // Retain the original random channels when adjusting the path along a wall.
+        private const int SampleVersion = 1;
 
         // Stable candidate keys keep unrelated patches independent of enumeration order.
         private static float Sample(int seed, string id, string channel) =>
-            (IntersectionPlan.Sample(seed, id + "/vegetation/" + Version + "/" + channel) >> 8) / 16777216f;
+            (IntersectionPlan.Sample(seed, id + "/vegetation/" + SampleVersion + "/" + channel) >> 8) / 16777216f;
 
         public static List<Plant> Generate(int seed) => Build(seed, IntersectionPlan.Generate(seed));
 
@@ -113,11 +115,16 @@ namespace ProjectRuins.Simulation
                         int nx = face == 0 ? 1 : face == 2 ? -1 : 0;
                         int nz = face == 1 ? 1 : face == 3 ? -1 : 0;
                         float radius = nx == 0 ? site.HalfZ : site.HalfX;
-                        float span = (nx == 0 ? site.HalfX : site.HalfZ) - 1.05f;
+                        float facade = (nx == 0 ? site.HalfX : site.HalfZ) * 2 - 1.4f;
+                        int divisions = (int)(facade / 2.85f);
+                        float pitch = facade / divisions;
                         for (int k = 0; k < 12; k++)
                         {
                             string root = site.Id + "/wall/" + face + "/" + k;
-                            float offset = (2 * R(root,"position") - 1) * span;
+                            // Keep the stem on solid piers, allowing the leaf tips to spread over the frame.
+                            int seam = 1 + (int)(R(root,"position") * (divisions - 1));
+                            float pier = pitch * seam - facade * .5f;
+                            float offset = pier + (R(root,"root") - .5f) * .22f;
                             float limit = site.FacadeHeight * (.28f + .72f * R(root,"height"));
                             float start = 3 + 55 * (float)Math.Pow(R(root,"arrival"), 2);
                             float pace = 1.6f + 4 * R(root,"pace");
@@ -134,20 +141,22 @@ namespace ProjectRuins.Simulation
                                 int bay = Math.Clamp((int)((x / (site.Width - 1.4f) + .5f) * bays), 0, bays - 1);
                                 return StructurePlan.RemainingFloors(site, bay) * 3.2f + .6f;
                             }
-                            float depth = radius - .51f;
+                            float depth = radius - .43f;
                             for (int layer = 0; layer < (int)limit; layer++)
                             {
                                 string id = root + "/" + layer;
-                                float next = Math.Clamp(tangent + .43f * (float)Math.Sin(phase + layer * .74f)
-                                    + .54f * (R(id,"sway") - .5f), -span, span);
-                                float nextDepth = radius - (layer == 2 ? .13f : layer < 3 ? .51f : .61f);
+                                float drift = layer < 3 ? .135f : .31f;
+                                float next = pier + drift * (float)Math.Sin(phase + layer * .74f)
+                                    + .091f * (R(id,"sway") - .5f);
+                                float nextDepth = radius - (layer == 2 ? -.08f : layer == 3 ? .26f :
+                                    layer < 2 ? .43f : .46f);
                                 float outward = nextDepth - depth;
                                 float across = next - tangent;
                                 // Once severed, higher segments cannot reconnect above the break.
                                 lost |= layer + 1 > Math.Min(WallHeight(tangent), WallHeight(next));
                                 plants.Add(new Plant(id, PlantKind.Vine, site.X + nx * depth + nz * tangent,
                                     IntersectionPlan.CurbHeight + layer, site.Z + nz * depth - nx * tangent,
-                                    90 * (1 - face), .7f + R(id,"width"), 1, start + layer * pace, pace, need,
+                                    90 * (1 - face), .42f + .58f * R(id,"width"), 1, start + layer * pace, pace, need,
                                     nx * outward + nz * across, nz * outward - nx * across, site.Id, lost));
                                 tangent = next;
                                 depth = nextDepth;
