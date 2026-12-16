@@ -4,7 +4,8 @@ Shader "Project Ruins/Street Surface"
     {
         [MainColor] _BaseColor ("Tint", Color) = (1,1,1,1)
         _Smoothness ("Smoothness", Range(0,1)) = .23
-        [Enum(Asphalt,0,Paint,1,Paving,2,Facade,3,Window,4,Canopy,5)] _Finish ("Surface", Float) = 0
+        [Enum(Asphalt,0,Paint,1,Paving,2,Facade,3,Window,4,Canopy,5,Metal,6,Glass,7,Wood,8,Lamp,9)] _Finish ("Surface", Float) = 0
+        [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("Depth", Float) = 1
         [HideInInspector] _BaseMap ("Base", 2D) = "white" {}
@@ -34,6 +35,9 @@ Shader "Project Ruins/Street Surface"
                 half _Smoothness;
                 float _Finish;
             CBUFFER_END
+            TEXTURE2D(_DecayMap);
+
+            #include "SurfaceDecay.hlsl"
 
             struct Varyings
             {
@@ -41,15 +45,17 @@ Shader "Project Ruins/Street Surface"
                 float3 world : TEXCOORD0;
                 half3 normal : TEXCOORD1;
                 float3 uv : TEXCOORD2;
+                nointerpolation float4 decay : TEXCOORD3;
             };
 
-            Varyings Vert(float3 vertex : POSITION, float3 normal : NORMAL, float3 uv : TEXCOORD0)
+            Varyings Vert(float3 vertex : POSITION, float3 normal : NORMAL, float3 uv : TEXCOORD0, float2 slot : TEXCOORD1)
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(vertex);
                 o.clip = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(normal);
                 o.uv = uv;
+                o.decay = LOAD_TEXTURE2D(_DecayMap, int2(slot.x, 0));
                 return o;
             }
 
@@ -136,7 +142,7 @@ Shader "Project Ruins/Street Surface"
                     s.smoothness = .76;
                     s.metallic = .3;
                 }
-                else
+                else if (_Finish < 5.5)
                 {
                     float3 weights = i.normal * i.normal;
                     float clump = dot(weights, float3(CityNoise(i.world.yz * 6.1),
@@ -147,6 +153,15 @@ Shader "Project Ruins/Street Surface"
                     s.emission = s.albedo * light * float3(.65,.61,.35);
                     s.smoothness = .07;
                 }
+
+                if (_Finish == 9)
+                {
+                    float power = 1 - smoothstep(0,.006,i.decay.x);
+                    s.emission = s.albedo * 2.4 * power;
+                    s.albedo *= lerp(.19,1,power);
+                }
+                if (i.decay.x > 0)
+                    WeatherSurface(i.world, i.normal, facade, i.decay, s);
 
                 lighting.bakedGI = EvaluateAmbientProbe(lighting.normalWS);
                 half3 color = UniversalFragmentPBR(lighting, s, false, true, false, false, true, false, false).rgb;

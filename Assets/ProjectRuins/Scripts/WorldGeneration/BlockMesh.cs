@@ -7,7 +7,7 @@ namespace ProjectRuins.WorldGeneration
     {
         Asphalt, Concrete, Ivory, Sand, Brick, Slate, Glass, Shadow, Yellow,
         Rust, Teal, Red, Green, Bark, Leaf, Olive, Moss, Blue, Cloud,
-        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane
+        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb
     }
 
     // One mesh per logical site, one submesh per used colour. No primitive GameObjects per window.
@@ -22,9 +22,14 @@ namespace ProjectRuins.WorldGeneration
             Paint.Asphalt => 0,
             Paint.Stripe or Paint.CenterLine => 1,
             Paint.Paving => 2,
-            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete => 3,
+            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete or Paint.Curb => 3,
             Paint.Pane or Paint.SkyPane => 4,
             Paint.Leaf or Paint.Olive or Paint.Moss => 5,
+            Paint.Rust or Paint.Teal or Paint.Blue or Paint.Slate or Paint.BodySand or
+                Paint.Shadow or Paint.Yellow or Paint.Ivory or Paint.Cloud => 6,
+            Paint.Glass => 7,
+            Paint.Timber => 8,
+            Paint.Red or Paint.Green => 9,
             _ => -1
         };
 
@@ -33,7 +38,8 @@ namespace ProjectRuins.WorldGeneration
             string[] colors = { "484947", "A69F93", "D9D4C8", "BFA78D", "935D47", "505C5D",
                 "253844", "272829", "DEAA48", "AA5031", "21615D", "F14028", "55C795",
                 "674736", "5D7044", "878543", "415C40", "52677A", "9EB1B4",
-                "D4CCB5", "DBA13B", "A49E91", "D1C9BA", "354552", "526573" };
+                "D4CCB5", "DBA13B", "A49E91", "D1C9BA", "354552", "526573",
+                "BFA78D", "935D47", "272829", "D9D4C8" };
             var result = new Material[colors.Length];
             for (int i = 0; i < colors.Length; i++)
             {
@@ -45,7 +51,7 @@ namespace ProjectRuins.WorldGeneration
                 ColorUtility.TryParseHtmlString("#" + colors[i], out Color color);
                 mat.SetColor("_BaseColor", color);
                 mat.SetFloat("_Smoothness", i == (int)Paint.Glass ? .68f : .19f);
-                if (i == (int)Paint.Green || i == (int)Paint.Red)
+                if (!streetShader && (i == (int)Paint.Green || i == (int)Paint.Red))
                 {
                     mat.EnableKeyword("_EMISSION");
                     mat.SetColor("_EmissionColor", color.linear * 2.4f);
@@ -134,10 +140,13 @@ namespace ProjectRuins.WorldGeneration
             Face(center - c, b, a);
         }
 
-        public Mesh Finish(string name, Material[] palette, out Material[] materials)
+        public Mesh Finish(string name, Material[] palette, int slot, out Material[] materials)
         {
             var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave };
             mesh.SetVertices(vertices);
+            var lookup = new Vector2[vertices.Count];
+            System.Array.Fill(lookup, new Vector2(slot, 0));
+            mesh.SetUVs(1, lookup);
             if (windowFaces.Count > 0)
             {
                 // Box faces can rotate 90 degrees. Keep the upper edge of each blind at V=1.

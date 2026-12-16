@@ -35,7 +35,7 @@ if ($run.ExitCode -ne 0 -or !(Test-Path $xml) -or (Get-Item $xml).LastWriteTime 
 }
 $result = ([xml](Get-Content -LiteralPath $xml -Raw -Encoding UTF8)).'test-run'
 $result | Format-List result,total,passed,failed,skipped,inconclusive
-if ($result.result -ne 'Passed' -or [int]$result.passed -lt 52) { throw 'Check the test result XML.' }
+if ($result.result -ne 'Passed' -or [int]$result.passed -lt 54) { throw 'Check the test result XML.' }
 ```
 
 설치된 Editor의 `Manual/EditorCommandLineArguments.html`과 `Manual/test-framework/reference-command-line.html`에서 명령 지원을 확인했다. 테스트 실행에는 `-quit`를 붙이지 않는다. Test Runner가 결과를 기록한 뒤 종료한다. GPU를 사용하는 실행은 `-nographics`를 제외한다. 로그와 결과 XML은 Git에서 제외한다.
@@ -107,11 +107,20 @@ Unity 6000.7.0f1에서 그래픽을 켠 별도 프로젝트로 **44건 통과, �
 
 Inspector 슬라이더는 수동 조작하지 않았다. [실행 방법](../README.md)에 따라 차량과 상가를 선택해 수치와 단위를 확인한다. 가로수에는 슬라이더가 없어야 한다. 표면과 시계의 실시간 연동은 후속 검증 범위다.
 
+## Phase 05 검증 기록
+
+2026-12-16 KST, Unity 6000.7.0f1의 그래픽 활성화 배치에서 **54건 통과, 실패 0건, 건너뜀 0건**이다. 원본과 검증용 프로젝트의 `Assets/ProjectRuins` 파일 116개 해시가 일치했다. 로컬 결과는 `Logs/P05-verified.xml`에 있다.
+
+[교차로 통합 테스트](../Assets/ProjectRuins/Tests/Editor/IntersectionLightingTests.cs)에서 57개 대상의 상태와 텍스처 값, 가로수용 0번 칸, 역재생, 재질과 텍스처 공유, Seed 변경과 비활성화 후 복원을 검증했다. 초기 검증에서 발견한 텍스처 인덱스 오차를 수정하고 전체 테스트를 다시 실행했다.
+
+별도 캡처 도구로 Play 모드에서 [고정 구도](VISUAL_GUIDE.md)를 1920×1080으로 촬영했다. 0년과 50년은 각각 1000년을 거쳐 되돌린 PNG와 SHA-256이 일치했다. 세 시점의 해시는 서로 달랐다. 로컬 결과는 `Logs/P05-street-0.png`, `Logs/P05-street-50.png`, `Logs/P05-street-1000.png`와 `Logs/P05-compare.html`이다. 캡처 도구는 최종 테스트와 커밋에서 제외했다.
+
+Inspector 버튼과 슬라이더의 마우스 조작, Windows 빌드와 프레임 비용은 검증하지 않았다.
+
 ## 이후 단계의 검증
 
 | 도입 단계 | 필수 시나리오 |
 | --- | --- |
-| 05 | 재질과 개체별 편차, 수치 범위, 임의 순서로 이동해도 같은 상태와 표면이 복원되는지 확인 |
 | 06~08 | 식생·구조 단계와 기후 변경의 영향, 같은 기후로 돌아온 뒤 재현, LOD와 콜라이더 점검 |
 | 09~10 | 실제 집계와 UI 대조, 초기 비교, 카메라 경로와 촬영 재현, UI 숨김 |
 | 11~13 | 실제 모델 참조와 권리 기록, [Profiler 측정](PERFORMANCE.md), Windows 빌드·오프라인 실행·재실행, 촬영물 검수 |

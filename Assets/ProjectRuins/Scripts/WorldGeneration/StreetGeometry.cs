@@ -33,8 +33,8 @@ namespace ProjectRuins.WorldGeneration
                 case SiteKind.Pavement:
                     float h = IntersectionPlan.CurbHeight;
                     m.Box(Paving, 0, h / 2 - .05f, 0, 36, h + .1f, 36);
-                    m.Box(Ivory, 0, h, -17.86f, 36, .024f, .28f);
-                    m.Box(Ivory, -17.86f, h, .14f, .28f, .024f, 35.72f);
+                    m.Box(Curb, 0, h, -17.86f, 36, .024f, .28f);
+                    m.Box(Curb, -17.86f, h, .14f, .28f, .024f, 35.72f);
                     break;
                 case SiteKind.Shop:
                 case SiteKind.Apartment:
@@ -92,13 +92,13 @@ namespace ProjectRuins.WorldGeneration
         {
             for (int i = -1; i <= 1; i += 2)
                 m.Box(Shadow, .83f * i, .22f, 0, .1f, .44f, .62f);
-            m.Box(Brick, 0, .48f, 0, 2.2f, .12f, .66f);
-            m.Box(Brick, 0, .76f, .32f, 2.2f, .38f, .1f);
+            m.Box(Timber, 0, .48f, 0, 2.2f, .12f, .66f);
+            m.Box(Timber, 0, .76f, .32f, 2.2f, .38f, .1f);
         }
 
         private static void Car(BlockMesh m, int variant)
         {
-            Paint body = (variant % 6) switch { 0 => Rust, 1 => Teal, 2 => Sand, 3 => Blue, 4 => Slate, _ => Ivory };
+            Paint body = (variant % 6) switch { 0 => Rust, 1 => Teal, 2 => BodySand, 3 => Blue, 4 => Slate, _ => Ivory };
             float height = variant % 2 == 0 ? 1.52f : 1.72f;
             m.Box(body, 0, .72f, 0, 4.45f, .72f, 1.82f);
             m.Box(Glass, -.16f, (height + 1) / 2, 0, 2.58f, height - 1, 1.65f);
@@ -110,7 +110,7 @@ namespace ProjectRuins.WorldGeneration
                 m.Box(Red, -2.24f, .85f, .61f * i, .06f, .19f, .4f);
                 for (int j = -1; j <= 1; j += 2)
                 {
-                    m.Round(Shadow, new Vector3(1.45f * j, .36f, .84f * i), new Vector3(.36f, .36f, .11f), true);
+                    m.Round(Tire, new Vector3(1.45f * j, .36f, .84f * i), new Vector3(.36f, .36f, .11f), true);
                     m.Round(Concrete, new Vector3(1.45f * j, .36f, .957f * i), new Vector3(.19f, .19f, .013f), true);
                 }
             }

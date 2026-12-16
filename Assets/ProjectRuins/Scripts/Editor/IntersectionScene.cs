@@ -46,6 +46,50 @@ namespace ProjectRuins.Editor
     [CustomEditor(typeof(IntersectionWorld))]
     public sealed class IntersectionInspector : UnityEditor.Editor
     {
+        public override bool RequiresConstantRepaint() =>
+            Application.isPlaying && ((IntersectionWorld)target).Clock.IsPlaying;
+
+        internal static void Timeline(IntersectionWorld world)
+        {
+            var clock = world.Clock;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Surface decay  /  EP.01", EditorStyles.boldLabel);
+            EditorGUI.BeginChangeCheck();
+            float year = EditorGUILayout.Slider("World Year", (float)clock.Year, 0, (float)SimulationClock.MaxYear);
+            if (EditorGUI.EndChangeCheck()) Seek(year);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("0")) Seek(0);
+                if (GUILayout.Button("10")) Seek(10);
+                if (GUILayout.Button("50")) Seek(50);
+                if (GUILayout.Button("100")) Seek(100);
+                if (GUILayout.Button("1000")) Seek(1000);
+            }
+            if (Application.IsPlaying(world.gameObject))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("◀ 25 yr/s")) Play(-25);
+                    if (GUILayout.Button("Pause")) clock.Pause();
+                    if (GUILayout.Button("25 yr/s ▶")) Play(25);
+                }
+            }
+
+            void Seek(double value)
+            {
+                clock.Pause();
+                clock.Seek(value);
+                EditorApplication.QueuePlayerLoopUpdate();
+                SceneView.RepaintAll();
+            }
+
+            void Play(double rate)
+            {
+                clock.SetRate(rate);
+                clock.Play();
+            }
+        }
+
         public override void OnInspectorGUI()
         {
             var world = (IntersectionWorld)target;
@@ -73,6 +117,7 @@ namespace ProjectRuins.Editor
                     EditorUtility.SetDirty(world);
                 }
                 if (GUILayout.Button("Regenerate")) world.Generate(world.Seed);
+                Timeline(world);
             }
             EditorGUILayout.HelpBox("Enter로 Seed를 적용해. 생성된 테스트 형상은 씬을 열 때 다시 만들어져.", MessageType.Info);
         }
@@ -81,8 +126,12 @@ namespace ProjectRuins.Editor
     [CustomEditor(typeof(WorldSite))]
     public sealed class WorldSiteInspector : UnityEditor.Editor
     {
-        private DecayModel preview;
-        private float year = 10;
+        private IntersectionWorld world;
+
+        private void OnEnable() => world = ((WorldSite)target).GetComponentInParent<IntersectionWorld>();
+
+        public override bool RequiresConstantRepaint() =>
+            Application.isPlaying && world && world.Clock.IsPlaying;
 
         public override void OnInspectorGUI()
         {
@@ -93,22 +142,13 @@ namespace ProjectRuins.Editor
             EditorGUILayout.LabelField("Local footprint", $"{site.Width:F2} × {site.Depth:F2} m");
             EditorGUILayout.LabelField("Rotation Y", $"{site.Turn * 90}°");
             var material = DecayModel.PrimaryMaterial(site.Kind);
-            if (material.HasValue && !string.IsNullOrEmpty(site.Id))
+            if (material.HasValue && world && !string.IsNullOrEmpty(site.Id))
             {
-                if (preview == null)
-                {
-                    var world = ((WorldSite)target).GetComponentInParent<IntersectionWorld>();
-                    if (world) preview = new DecayModel(world.Seed, site.Id, material.Value);
-                }
-                if (preview != null)
-                {
-                    EditorGUILayout.Space();
-                    EditorGUILayout.LabelField($"Decay v{DecayModel.Version} · {preview.Material}", EditorStyles.boldLabel);
-                    year = EditorGUILayout.Slider("Preview Year", year, 0, (float)SimulationClock.MaxYear);
-                    var state = preview.Evaluate(year);
-                    EditorGUILayout.LabelField("Wear", state.Wear.ToString("P2"));
-                    EditorGUILayout.LabelField("Corrosion", state.Corrosion.ToString("P2"));
-                }
+                IntersectionInspector.Timeline(world);
+                var state = ((WorldSite)target).State;
+                EditorGUILayout.LabelField($"Decay v{DecayModel.Version} · {material.Value}", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("Wear", state.Wear.ToString("P2"));
+                EditorGUILayout.LabelField("Corrosion", state.Corrosion.ToString("P2"));
             }
             EditorGUILayout.HelpBox("자동 생성된 테스트 형상이야. 개별 수정은 재생성할 때 사라져.", MessageType.Info);
         }

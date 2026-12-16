@@ -71,7 +71,95 @@ namespace ProjectRuins.Tests
             Assert.That(shop.GetComponent<MeshFilter>().sharedMesh.HasVertexAttribute(VertexAttribute.TexCoord0), Is.True);
             Assert.That(sites.SelectMany(x => x.GetComponent<MeshRenderer>().sharedMaterials)
                 .Where(m => m.shader == asphalt.shader).Select(m => m.GetFloat("_Finish")).Distinct(),
-                Is.EquivalentTo(new float[] { 0, 1, 2, 3, 4, 5 }));
+                Is.EquivalentTo(new float[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }));
+        }
+
+        [UnityTest]
+        public IEnumerator WorldClockRestoresSurfaceMapWithoutReplacingMaterials()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            var sites = world.GetComponentsInChildren<WorldSite>();
+            var renderers = sites.Select(x => x.GetComponent<MeshRenderer>()).ToArray();
+            var original = renderers.Select(r => r.sharedMaterials).ToArray();
+            var map = (Texture2D)original[0][0].GetTexture("_DecayMap");
+            Assert.That(map.GetPixels().All(c => c == Color.clear), Is.True);
+            var slots = renderers.Select(r => (int)r.GetComponent<MeshFilter>().sharedMesh.uv2[0].x).ToArray();
+            Assert.That(slots.Distinct().Count(), Is.EqualTo(58));
+            foreach (var m in original.SelectMany(a => a).Where(m => m.HasProperty("_Finish")))
+                Assert.That(m.GetTexture("_DecayMap"), Is.SameAs(map));
+            world.Clock.Seek(50);
+            var middle = map.GetPixels();
+            Assert.That(middle[0], Is.EqualTo(Color.clear));
+            for (int i = 0; i < sites.Length; i++)
+            {
+                var site = sites[i];
+                var material = DecayModel.PrimaryMaterial(site.Placement.Kind);
+                if (!material.HasValue)
+                {
+                    Assert.That(slots[i], Is.Zero);
+                    continue;
+                }
+                var expected = new DecayModel(world.Seed, site.Id, material.Value).Evaluate(50);
+                Assert.That(site.State, Is.EqualTo(expected), site.Id);
+                Assert.That(middle[slots[i]].r, Is.EqualTo((float)expected.Wear), site.Id);
+                if (site.Placement.Kind == SiteKind.Car)
+                {
+                    Assert.That(middle[slots[i]].g, Is.EqualTo((float)expected.Corrosion));
+                    Assert.That(middle[slots[i]].b, Is.GreaterThan(0));
+                    Assert.That(original[i].Any(m => m.HasProperty("_Finish") && m.GetFloat("_Finish") == 6), Is.True);
+                }
+                if (site.Placement.Kind == SiteKind.Road) Assert.That(middle[slots[i]].g, Is.Zero);
+            }
+
+            world.Clock.Seek(1000);
+            Assert.That(map.GetPixel(slots[0], 0).r, Is.GreaterThan(middle[slots[0]].r));
+            world.Clock.SetRate(-25);
+            world.Clock.Play();
+            world.Clock.Advance(38);
+            world.Clock.Pause();
+            Assert.That(world.Clock.Year, Is.EqualTo(50));
+            Assert.That(map.GetPixels(), Is.EqualTo(middle));
+            world.Clock.Seek(0);
+            Assert.That(map.GetPixels().All(c => c == Color.clear), Is.True);
+            for (int i = 0; i < sites.Length; i++)
+            {
+                Assert.That(renderers[i].HasPropertyBlock(), Is.False);
+                Assert.That(renderers[i].sharedMaterials, Is.EqualTo(original[i]));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RegenerationRebindsSurfacesAtCurrentYear()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            world.Clock.Seek(10);
+            foreach (int seed in new[] { 471, 1707 })
+            {
+                world.Generate(seed);
+                yield return null;
+                var car = world.GetComponentsInChildren<WorldSite>().Single(x => x.Id == "E-inner-car");
+                var expected = new DecayModel(seed, car.Id, DecayMaterial.PaintedSteel).Evaluate(10);
+                Assert.That(car.State, Is.EqualTo(expected));
+                var map = (Texture2D)car.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_DecayMap");
+                int slot = (int)car.GetComponent<MeshFilter>().sharedMesh.uv2[0].x;
+                Assert.That(map.GetPixel(slot, 0).g, Is.EqualTo((float)expected.Corrosion));
+            }
+            world.enabled = false;
+            world.Clock.Seek(80);
+            world.enabled = true;
+            yield return null;
+            var center = world.GetComponentsInChildren<WorldSite>().Single(x => x.Id == "center");
+            Assert.That(center.State, Is.EqualTo(new DecayModel(1707, "center", DecayMaterial.Asphalt).Evaluate(80)));
+            world.Clock.Seek(0);
+            Assert.That(center.State, Is.EqualTo(default(DecayState)));
         }
 
         [UnityTearDown]

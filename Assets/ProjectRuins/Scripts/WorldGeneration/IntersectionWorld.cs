@@ -12,6 +12,10 @@ namespace ProjectRuins.WorldGeneration
         [SerializeField] private Material prototype;
         [SerializeField] private Shader streetShader;
         public int Seed => seed;
+        public SimulationClock Clock { get; } = new SimulationClock();
+        private readonly List<WorldSite> surfaces = new List<WorldSite>();
+        private Texture2D decayMap;
+        private Color[] surfaceValues;
         private Transform generated;
         private Material[] palette;
         private readonly List<Mesh> meshes = new List<Mesh>();
@@ -25,6 +29,7 @@ namespace ProjectRuins.WorldGeneration
 
         private void OnEnable()
         {
+            Clock.TimeChanged += ApplyYear;
             if (prototype) Generate(seed);
 #if UNITY_EDITOR
             UnityEditor.Undo.undoRedoPerformed += OnUndo;
@@ -39,6 +44,21 @@ namespace ProjectRuins.WorldGeneration
         }
 #endif
 
+        private void Update()
+        {
+            if (Application.IsPlaying(gameObject) && Clock.IsPlaying)
+                Clock.Advance(Time.unscaledDeltaTime);
+        }
+
+        private void ApplyYear(double year)
+        {
+            if (!decayMap) return;
+            for (int i = 0; i < surfaces.Count; i++)
+                surfaceValues[i + 1] = surfaces[i].EvaluateSurface(year);
+            decayMap.SetPixels(surfaceValues);
+            decayMap.Apply(false);
+        }
+
         public void Generate(int worldSeed)
         {
             if (!prototype) throw new InvalidOperationException("Assign the URP prototype material.");
@@ -49,7 +69,16 @@ namespace ProjectRuins.WorldGeneration
 #if UNITY_EDITOR
             generatedSeed = seed;
 #endif
+            // Texel zero stays clear for trees. All surface materials share this world-local lookup.
+            surfaceValues = new Color[sites.Count + 1];
+            decayMap = new Texture2D(surfaceValues.Length, 1, TextureFormat.RGBAFloat, false, true)
+            {
+                name = "EP.01 Surface State", filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave
+            };
             palette = BlockMesh.CreatePalette(prototype, streetShader);
+            foreach (var material in palette)
+                if (material.shader == streetShader) material.SetTexture("_DecayMap", decayMap);
             generated = Child("EP.01 [TEST]", transform).transform;
             foreach (var site in sites)
             {
@@ -57,14 +86,23 @@ namespace ProjectRuins.WorldGeneration
                 go.transform.localPosition = new Vector3(site.X,
                     site.Surface || site.Kind == SiteKind.Car ? 0 : IntersectionPlan.CurbHeight, site.Z);
                 go.transform.localRotation = Quaternion.Euler(0, site.Turn * 90, 0);
-                go.AddComponent<WorldSite>().Placement = site;
+                var view = go.AddComponent<WorldSite>();
+                view.Placement = site;
                 var builder = new BlockMesh();
                 StreetGeometry.Build(builder, site);
-                Mesh mesh = builder.Finish(site.Id, palette, out Material[] materials);
+                int slot = 0;
+                if (view.Bind(seed))
+                {
+                    surfaces.Add(view);
+                    slot = surfaces.Count;
+                }
+                Mesh mesh = builder.Finish(site.Id, palette, slot, out Material[] materials);
                 meshes.Add(mesh);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterials = materials;
+                var renderer = go.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = materials;
             }
+            ApplyYear(Clock.Year);
         }
 
         private static GameObject Child(string label, Transform parent)
@@ -76,6 +114,7 @@ namespace ProjectRuins.WorldGeneration
 
         private void OnDisable()
         {
+            Clock.TimeChanged -= ApplyYear;
 #if UNITY_EDITOR
             UnityEditor.Undo.undoRedoPerformed -= OnUndo;
 #endif
@@ -84,6 +123,7 @@ namespace ProjectRuins.WorldGeneration
 
         private void Clear()
         {
+            surfaces.Clear();
             if (generated)
             {
                 generated.gameObject.SetActive(false);
@@ -95,6 +135,9 @@ namespace ProjectRuins.WorldGeneration
             if (palette != null)
                 foreach (var material in palette) Release(material);
             palette = null;
+            if (decayMap) Release(decayMap);
+            decayMap = null;
+            surfaceValues = null;
         }
 
         private static void Release(UnityEngine.Object item)

@@ -47,18 +47,23 @@
 
 [DecayModel](../Assets/ProjectRuins/Scripts/Simulation/DecayModel.cs)은 생성 시 불변 초기 상태와 재질별 속도를 보관한다. `Evaluate(year, environment)`는 절대 연도의 `DecayState`를 반환한다. ID별 편차는 기존 배치 해시 함수를 공유하며 손상 종류와 규칙 버전으로 키를 분리한다. [계산 규칙](SIMULATION_RULES.md)을 참고한다.
 
-`WorldSiteInspector`는 선택한 배치의 모델을 한 번 준비하고 미리보기 연도로 평가한다. 월드 재생성 시 배치 객체와 함께 교체된다. 런타임 씬과 시간 이벤트 연결은 표면을 표시하는 단계에서 진행한다.
+## Phase 05 교차로 표면
+
+1. `IntersectionWorld.Clock`은 교차로 전용 시계다. Inspector의 시간 명령과 Play 모드의 재생은 같은 시계를 쓴다. 활성화할 때 `TimeChanged`를 구독하고 비활성화할 때 해제한다.
+2. `WorldSite`는 생성할 때 대표 재질과 필요한 보조 재질의 모델을 준비한다. 유리, 금속 테두리, 정류장 좌석은 ID에 각각 `/glass`, `/trim`, `/seat`를 붙인다. Inspector는 대표 상태를 읽는다.
+3. 생성 직후와 연도 변경 시에만 57개 대상의 상태를 월드 소유의 선형 RGBAFloat 텍스처 한 줄에 쓴다. R은 대표 노후도, G는 금속 부식도, B는 유리 노후도, A는 목재용 노후도다. UV1에 기록한 정수로 조회하며 0번은 가로수를 위해 비워 둔다.
+4. [Street Surface](../Assets/ProjectRuins/Shaders/StreetSurface.shader)가 정점에서 상태를 읽고 [SurfaceDecay](../Assets/ProjectRuins/Shaders/SurfaceDecay.hlsl)가 월드 좌표와 재질 종류로 마스크를 계산한다. 연도 탐색 시 메시·재질·텍스처를 교체하지 않는다. Seed 재생성 시에는 이전 자원을 해제하고 현재 연도를 새 배치에 적용한다.
 
 ## 후속 모듈의 경계
 
-아래는 확장 방향이다. 현재 시계와 교차로 생성은 독립적으로 동작한다.
+아래는 확장 방향이다. Time Lab 시계와 교차로 시계는 독립적으로 동작한다.
 
 | 모듈 | 입력과 책임 |
 | --- | --- |
 | World Generator 확장 | 제작 모델을 같은 배치 ID에 연결하고 실제 규격으로 간섭을 다시 검사한다. |
 | Asset Pipeline 확장 | 검증을 마친 모델의 제작 프리팹 구성과 LOD 전환, 텍스처 품질을 검토한다. |
 | Climate | 기온, 습도, 강수량, 바람과 프리셋을 계산용 데이터로 공급한다. |
-| Material | 상태를 URP 재질, 셰이더 파라미터, 필요한 데칼로 변환한다. |
+| Material 확장 | 제작 에셋의 표면별 상태 연결과 필요한 데칼을 검토한다. |
 | Vegetation | 안정적인 위치 후보와 기후에서 성장과 분포를 계산하고 인스턴싱 및 LOD를 적용한다. |
 | Structural | 손상 임계값을 메시·유리·외벽 단계로 연결한다. |
 | Cinematic / UI | 관찰 시점과 시간 명령을 제어하고 실제 상태를 표시한다. |
