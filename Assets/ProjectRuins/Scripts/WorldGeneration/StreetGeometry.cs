@@ -134,8 +134,8 @@ namespace ProjectRuins.WorldGeneration
         {
             bool shop = site.Kind == SiteKind.Shop;
             int v = site.Variant;
-            int floors = (shop ? 3 : 5) + v % 3;
-            float height = floors * 3.2f + .6f;
+            int floors = site.Floors;
+            float height = site.FacadeHeight;
             float w = site.Width, d = site.Depth;
             Paint wall = ((v / 7) % 4) switch { 0 => Brick, 1 => Limestone, 2 => Sand, _ => Concrete };
             Paint accent = site.Turn % 2 == 0 ? Rust : Teal;

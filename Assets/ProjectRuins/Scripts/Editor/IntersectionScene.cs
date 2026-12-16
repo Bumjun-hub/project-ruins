@@ -53,14 +53,16 @@ namespace ProjectRuins.Editor
         {
             var clock = world.Clock;
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Surface decay  /  EP.01", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Time  /  EP.01", EditorStyles.boldLabel);
             EditorGUI.BeginChangeCheck();
             float year = EditorGUILayout.Slider("World Year", (float)clock.Year, 0, (float)SimulationClock.MaxYear);
             if (EditorGUI.EndChangeCheck()) Seek(year);
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("0")) Seek(0);
+                if (GUILayout.Button("1")) Seek(1);
                 if (GUILayout.Button("10")) Seek(10);
+                if (GUILayout.Button("25")) Seek(25);
                 if (GUILayout.Button("50")) Seek(50);
                 if (GUILayout.Button("100")) Seek(100);
                 if (GUILayout.Button("1000")) Seek(1000);
@@ -118,6 +120,27 @@ namespace ProjectRuins.Editor
                 }
                 if (GUILayout.Button("Regenerate")) world.Generate(world.Seed);
                 Timeline(world);
+                EditorGUILayout.Space();
+                EditorGUILayout.LabelField("Vegetation  /  Climate preview", EditorStyles.boldLabel);
+                var climate = world.PlantClimate;
+                EditorGUI.BeginChangeCheck();
+                float heat = EditorGUILayout.Slider("Heat", (float)climate.Heat, 0, 1);
+                float humidity = EditorGUILayout.Slider("Humidity", (float)climate.Humidity, 0, 1);
+                float rain = EditorGUILayout.Slider("Rain", (float)climate.Rain, 0, 1);
+                float wind = EditorGUILayout.Slider("Wind", (float)climate.Wind, 0, 1);
+                bool change = EditorGUI.EndChangeCheck();
+                bool reset = GUILayout.Button("Reset Plant Climate");
+                if (change || reset)
+                {
+                    world.SetPlantClimate(reset ? DecayEnvironment.Baseline :
+                        new DecayEnvironment(heat, humidity, rain, wind));
+                    EditorApplication.QueuePlayerLoopUpdate();
+                    SceneView.RepaintAll();
+                }
+                EditorGUILayout.LabelField("Weed clumps", world.WeedCount.ToString());
+                EditorGUILayout.LabelField("Vine sections", world.VineSections.ToString());
+                EditorGUILayout.LabelField("New trees", world.SaplingCount.ToString());
+                EditorGUILayout.HelpBox("기후 미리보기는 식생에만 적용돼. 슬라이더 값은 씬에 저장되지 않아.", MessageType.Info);
             }
             EditorGUILayout.HelpBox("Enter로 Seed를 적용해. 생성된 테스트 형상은 씬을 열 때 다시 만들어져.", MessageType.Info);
         }

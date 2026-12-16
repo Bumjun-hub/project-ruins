@@ -35,7 +35,7 @@ if ($run.ExitCode -ne 0 -or !(Test-Path $xml) -or (Get-Item $xml).LastWriteTime 
 }
 $result = ([xml](Get-Content -LiteralPath $xml -Raw -Encoding UTF8)).'test-run'
 $result | Format-List result,total,passed,failed,skipped,inconclusive
-if ($result.result -ne 'Passed' -or [int]$result.passed -lt 55) { throw 'Check the test result XML.' }
+if ($result.result -ne 'Passed' -or [int]$result.passed -lt 62) { throw 'Check the test result XML.' }
 ```
 
 설치된 Editor의 `Manual/EditorCommandLineArguments.html`과 `Manual/test-framework/reference-command-line.html`에서 명령 지원을 확인했다. 테스트 실행에는 `-quit`를 붙이지 않는다. Test Runner가 결과를 기록한 뒤 종료한다. GPU를 사용하는 실행은 `-nographics`를 제외한다. 로그와 결과 XML은 Git에서 제외한다.
@@ -125,11 +125,27 @@ Inspector 버튼과 슬라이더의 마우스 조작, Windows 빌드와 프레�
 
 로컬 결과는 `Logs/P055-final.xml`, `Logs/P055-compare.html`과 같은 폴더의 `P055-base-*.png`, `P055-street-*.png`다. 캡처 도구는 검증본에서만 사용하고 최종 테스트 전에 제외했다. 비교 화면의 선택 동작과 24개 파일 연결은 스크립트로 검사했다. 브라우저 수동 조작과 Windows 빌드는 확인하지 않았다.
 
+## Phase 06 검증 기록
+
+2026-12-17 KST, Unity 6000.7.0f1 그래픽 활성화 배치에서 두 번 각각 **62건 통과, 실패 0건, 건너뜀 0건**을 확인했다. 검증 복사본의 첫 실행은 로컬 Seed 1713 씬을 사용했고 원본과 프로젝트 파일 129개 해시가 일치했다. 두 번째 실행은 복사본에서만 기준 커밋 `78cf2db`의 Seed 1707 씬으로 교체했다. 결과 XML은 로컬 `Logs/P06-verified.xml`, `Logs/P06-default.xml`이다.
+
+[VegetationTests](../Assets/ProjectRuins/Tests/Editor/VegetationTests.cs)에서 Seed 경계, 후보 키와 순서 독립성, 위치·성장 범위, 기후 반응과 덩굴 연결, 실제 카메라에서 인스턴싱 지원과 제출 수, 거리별 메시 선택, 재생성 및 시간 복원을 확인했다. 기존 씬 테스트는 저장한 Seed에 대응하는 전체 배치를 대조한다.
+
+별도 촬영에서 1713의 전경·상가·횡단보도와 1707의 전경 모두 1000년에서 되돌린 25년과 0년 PNG의 SHA-256이 원래와 일치했다. 1713의 전경 50년에서 습도와 강수를 함께 바꾼 결과는 다음과 같다.
+
+| 환경 | 풀 포기 | 덩굴 구간 | 새 나무 |
+| --- | ---: | ---: | ---: |
+| 건조 0.08 | 543 | 206 | 1 |
+| 기본 0.5 | 3160 | 2006 | 11 |
+| 습윤 0.95 | 5080 | 4037 | 26 |
+
+기본 환경 복원 후 PNG도 원래 기본 환경과 일치했다. `Logs/P06-compare.html`은 로컬 `P06-final-*.png`를 사용한다. 선택 로직과 27개 이미지 참조를 스크립트로 검증했다. 캡처 도구는 검증 복사본에서만 실행했다. Inspector와 브라우저의 수동 조작, Windows 빌드 및 GPU 프레임 시간은 검증하지 않았다.
+
 ## 이후 단계의 검증
 
 | 도입 단계 | 필수 시나리오 |
 | --- | --- |
-| 06~08 | 식생·구조 단계와 기후 변경의 영향, 같은 기후로 돌아온 뒤 재현, LOD와 콜라이더 점검 |
+| 07~08 | 구조물 손상과 콜라이더, 지지점 변화와 덩굴, 기후 프리셋 변경 및 복원 |
 | 09~10 | 실제 집계와 UI 대조, 초기 비교, 카메라 경로와 촬영 재현, UI 숨김 |
 | 11~13 | 실제 모델 참조와 권리 기록, [Profiler 측정](PERFORMANCE.md), Windows 빌드·오프라인 실행·재실행, 촬영물 검수 |
 

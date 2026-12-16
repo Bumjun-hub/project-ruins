@@ -61,6 +61,13 @@
 - `_Finish`는 기존 재질 종류와 노후화 경로를 유지한다. `_Detail`은 벽돌·석재·패널·연석·쇼윈도·출입문 유리를 구분한다. 창의 각도와 위치에 따른 실내와 맞은편 건물의 상은 셰이더에서 근사한다. 유리 너머에 별도 모델이나 반사 카메라가 없다.
 - 간판 획, 문틀과 손잡이는 기존 건물 메시로 합친다. NOVA와 MONO는 테스트용 간판이다. 배치 ID나 별도 GameObject를 추가하지 않는다.
 
+## Phase 06 식생
+
+- [VegetationPlan](../Assets/ProjectRuins/Scripts/Simulation/VegetationPlan.cs)은 월드를 생성할 때 검증한 배치에서 후보 목록을 만든다. 배치와 덩굴은 같은 `Site.FacadeHeight`를 사용한다. 기존 가로수는 ID로 원래 Transform에 연결한다.
+- `IntersectionWorld`는 생성 직후와 시간 변경 이벤트, 식생 기후 입력 시 [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs)를 갱신한다. 절대 연도로 다시 계산하고 생성 시 확보한 행렬 배열을 재사용한다.
+- [PlantMeshes](../Assets/ProjectRuins/Scripts/WorldGeneration/PlantMeshes.cs)가 풀·덩굴·새 나무의 근거리와 원거리 메시 총 6개를 만든다. [RuinsVegetation](../Assets/ProjectRuins/Shaders/Resources/RuinsVegetation.shader)은 월드 생성 시 Resources에서 로드하며 씬에 별도 셰이더 참조를 요구하지 않는다.
+- Game과 Scene 카메라 렌더링 직전에 거리별 메시를 선택하고 같은 메시를 최대 256개씩 `Graphics.RenderMeshInstanced`에 전달한다. 후보별 GameObject나 Collider는 만들지 않는다. 재생성과 비활성화 시 렌더 콜백을 해제하고 메시와 공유 재질을 정리한다.
+
 ## 후속 모듈의 경계
 
 아래는 확장 방향이다. Time Lab 시계와 교차로 시계는 독립적으로 동작한다.
@@ -71,7 +78,7 @@
 | Asset Pipeline 확장 | 검증을 마친 모델의 제작 프리팹 구성과 LOD 전환, 텍스처 품질을 검토한다. |
 | Climate | 기온, 습도, 강수량, 바람과 프리셋을 계산용 데이터로 공급한다. |
 | Material 확장 | 제작 에셋의 표면별 상태 연결과 필요한 데칼을 검토한다. |
-| Vegetation | 안정적인 위치 후보와 기후에서 성장과 분포를 계산하고 인스턴싱 및 LOD를 적용한다. |
+| Vegetation 확장 | 제작 식생 메시와 잎 윤곽을 개선하고 구조물 손상에 맞춰 덩굴의 지지점을 갱신한다. |
 | Structural | 손상 임계값을 메시·유리·외벽 단계로 연결한다. |
 | Cinematic / UI | 관찰 시점과 시간 명령을 제어하고 실제 상태를 표시한다. |
 

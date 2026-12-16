@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+
+namespace ProjectRuins.Simulation
+{
+    public enum PlantKind { Weed, Vine, Sapling, StreetTree }
+
+    public readonly struct Plant
+    {
+        public readonly string Id;
+        public readonly PlantKind Kind;
+        public readonly float X, Y, Z, Yaw, Width, Height;
+        public readonly float LeanX, LeanZ;
+        private readonly float arrival, duration, moistureNeed;
+
+        internal Plant(string id, PlantKind kind, float x, float y, float z, float yaw,
+            float width, float height, float arrival, float duration, float moistureNeed,
+            float leanX = 0, float leanZ = 0)
+        {
+            Id = id;
+            Kind = kind;
+            X = x;
+            Y = y;
+            Z = z;
+            Yaw = yaw;
+            Width = width;
+            Height = height;
+            LeanX = leanX;
+            LeanZ = leanZ;
+            this.arrival = arrival;
+            this.duration = duration;
+            this.moistureNeed = moistureNeed;
+        }
+
+        // Each candidate keeps its anchor. Water limits establishment and mature size separately.
+        public float Growth(double year, DecayEnvironment climate)
+        {
+            if (double.IsNaN(year) || double.IsInfinity(year))
+                throw new ArgumentOutOfRangeException(nameof(year));
+            double water = climate.Humidity * .4 + climate.Rain * .6;
+            double speed = (.34 + 1.32 * water) * (1 - .75 * Math.Abs(climate.Heat - .5))
+                * (1.1 - .2 * climate.Wind);
+            double suitability = Math.Clamp((water + .22 - moistureNeed) * 5, 0, 1);
+            if (Kind == PlantKind.Vine)
+            {
+                // The next section cannot start until this one reaches its full length.
+                speed *= suitability;
+                suitability = 1;
+            }
+            double elapsed = Math.Clamp(year, SimulationClock.MinYear, SimulationClock.MaxYear) * speed - arrival;
+            double t = Math.Clamp(elapsed / duration, 0, 1);
+            return (float)(suitability * t * (2 - t));
+        }
+    }
+
+    public static class VegetationPlan
+    {
+        public const int Version = 1;
+
+        // Stable candidate keys keep unrelated patches independent of enumeration order.
+        private static float Sample(int seed, string id, string channel) =>
+            (IntersectionPlan.Sample(seed, id + "/vegetation/" + Version + "/" + channel) >> 8) / 16777216f;
+
+        public static List<Plant> Generate(int seed) => Build(seed, IntersectionPlan.Generate(seed));
+
+        public static List<Plant> Build(int seed, IReadOnlyList<Site> sites)
+        {
+            if (sites == null) throw new ArgumentNullException(nameof(sites));
+            IntersectionPlan.Validate(sites);
+            var plants = new List<Plant>(6800);
+            float R(string id, string key) => Sample(seed, id, key);
+            bool Clear(float x, float z, float margin)
+            {
+                if (Math.Max(Math.Abs(x), Math.Abs(z)) + margin >= IntersectionPlan.Radius) return false;
+                for (int i = 0; i < sites.Count; i++)
+                {
+                    Site site = sites[i];
+                    if (site.Surface) continue;
+                    if (Math.Abs(site.X - x) < site.HalfX + margin &&
+                        Math.Abs(site.Z - z) < site.HalfZ + margin) return false;
+                }
+                return true;
+            }
+
+            void Weed(string id, float x, float z, float delay)
+            {
+                if (!Clear(x, z, .07f)) return;
+                float lateral = Math.Min(Math.Abs(x), Math.Abs(z));
+                if (Math.Abs(lateral - 8) < .06f) return;
+                float y = lateral > 8 ? IntersectionPlan.CurbHeight : 0;
+                float size = .44f + .88f * R(id, "scale");
+                plants.Add(new Plant(id, PlantKind.Weed, x, y, z, 360 * R(id, "rotation"),
+                    size, size * (.58f + R(id, "height")), delay, 3 + 17 * R(id, "duration"), .85f * R(id, "water")));
+            }
+
+            foreach (var site in sites)
+            {
+                if (site.Kind == SiteKind.Tree)
+                {
+                    plants.Add(new Plant(site.Id, PlantKind.StreetTree, site.X, IntersectionPlan.CurbHeight,
+                        site.Z, 0, .13f + .14f * R(site.Id,"width"), .22f + .33f * R(site.Id,"height"),
+                        0, 65 + 90 * R(site.Id,"duration"), .24f * R(site.Id,"water")));
+                }
+                if (site.Kind == SiteKind.Shop || site.Kind == SiteKind.Apartment)
+                {
+                    // Each runner is a chain of metre-sized sections, rooted on the wall.
+                    for (int face = 0; face < 4; face++)
+                    {
+                        int nx = face == 0 ? 1 : face == 2 ? -1 : 0;
+                        int nz = face == 1 ? 1 : face == 3 ? -1 : 0;
+                        float radius = nx == 0 ? site.HalfZ : site.HalfX;
+                        float span = (nx == 0 ? site.HalfX : site.HalfZ) - 1.05f;
+                        for (int k = 0; k < 12; k++)
+                        {
+                            string root = site.Id + "/wall/" + face + "/" + k;
+                            float offset = (2 * R(root,"position") - 1) * span;
+                            float limit = site.FacadeHeight * (.28f + .72f * R(root,"height"));
+                            float start = 3 + 55 * (float)Math.Pow(R(root,"arrival"), 2);
+                            float pace = 1.6f + 4 * R(root,"pace");
+                            float need = .82f * R(root,"water");
+                            float phase = R(root,"phase") * 6.28f;
+                            float tangent = offset;
+                            float depth = radius - .51f;
+                            for (int layer = 0; layer < (int)limit; layer++)
+                            {
+                                string id = root + "/" + layer;
+                                float next = Math.Clamp(tangent + .43f * (float)Math.Sin(phase + layer * .74f)
+                                    + .54f * (R(id,"sway") - .5f), -span, span);
+                                float nextDepth = radius - (layer == 2 ? .13f : layer < 3 ? .51f : .61f);
+                                float outward = nextDepth - depth;
+                                float across = next - tangent;
+                                plants.Add(new Plant(id, PlantKind.Vine, site.X + nx * depth + nz * tangent,
+                                    IntersectionPlan.CurbHeight + layer, site.Z + nz * depth - nx * tangent,
+                                    90 * (1 - face), .7f + R(id,"width"), 1, start + layer * pace, pace, need,
+                                    nx * outward + nz * across, nz * outward - nx * across));
+                                tangent = next;
+                                depth = nextDepth;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Colonies start along gutters, paving joints and isolated breaks in the road.
+            for (int side = 0; side < 8; side++)
+            for (int k = 0; k < 64; k++)
+            {
+                string id = "verge/" + side + "/" + k;
+                float along = (8.35f + k * .55f) * ((side & 2) == 0 ? 1 : -1);
+                for (int j = 0; j < 4; j++)
+                {
+                    string key = id + "/" + j;
+                    float edge = (j == 0 ? 7.89f : 7.88f - R(key,"distance") * (j - 1) * .78f)
+                        * ((side & 1) == 0 ? 1 : -1);
+                    float a = along + .29f * R(key,"offset");
+                    Weed(key, side < 4 ? a : edge, side < 4 ? edge : a,
+                        .28f + 16 * R(id,"arrival") + j * j * 3.7f);
+                }
+            }
+
+            for (int k = 0; k < 610; k++)
+            {
+                string root = "patch/" + k;
+                float x = R(root,"x") * 86 - 43;
+                float z = R(root,"z") * 86 - 43;
+                bool road = Math.Min(Math.Abs(x), Math.Abs(z)) < 8;
+                float start = (road ? 15 : 1) + (road ? 99 : 42) * R(root,"arrival");
+                if (k >= 460) start += 110 + 260 * R(root, "late");
+                for (int j = 0; j < 15; j++)
+                {
+                    string id = root + "/" + j;
+                    float dx = x + (R(id,"x") - .5f) * .52f * j;
+                    float dz = z + (R(id,"z") - .5f) * .52f * j;
+                    if (!road && Math.Min(Math.Abs(dx), Math.Abs(dz)) > 8)
+                        dz = (float)Math.Round(dz / .8f) * .8f;
+                    Weed(id, dx, dz, start + j * 2.8f);
+                }
+            }
+
+            for (int ix = -8; ix <= 8; ix++)
+            for (int iz = -8; iz <= 8; iz++)
+            {
+                string id = "sapling/" + ix + "/" + iz;
+                float x = ix * 5 + 3.6f * (R(id,"x") - .5f);
+                float z = iz * 5 + 3.6f * (R(id,"z") - .5f);
+                if (!Clear(x,z,1.25f) || R(id,"density") > .72f) continue;
+                float edge = Math.Min(Math.Abs(x), Math.Abs(z));
+                if (Math.Abs(edge - 8) < .32f) continue;
+                float start = 12 + R(id,"arrival") * 94 + Math.Max(0, 8 - edge) * 17;
+                float height = .53f + .74f * R(id,"height");
+                plants.Add(new Plant(id, PlantKind.Sapling, x, edge > 8 ? IntersectionPlan.CurbHeight : 0,
+                    z, 360 * R(id,"angle"), .65f + .46f * height, height, start,
+                    50 + 80 * R(id,"duration"), R(id,"water") * .9f));
+            }
+            return plants;
+        }
+    }
+}

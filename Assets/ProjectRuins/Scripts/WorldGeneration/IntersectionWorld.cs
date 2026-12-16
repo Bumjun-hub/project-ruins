@@ -13,6 +13,20 @@ namespace ProjectRuins.WorldGeneration
         [SerializeField] private Shader streetShader;
         public int Seed => seed;
         public SimulationClock Clock { get; } = new SimulationClock();
+        public DecayEnvironment PlantClimate { get; private set; } = DecayEnvironment.Baseline;
+        private VegetationView vegetation;
+        public int WeedCount => vegetation?.Weeds ?? 0;
+        public int VineSections => vegetation?.Vines ?? 0;
+        public int SaplingCount => vegetation?.Saplings ?? 0;
+        public int NearPlants => vegetation?.Near ?? 0;
+        public int FarPlants => vegetation?.Far ?? 0;
+        public int PlantBatches => vegetation?.Draws ?? 0;
+
+        public void SetPlantClimate(DecayEnvironment climate)
+        {
+            PlantClimate = climate;
+            vegetation?.Evaluate(Clock.Year, climate);
+        }
         private readonly List<WorldSite> surfaces = new List<WorldSite>();
         private Texture2D decayMap;
         private Color[] surfaceValues;
@@ -57,13 +71,14 @@ namespace ProjectRuins.WorldGeneration
                 surfaceValues[i + 1] = surfaces[i].EvaluateSurface(year);
             decayMap.SetPixels(surfaceValues);
             decayMap.Apply(false);
+            vegetation?.Evaluate(year, PlantClimate);
         }
 
         public void Generate(int worldSeed)
         {
             if (!prototype) throw new InvalidOperationException("Assign the URP prototype material.");
             var sites = IntersectionPlan.Generate(worldSeed);
-            IntersectionPlan.Validate(sites);
+            var plants = VegetationPlan.Build(worldSeed, sites);
             Clear();
             seed = worldSeed;
 #if UNITY_EDITOR
@@ -80,6 +95,7 @@ namespace ProjectRuins.WorldGeneration
             foreach (var material in palette)
                 if (material.shader == streetShader) material.SetTexture("_DecayMap", decayMap);
             generated = Child("EP.01 [TEST]", transform).transform;
+            var trees = new Dictionary<string, Transform>();
             foreach (var site in sites)
             {
                 var go = Child(site.Id, generated);
@@ -88,6 +104,7 @@ namespace ProjectRuins.WorldGeneration
                 go.transform.localRotation = Quaternion.Euler(0, site.Turn * 90, 0);
                 var view = go.AddComponent<WorldSite>();
                 view.Placement = site;
+                if (site.Kind == SiteKind.Tree) trees.Add(site.Id, go.transform);
                 var builder = new BlockMesh();
                 StreetGeometry.Build(builder, site);
                 int slot = 0;
@@ -102,6 +119,7 @@ namespace ProjectRuins.WorldGeneration
                 var renderer = go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials = materials;
             }
+            vegetation = new VegetationView(transform, plants, trees);
             ApplyYear(Clock.Year);
         }
 
@@ -123,6 +141,8 @@ namespace ProjectRuins.WorldGeneration
 
         private void Clear()
         {
+            vegetation?.Dispose();
+            vegetation = null;
             surfaces.Clear();
             if (generated)
             {
@@ -140,7 +160,7 @@ namespace ProjectRuins.WorldGeneration
             surfaceValues = null;
         }
 
-        private static void Release(UnityEngine.Object item)
+        internal static void Release(UnityEngine.Object item)
         {
             if (Application.isPlaying) Destroy(item);
             else DestroyImmediate(item);

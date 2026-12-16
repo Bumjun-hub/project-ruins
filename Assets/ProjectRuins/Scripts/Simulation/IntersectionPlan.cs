@@ -18,6 +18,13 @@ namespace ProjectRuins.Simulation
         public bool Surface => Kind == SiteKind.Junction || Kind == SiteKind.Road || Kind == SiteKind.Pavement;
         public float HalfX => (Turn % 2 == 0 ? Width : Depth) * .5f;
         public float HalfZ => (Turn % 2 == 0 ? Depth : Width) * .5f;
+        public int Floors => Kind switch
+        {
+            SiteKind.Shop => 3 + Variant % 3,
+            SiteKind.Apartment => 5 + Variant % 3,
+            _ => 0
+        };
+        public float FacadeHeight => Floors == 0 ? 0 : Floors * 3.2f + .6f;
 
         public Site(string id, SiteKind kind, float x, float z, float width, float depth, int turn, int variant)
         {

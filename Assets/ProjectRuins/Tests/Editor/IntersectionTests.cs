@@ -86,7 +86,9 @@ namespace ProjectRuins.Tests
                 new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var world = Object.FindAnyObjectByType<IntersectionWorld>();
-            Assert.That(world.Seed, Is.EqualTo(IntersectionPlan.DefaultSeed));
+            // The user can save a different seed in the Inspector.
+            Assert.That(world.GetComponentsInChildren<WorldSite>().Select(x => x.Placement),
+                Is.EqualTo(IntersectionPlan.Generate(world.Seed)));
             foreach (int seed in new[] { IntersectionPlan.DefaultSeed, -1, IntersectionPlan.DefaultSeed })
             {
                 world.Generate(seed);
