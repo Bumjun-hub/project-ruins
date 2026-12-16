@@ -2,7 +2,17 @@
 
 **The World After Us.** 사람이 사라진 현대 도시가 시간과 기후에 따라 달라지는 과정을 관찰하는 Windows PC 환경 시뮬레이션.
 
-현재 **Phase 02**까지 구현했다. Time Lab에서 0~1000년을 탐색하고 Asset Lab에서 모델의 실제 크기와 방향을 확인할 수 있다. 두 씬은 서로 독립적이다.
+현재 **Phase 03**까지 구현했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
+
+## EP.01 — The Last Intersection
+
+1. Unity 6000.7.0f1에서 **Tools → Project Ruins → Open or Create Last Intersection**을 선택하거나 [LastIntersection.unity](Assets/ProjectRuins/Scenes/LastIntersection.unity)를 연다.
+2. **Game** 뷰를 16:9로 설정하면 고정 카메라로 교차로가 보인다. **Scene** 뷰에서는 위에서 내려다보거나 거리 가까이 이동할 수 있다. 편집 모드에서도 생성된다.
+3. Hierarchy에서 **The Last Intersection**을 선택한다. Inspector의 **World Seed**에 `471`을 입력하고 Enter를 누른다. **Next Seed**는 다음 값으로 이동한다. **Regenerate**는 같은 값으로 다시 만든다.
+4. **Reset to 1707**로 기본 배치를 복원한다. 다른 배치를 유지하려면 편집 모드에서 Seed를 변경하고 씬을 저장한다. 생성된 자식의 개별 편집은 재생성할 때 사라진다.
+5. **EP.01 [TEST]** 아래의 항목을 선택하면 Inspector에서 ID, 종류, 위치, 배치 크기와 회전을 볼 수 있다.
+
+88 × 88m 안에 상가 4동, 아파트 4동, 차 8대, 신호등 4개, 가로등 16개, 정류장 2곳, 독립 벤치 6개, 쓰레기통 4개, 나무 32그루가 있다. 도로·횡단보도·인도와 주요 소품의 자리는 고정된다. 건물 위치와 층수, 차량·나무 위치, 색상은 Seed에 따라 달라진다. 초기 배치용 테스트 형상이며 교통, 노후화, 성장 시뮬레이션은 아직 연결하지 않았다.
 
 ## Asset Lab에서 모델 확인
 
@@ -33,7 +43,8 @@
 - [SimulationClock](Assets/ProjectRuins/Scripts/Simulation/SimulationClock.cs)은 순수 C# 시계다. [SimulationDriver](Assets/ProjectRuins/Scripts/Core/SimulationDriver.cs)가 Unity의 실제 경과 시간을 공급한다.
 - [TimeLabControls](Assets/ProjectRuins/Scripts/UI/TimeLabControls.cs)와 [UI 리소스](Assets/ProjectRuins/UI)는 UI Toolkit을 사용한다. [TimelineProbe](Assets/ProjectRuins/Scripts/Environment/TimelineProbe.cs)는 이벤트로 받은 절대 연도에서 형상을 계산한다.
 - [Editor 도구](Assets/ProjectRuins/Scripts/Editor/TimeLabScene.cs)가 Primitive, 공유 URP Lit 재질, 카메라, 조명과 UI 참조를 구성한다. 원본 SampleScene과 Build Settings는 유지한다.
-- [자동화 테스트](Assets/ProjectRuins/Tests/Editor)는 Unity Test Runner의 **EditMode → ProjectRuins.Tests**에서 실행한다. Time Lab 통합 테스트는 일시적으로 Play 모드에 진입한다. 2026-12-16 Phase 02 최종 검증에서 에셋 검사 12건과 기존 20건 모두 통과했다. CLI 실행법과 검증 범위는 [테스트 계획](docs/TEST_PLAN.md)에 있다.
+- [IntersectionPlan](Assets/ProjectRuins/Scripts/Simulation/IntersectionPlan.cs)이 순수 C#으로 배치를 계산하고 [IntersectionWorld](Assets/ProjectRuins/Scripts/WorldGeneration/IntersectionWorld.cs)가 테스트 형상을 만든다.
+- [자동화 테스트](Assets/ProjectRuins/Tests/Editor)는 Unity Test Runner의 **EditMode → ProjectRuins.Tests**에서 실행한다. Time Lab과 교차로 통합 테스트는 일시적으로 Play 모드에 진입한다. CLI 실행법과 검증 범위는 [테스트 계획](docs/TEST_PLAN.md)에 있다.
 
 ## 환경 확인 기록
 
@@ -58,4 +69,4 @@
 - [에셋 가이드](docs/ASSET_GUIDE.md) · [시각 가이드](docs/VISUAL_GUIDE.md)
 - [성능 계획](docs/PERFORMANCE.md) · [테스트 계획 및 결과](docs/TEST_PLAN.md) · [개발 지침](AGENTS.md)
 
-다음 범위는 Phase 03의 첫 교차로 생성이다. 이번 단계에서는 도시 생성, Tripo 요청, 노후화·식생·구조 손상, 최종 그래픽, Windows 배포 빌드를 진행하지 않았다.
+다음 범위는 Phase 04의 노후화 계산이다. 이번 단계에서는 Tripo 요청, 노후화·식생 성장·구조 손상, 최종 그래픽, Windows 배포 빌드를 진행하지 않았다.

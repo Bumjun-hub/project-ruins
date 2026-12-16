@@ -35,7 +35,7 @@ if ($run.ExitCode -ne 0 -or !(Test-Path $xml) -or (Get-Item $xml).LastWriteTime 
 }
 $result = ([xml](Get-Content -LiteralPath $xml -Raw -Encoding UTF8)).'test-run'
 $result | Format-List result,total,passed,failed,skipped,inconclusive
-if ($result.result -ne 'Passed' -or [int]$result.passed -lt 32) { throw 'Check the test result XML.' }
+if ($result.result -ne 'Passed' -or [int]$result.passed -lt 40) { throw 'Check the test result XML.' }
 ```
 
 설치된 Editor의 `Manual/EditorCommandLineArguments.html`과 `Manual/test-framework/reference-command-line.html`에서 명령 지원을 확인했다. 테스트 실행에는 `-quit`를 붙이지 않는다. Test Runner가 결과를 기록한 뒤 종료한다. GPU를 사용하는 실행은 `-nographics`를 제외한다. 로그와 결과 XML은 Git에서 제외한다.
@@ -77,11 +77,26 @@ if ($result.result -ne 'Passed' -or [int]$result.passed -lt 32) { throw 'Check t
 2. **Tools → Project Ruins → Validate Asset Records**로 전체 검사한다. CLI에서는 위 PowerShell 예제의 `-executeMethod` 대상에 `ProjectRuins.Editor.AssetCatalog.ValidateAll`을 사용한다. 배치에서는 카드가 없거나 오류가 있으면 실패한다.
 3. 저장 씬이 없다면 `ProjectRuins.Editor.AssetLabScene.OpenOrCreate`로 생성할 수 있다. 기존 씬이 있으면 그대로 연다.
 
+## Phase 03 검증 기록
+
+2026-12-16 KST, Unity 6000.7.0f1에서 그래픽을 켠 최종 배치 결과는 **40건 통과, 실패 0건, 건너뜀 0건**이다. 기존 32건과 [IntersectionTests](../Assets/ProjectRuins/Tests/Editor/IntersectionTests.cs) 8건을 포함한다. 원본 프로젝트가 열려 있어 별도 프로젝트로 검증했고 `Assets/ProjectRuins`의 파일 95개가 원본과 같은 해시였다.
+
+| 대상 | 확인한 범위 |
+| --- | --- |
+| 배치 재현성 | Seed 0, 1707, 32비트 정수의 최솟값과 최댓값에서 재생성 일치. 다른 Seed에서 같은 ID 집합과 위치 변화 확인 |
+| 초기 배치 | 종류별 수량, 전체 바닥 면적, -128~127의 256개 Seed에서 월드 범위·배치 간섭·바닥 포함·차량 정지선 이격 확인 |
+| 잘못된 입력 | ID 중복, 범위 초과, 도로 밖 차량, 기존 신호등과 겹친 나무를 거부하는지 확인 |
+| Play 모드 | 저장한 씬에서 1707 → -1 → 1707로 재생성. 매회 89개 항목, 위치, 렌더러의 수평 범위·지면 접촉, 재질과 셰이더 참조 확인 |
+| 별도 Editor 확인 | 1707 → 471 → Undo → Redo → 저장하지 않고 다시 열기. 원래 Seed와 89개 배치 복원 확인 |
+
+로컬 결과는 `Logs/P03-final.xml`과 `Logs/P03-undo.log`에 있다. `Logs/P03-Street.png`는 실제 기본 카메라, `Logs/P03-Map.png`는 전체 배치 검수용으로 안개를 끄고 직교 카메라로 찍은 화면이다. 캡처 도구는 임시 검증 프로젝트에서만 사용했다.
+
+재확인은 [README](../README.md)의 교차로 실행 순서를 따른다. CLI로 씬을 열 때는 위 예제의 `-executeMethod` 대상에 `ProjectRuins.Editor.IntersectionScene.OpenOrCreate`를 사용한다. 검사한 평면 간섭은 테스트 형상의 배치 기준이다. 제작 모델을 붙이면 실제 경계와 콜라이더를 다시 확인한다. 이번 단계에서 성능은 측정하지 않았다.
+
 ## 이후 단계의 검증
 
 | 도입 단계 | 필수 시나리오 |
 | --- | --- |
-| 03 | 같은 Seed의 배치 및 ID 재현, 다른 Seed의 분포, 재생성 후 에셋 참조와 크기 확인 |
 | 04~05 | 재질과 개체별 편차, 수치 범위, 임의 순서로 이동해도 같은 상태와 표면이 복원되는지 확인 |
 | 06~08 | 식생·구조 단계와 기후 변경의 영향, 같은 기후로 돌아온 뒤 재현, LOD와 콜라이더 점검 |
 | 09~10 | 실제 집계와 UI 대조, 초기 비교, 카메라 경로와 촬영 재현, UI 숨김 |

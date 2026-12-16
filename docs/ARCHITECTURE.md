@@ -4,9 +4,9 @@
 
 | 어셈블리 | 책임 | 경계 |
 | --- | --- | --- |
-| `ProjectRuins.Simulation` | `SimulationClock`의 시간, 속도, 상태 전환 및 이벤트 | `noEngineReferences`로 Unity 의존성을 차단한다. |
-| `ProjectRuins.Runtime` | 시간 공급, UI 입력, 진단용 형상 표현 | Simulation과 Unity 런타임만 참조한다. |
-| `ProjectRuins.Editor` | Time Lab과 Asset Lab 씬 생성, 모델 등록·검증·미리보기 | Editor에서만 컴파일한다. |
+| `ProjectRuins.Simulation` | 시계, 교차로 배치와 검증 | `noEngineReferences`로 Unity 의존성을 차단한다. |
+| `ProjectRuins.Runtime` | 시간 공급, UI 입력, 진단용 형상과 교차로 표현 | Editor 실행 취소 연동은 UNITY_EDITOR 조건으로 제외한다. |
+| `ProjectRuins.Editor` | 세 씬 생성과 열기, 모델 등록·검증·미리보기, 교차로 Inspector | Editor에서만 컴파일한다. |
 | `ProjectRuins.Tests` | 순수 C# NUnit 테스트와 저장한 씬의 Play 모드 검증 | Editor의 Test Runner에서 실행한다. |
 
 `Assets/ProjectRuins/Scripts`의 어셈블리 정의가 런타임 기본값이다. `Simulation`과 `Editor` 폴더는 자체 어셈블리로 분리했다. 재사용하기 위해 렌더러를 시간 계산에 전달할 필요가 없다.
@@ -31,13 +31,21 @@
 - `AssetValidation.Check`는 측정 결과와 오류 목록을 반환한다. Inspector와 전체 검사에서 같은 규칙을 사용한다. 메시와 공유 머티리얼을 읽고 원본을 수정하지 않는다.
 - `AssetLabScene`은 저장된 기준 씬과 별도의 임시 미리보기 씬에 같은 비교 환경을 구성한다. 검사용 모델은 `Prefabs/Test`에 두며 Time Lab과 테스트 머티리얼을 공유한다. 편집 중인 씬을 전환하기 전에 Unity 저장 창을 사용한다.
 
+## Phase 03 교차로 생성
+
+1. `IntersectionPlan.Generate(seed)`가 원점 중심의 88m 정사각형을 교차로 중앙, 진입로 4개, 인도와 건물 부지를 포함한 블록 4개로 나눈다. 동쪽 도로와 북동쪽 블록을 기준으로 90도씩 회전한다. 배치 규칙은 v1이다.
+2. `Site`는 ID, 종류, X/Z 중심, 폭과 깊이, 90도 단위 회전과 외형 결정값을 담는다. ID는 방향과 용도를 조합한다. 예를 들어 `E-corner`는 동쪽 도로에 면한 모퉁이 상가다. Seed와 ID별 고정 정수 해시에서 배치와 외형 값을 얻는다. 같은 규칙에서 다른 항목의 난수 호출 횟수는 영향을 주지 않는다.
+3. `IntersectionPlan.Validate`는 평면 직사각형으로 월드 범위, ID 중복, 같은 층의 배치 간 겹침과 바닥 포함 관계를 검사한다. 차량은 한 도로에, 건물과 거리 소품은 한 블록에 완전히 들어가야 한다. 표면끼리 경계가 닿는 것은 허용한다. 개별 삼각형이나 물리 충돌을 검사하는 기능은 없다.
+4. `IntersectionWorld`는 컴포넌트 활성화와 명시적 재생성 시에만 배치를 계산한다. 생성한 89개 `WorldSite`는 현재 배치 정보를 제공한다. 도로·블록 9개와 그 위의 대상 80개다. `StreetGeometry`와 `BlockMesh`가 단순 형상을 대상별 메시로 합치고 색상별로 서브메시를 나눈다. Lab Stone을 복제해 만든 URP 테스트 재질을 월드 내부에서 공유한다.
+5. `LastIntersection.unity`는 월드 설정, 카메라와 조명만 보관한다. 생성한 임시 계층과 메시·재질은 이전 결과를 교체하거나 비활성화할 때 해제한다. 식별자는 `WorldSite.Id`를 사용한다. 재생성 전에 얻은 Unity 오브젝트 참조는 새 배치에 재사용하지 않는다.
+
 ## 후속 모듈의 경계
 
-아래는 확장 방향이다. 이번 단계의 런타임에는 시간과 테스트 표현만 들어 있다.
+아래는 확장 방향이다. 현재 시계와 교차로 생성은 독립적으로 동작한다.
 
 | 모듈 | 입력과 책임 |
 | --- | --- |
-| World Generator | Seed에서 교차로 배치, 초기 상태, 오브젝트별 안정적인 ID를 만든다. |
+| World Generator 확장 | 제작 모델을 같은 배치 ID에 연결하고 실제 규격으로 간섭을 다시 검사한다. |
 | Asset Pipeline 확장 | 검증을 마친 모델의 제작 프리팹 구성과 LOD 전환, 텍스처 품질을 검토한다. |
 | Climate | 기온, 습도, 강수량, 바람과 프리셋을 계산용 데이터로 공급한다. |
 | Decay | 초기 상태, 재질, 기후, 규칙 버전과 절대 연도로 손상 정도를 계산한다. |
