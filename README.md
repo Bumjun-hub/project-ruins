@@ -2,9 +2,16 @@
 
 **The World After Us.** 사람이 사라진 현대 도시가 시간과 기후에 따라 달라지는 과정을 관찰하는 Windows PC 환경 시뮬레이션.
 
-현재는 **Phase 00~01** 범위의 Time Lab을 실행할 수 있다. 0~1000년을 탐색하면 주황색 표식이 이동하고 100년마다 기둥 하나가 높아진다. 도시와 자연 잠식은 후속 단계에서 이 시간축에 연결한다.
+현재 **Phase 02**까지 구현했다. Time Lab에서 0~1000년을 탐색하고 Asset Lab에서 모델의 실제 크기와 방향을 확인할 수 있다. 두 씬은 서로 독립적이다.
 
-## 실행
+## Asset Lab에서 모델 확인
+
+1. Unity 6000.7.0f1에서 **Tools → Project Ruins → Open or Create Asset Lab**을 선택한다. [AssetLab.unity](Assets/ProjectRuins/Scenes/AssetLab.unity)는 Play 모드에 들어가지 않고도 Scene 뷰에서 확인할 수 있다.
+2. [예제 카드](Assets/ProjectRuins/Editor/Records/MetricCase.asset)를 선택하고 Inspector에서 **Validate Record**를 누른다. 측정 결과는 X 2m, Y 1.2m, Z 1m다. 주황색 가로 표시는 정면(+Z)이고 피벗은 바닥 중앙이다.
+3. 새 모델은 Project 창에서 모델 또는 프리팹을 우클릭한 뒤 **Project Ruins → Register Model**로 등록한다. 카드에 출처·권한·용도·설계 치수를 기록하고 저장한다.
+4. **Preview in Asset Lab**을 누르면 임시 씬에서 눈금자, 1m 큐브와 비교할 수 있다. **Tools → Project Ruins → Validate Asset Records**로 전체 카드를 검사한다. 자세한 사용법과 한계는 [에셋 가이드](docs/ASSET_GUIDE.md)를 참고한다.
+
+## Time Lab 실행
 
 1. Unity Hub에서 `D:\Development\project-ruins`를 **6000.7.0f1**로 연다. 기준 버전은 [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt)다.
 2. [TimeLab.unity](Assets/ProjectRuins/Scenes/TimeLab.unity)를 열거나 **Tools → Project Ruins → Open or Create Time Lab**을 선택한다. 메뉴는 기존 씬을 열고 파일이 없을 때만 생성한다.
@@ -26,7 +33,7 @@
 - [SimulationClock](Assets/ProjectRuins/Scripts/Simulation/SimulationClock.cs)은 순수 C# 시계다. [SimulationDriver](Assets/ProjectRuins/Scripts/Core/SimulationDriver.cs)가 Unity의 실제 경과 시간을 공급한다.
 - [TimeLabControls](Assets/ProjectRuins/Scripts/UI/TimeLabControls.cs)와 [UI 리소스](Assets/ProjectRuins/UI)는 UI Toolkit을 사용한다. [TimelineProbe](Assets/ProjectRuins/Scripts/Environment/TimelineProbe.cs)는 이벤트로 받은 절대 연도에서 형상을 계산한다.
 - [Editor 도구](Assets/ProjectRuins/Scripts/Editor/TimeLabScene.cs)가 Primitive, 공유 URP Lit 재질, 카메라, 조명과 UI 참조를 구성한다. 원본 SampleScene과 Build Settings는 유지한다.
-- [자동화 테스트](Assets/ProjectRuins/Tests/Editor)는 Unity Test Runner의 **EditMode → ProjectRuins.Tests**에서 실행한다. 씬 통합 테스트는 일시적으로 Play 모드에 진입한다. 2026-12-16 검증에서 그래픽 사용·미사용 배치 모두 20건 중 20건이 통과했다. CLI 실행법과 검증 범위는 [테스트 계획](docs/TEST_PLAN.md)에 있다.
+- [자동화 테스트](Assets/ProjectRuins/Tests/Editor)는 Unity Test Runner의 **EditMode → ProjectRuins.Tests**에서 실행한다. Time Lab 통합 테스트는 일시적으로 Play 모드에 진입한다. 2026-12-16 Phase 02 최종 검증에서 에셋 검사 12건과 기존 20건 모두 통과했다. CLI 실행법과 검증 범위는 [테스트 계획](docs/TEST_PLAN.md)에 있다.
 
 ## 환경 확인 기록
 
@@ -42,7 +49,7 @@
 
 작업 시작 시 브랜치는 `main`이며 `origin/main`을 추적했다. Git 추적 파일은 `.gitattributes`와 `.gitignore`였다. Unity 프로젝트 폴더들은 미추적 상태였고 사용자가 추가한 LFS 규칙이 작업 트리에 있었다. Git LFS 3.5.1과 [에셋 추적 패턴](docs/ASSET_GUIDE.md)을 확인했다. 생성된 IDE 파일 `*.slnx`와 `.vsconfig`를 무시 규칙에 추가했다.
 
-커밋과 Push는 사용자가 GitHub Desktop에서 관리한다. 첫 프로젝트 커밋에는 `Assets/`와 해당 메타 파일, `Packages/`, `ProjectSettings/`, 문서, Git 설정을 함께 포함한다. `Library/`, `Temp/`, `Logs/`, `UserSettings/`와 빌드 결과는 제외한다.
+각 Phase를 완료하고 검증한 뒤 해당 단계의 변경을 `[Phase NN] 한글 작업 요약` 형식으로 로컬에 커밋한다. 원격 Push는 사용자가 GitHub Desktop에서 관리한다. `Library/`, `Temp/`, `Logs/`, `UserSettings/`와 빌드 결과는 제외한다.
 
 ## 문서
 
@@ -51,4 +58,4 @@
 - [에셋 가이드](docs/ASSET_GUIDE.md) · [시각 가이드](docs/VISUAL_GUIDE.md)
 - [성능 계획](docs/PERFORMANCE.md) · [테스트 계획 및 결과](docs/TEST_PLAN.md) · [개발 지침](AGENTS.md)
 
-다음 범위는 Phase 02의 기준 테스트 환경과 에셋 등록·검증이다. 이번 단계에서는 도시 생성, Tripo 요청, 노후화·식생·구조 손상, 최종 그래픽, Windows 배포 빌드를 진행하지 않았다.
+다음 범위는 Phase 03의 첫 교차로 생성이다. 이번 단계에서는 도시 생성, Tripo 요청, 노후화·식생·구조 손상, 최종 그래픽, Windows 배포 빌드를 진행하지 않았다.

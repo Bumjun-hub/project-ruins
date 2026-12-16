@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `ProjectRuins.Simulation` | `SimulationClock`의 시간, 속도, 상태 전환 및 이벤트 | `noEngineReferences`로 Unity 의존성을 차단한다. |
 | `ProjectRuins.Runtime` | 시간 공급, UI 입력, 진단용 형상 표현 | Simulation과 Unity 런타임만 참조한다. |
-| `ProjectRuins.Editor` | Time Lab 씬과 공유 에셋 생성 및 열기 | Editor에서만 컴파일한다. |
+| `ProjectRuins.Editor` | Time Lab과 Asset Lab 씬 생성, 모델 등록·검증·미리보기 | Editor에서만 컴파일한다. |
 | `ProjectRuins.Tests` | 순수 C# NUnit 테스트와 저장한 씬의 Play 모드 검증 | Editor의 Test Runner에서 실행한다. |
 
 `Assets/ProjectRuins/Scripts`의 어셈블리 정의가 런타임 기본값이다. `Simulation`과 `Editor` 폴더는 자체 어셈블리로 분리했다. 재사용하기 위해 렌더러를 시간 계산에 전달할 필요가 없다.
@@ -24,6 +24,13 @@
 
 `TimeLabScene.OpenOrCreate`는 저장된 씬이 있으면 열고, 없을 때만 Unity Editor API로 씬과 필요한 전용 폴더·공유 머티리얼·PanelSettings를 생성한다. 템플릿의 SampleScene과 Build Settings는 유지된다. 기존 씬에 생성기 수정 사항이 자동으로 적용되지는 않는다. 작업한 씬을 덮어쓰기 전에 변경점을 검토한다.
 
+## Phase 02 에셋 관리
+
+- `AssetRecord`는 모델을 참조하는 Editor 전용 ScriptableObject다. 출처·권리와 제작 기준을 프리팹 데이터와 분리한다. 프로젝트에 저장된 등록 카드와 모델은 Unity GUID를 통해 연결된다.
+- `AssetCatalog`는 요청 시에만 등록 카드를 검색한다. 한 모델을 다시 등록해도 기존 정보를 보존한다. 전체 검사에서 같은 모델의 중복 카드도 보고한다.
+- `AssetValidation.Check`는 측정 결과와 오류 목록을 반환한다. Inspector와 전체 검사에서 같은 규칙을 사용한다. 메시와 공유 머티리얼을 읽고 원본을 수정하지 않는다.
+- `AssetLabScene`은 저장된 기준 씬과 별도의 임시 미리보기 씬에 같은 비교 환경을 구성한다. 검사용 모델은 `Prefabs/Test`에 두며 Time Lab과 테스트 머티리얼을 공유한다. 편집 중인 씬을 전환하기 전에 Unity 저장 창을 사용한다.
+
 ## 후속 모듈의 경계
 
 아래는 확장 방향이다. 이번 단계의 런타임에는 시간과 테스트 표현만 들어 있다.
@@ -31,7 +38,7 @@
 | 모듈 | 입력과 책임 |
 | --- | --- |
 | World Generator | Seed에서 교차로 배치, 초기 상태, 오브젝트별 안정적인 ID를 만든다. |
-| Asset Pipeline | Editor에서 실제 규격과 출처를 확인한 모델을 프리팹과 연결한다. |
+| Asset Pipeline 확장 | 검증을 마친 모델의 제작 프리팹 구성과 LOD 전환, 텍스처 품질을 검토한다. |
 | Climate | 기온, 습도, 강수량, 바람과 프리셋을 계산용 데이터로 공급한다. |
 | Decay | 초기 상태, 재질, 기후, 규칙 버전과 절대 연도로 손상 정도를 계산한다. |
 | Material | 상태를 URP 재질, 셰이더 파라미터, 필요한 데칼로 변환한다. |

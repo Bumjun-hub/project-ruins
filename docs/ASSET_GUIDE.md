@@ -4,6 +4,31 @@
 
 Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porcelain`, `Lab Graphite`, `Lab Copper`는 프로젝트에서 만든 URP Lit 테스트 머티리얼이다. 테스트 씬 밖에서 제작용 모델로 간주하지 않는다. 이번 단계에서 생성 서비스, 외부 모델이나 사용자 제작 텍스처는 필요하지 않다.
 
+## Asset Lab에서 확인하기
+
+**Tools → Project Ruins → Open or Create Asset Lab**에서 저장된 씬을 연다. 파일이 없으면 Editor가 새 씬을 만든다. 기본 샘플은 `Assets/ProjectRuins/Prefabs/Test/MetricCase.prefab`이다. 프로젝트에서 만든 Unity Primitive 조합이며 외부 모델이 필요 없다.
+
+| 기준 | 읽는 방법 |
+| --- | --- |
+| 바닥 | 한 칸이 1m다. 그리드와 바닥은 깜빡임 방지를 위해 Y=0보다 약간 아래에 있다. |
+| 큐브와 자 | 흰색 큐브 한 변은 1m다. 높이 2m의 자에서 짧은 눈금은 10cm, 주황색 눈금은 50cm 간격이다. |
+| 축 | 빨강 +X, 초록 +Y, 파랑 +Z다. 각각 1m 길이이며 끝에 굵은 표시가 있다. 축 원점은 모델 앞쪽으로 옮겨 두었다. |
+| 샘플 | 가로 2m, 높이 1.2m, 깊이 1m다. 주황색 가로 표시가 있는 쪽이 +Z다. 피벗은 바닥 중앙이다. |
+
+## 등록과 검사
+
+1. Project 창에서 가져온 모델 또는 프리팹의 최상위 파일을 우클릭해 **Project Ruins → Register Model**을 선택한다. 같은 모델을 다시 등록하면 기존 카드를 연다. 이름이 같은 별도 모델은 별도 카드를 만든다.
+2. 카드는 `Assets/ProjectRuins/Editor/Records`에 저장한다. 카드의 `.meta` GUID를 식별자로 사용한다. 파일을 이동할 때 메타 파일을 함께 유지한다. `Prefabs/Test` 아래 모델은 Test로 시작하며 Production 지정을 검사가 거부한다. 다른 모델은 Production으로 시작한다. 이 분류가 사용 허가를 의미하지 않는다.
+3. Inspector에서 Purpose에 용도, Source에 제작자·원본 ID·출처, Rights에 사용 범위와 근거를 입력한다. Expected Size에는 측정값과 비교할 설계 치수를 X·Y·Z 순서로 미터 단위로 입력한다. Pivot은 Ground Center(바닥 중앙) 또는 Center(전체 중심)다. 변경 후 저장한다.
+4. **Validate Record**를 누르면 측정 크기와 렌더러·콜라이더·LOD 그룹 수, 발견한 문제가 표시된다. 모델을 고친 뒤 다시 검사한다. 전체 검사는 **Tools → Project Ruins → Validate Asset Records**를 사용한다. Console의 오류를 클릭하면 카드를 찾을 수 있다.
+5. **Preview in Asset Lab**은 새 임시 씬에 원본 모델을 연결하고 선택한다. 기존 씬이 수정됐다면 Unity의 저장 창을 먼저 확인한다. Scene 뷰에서 F로 확대하고 Pivot 모드로 원점과 실제 정면을 확인한다. 큰 모델은 Scene 뷰에서 축소한다. 비교를 마치면 임시 씬을 저장하지 않고 원하는 씬을 다시 연다.
+
+### 검사 기준과 한계
+
+- 루트 스케일은 (1, 1, 1), 회전은 기본값이 기준이다. 루트 위치를 제외하고 비활성 자식을 포함해 MeshRenderer와 SkinnedMeshRenderer의 메시 경계 상자 여덟 꼭짓점을 변환한다. 전체 크기와 피벗의 축별 허용 오차는 1cm다.
+- 회전한 비정형 메시, 변형된 스킨, 여러 LOD와 숨겨진 부품의 합산 경계는 실제 보이는 표면보다 클 수 있다. 기준 수치는 제작 사양에서 가져온다. 메시 자체의 정면, 라이선스 유효성, 텍스처 품질과 LOD 전환은 사람이 확인한다.
+- 누락된 모델·스크립트·메시·MeshCollider 메시·머티리얼·셰이더, 슬롯과 서브메시 수 차이, URP 태그를 검사한다. 커스텀 셰이더는 URP에서 동작해도 태그가 다르면 보고될 수 있다. 콜라이더와 LOD 그룹은 수량만 보여 준다. 검사기는 원본을 자동 수정하지 않는다.
+
 ## 제작 요청 전
 
 단순 구조는 Unity 또는 Blender로 만든다. 복잡한 모델만 Tripo 후보로 검토한다. 크레딧을 사용하기 전에 다음 항목과 에셋별 프롬프트를 사용자에게 전달한다.

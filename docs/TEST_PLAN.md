@@ -3,7 +3,7 @@
 ## Unity에서 다시 실행
 
 1. [README](../README.md)의 버전으로 프로젝트를 열고 작업 중인 씬을 저장한다.
-2. Unity Test Runner의 **EditMode**에서 `ProjectRuins.Tests`를 실행한다. `SimulationClockTests`는 순수 C# 계산을 검증한다. `TimeLabTests`는 EditMode에서 시작해 Play 모드로 전환한 뒤 저장된 씬을 불러온다.
+2. Unity Test Runner의 **EditMode**에서 `ProjectRuins.Tests`를 실행한다. `SimulationClockTests`는 순수 C# 계산을 검증한다. `TimeLabTests`는 Play 모드로 전환한 뒤 저장된 씬을 불러온다. `AssetLabTests`는 저장된 예제와 별도 미리보기 씬을 사용한다.
 3. 컴파일 오류, 실패한 테스트와 누락된 참조를 확인한다. 콘솔 메시지와 결과 XML을 함께 본다. 통합 테스트는 실제 마우스 조작을 대신해 UI Toolkit 이벤트와 컨트롤 값을 사용한다.
 
 ## PowerShell 배치 실행
@@ -35,7 +35,7 @@ if ($run.ExitCode -ne 0 -or !(Test-Path $xml) -or (Get-Item $xml).LastWriteTime 
 }
 $result = ([xml](Get-Content -LiteralPath $xml -Raw -Encoding UTF8)).'test-run'
 $result | Format-List result,total,passed,failed,skipped,inconclusive
-if ($result.result -ne 'Passed' -or [int]$result.passed -lt 20) { throw 'Check the test result XML.' }
+if ($result.result -ne 'Passed' -or [int]$result.passed -lt 32) { throw 'Check the test result XML.' }
 ```
 
 설치된 Editor의 `Manual/EditorCommandLineArguments.html`과 `Manual/test-framework/reference-command-line.html`에서 명령 지원을 확인했다. 테스트 실행에는 `-quit`를 붙이지 않는다. Test Runner가 결과를 기록한 뒤 종료한다. GPU를 사용하는 실행은 `-nographics`를 제외한다. 로그와 결과 XML은 Git에서 제외한다.
@@ -59,11 +59,29 @@ if ($result.result -ne 'Passed' -or [int]$result.passed -lt 20) { throw 'Check t
 - `Native extension for WindowsStandalone target not found` 메시지가 있었다. `Logs/Ruins-open.log`에 기록된 활성 대상은 `StandaloneWindows64`이며 `BuildPipeline.IsBuildTargetSupported`가 Windows x64에 대해 true를 반환했다. 실제 빌드 가능 여부와 실행은 빌드 단계에서 검증한다.
 - 검수 중 임시로 복제한 UI 패널의 캡처에서 글자가 깨졌다. 원래 씬 패널로 다시 캡처한 세 시점에서 글자와 조작부가 올바르게 표시됐다. 복제 패널은 프로젝트에 포함하지 않았다.
 
+## Phase 02 검증 기록
+
+2026-12-16 KST, 원본 프로젝트가 열려 있어 Assets·Packages·ProjectSettings를 별도로 복사한 프로젝트에서 동일 버전의 Unity Editor를 실행했다. 최종 그래픽 사용 배치에서 **32건 통과, 실패 0건, 건너뜀 0건**을 확인했다. 결과 XML은 로컬 `Logs/P02-verified.xml`에 있다. 원본과 검증본의 `Assets/ProjectRuins` 파일 78개는 같은 해시였다.
+
+| 대상 | 확인한 동작 |
+| --- | --- |
+| AssetLabTests 12건 | 기존 카드 재사용, 저장 씬과 원점 배치, 테스트 자산 구분, 누락된 출처·권리·모델, 잘못된 치수 네 가지, 크기·피벗, 루트 스케일·회전, 비활성 자식의 누락 메시·재질, 슬롯 수와 셰이더 검사 |
+| 기존 20건 | 순수 시계 19건, Time Lab 통합 1건 |
+| 시각 검수 | 임시 미리보기 씬 생성을 확인했다. 1920×1080 Play 모드에서 상자와 축 표시의 겹침을 수정하고 결과를 `Logs/P02-AssetLab.png`로 확인했다. 캡처용 코드는 검증본에만 사용했다. |
+
+일반 카드의 치수·피벗 허용 오차는 축별 1cm다. 정해진 예제의 치수 테스트는 부동소수점 오차를 고려해 벡터 거리 0.01mm 미만을 요구한다.
+
+### 재검증
+
+1. 예제 카드에서 **Validate Record**를 눌러 측정 크기 (2, 1.2, 1)m, 렌더러 8개, 콜라이더 1개를 확인한다. 실제 외부 모델, 라이선스 근거 및 Inspector 마우스 조작은 이번 자동화 검증에 포함되지 않았다.
+2. **Tools → Project Ruins → Validate Asset Records**로 전체 검사한다. CLI에서는 위 PowerShell 예제의 `-executeMethod` 대상에 `ProjectRuins.Editor.AssetCatalog.ValidateAll`을 사용한다. 배치에서는 카드가 없거나 오류가 있으면 실패한다.
+3. 저장 씬이 없다면 `ProjectRuins.Editor.AssetLabScene.OpenOrCreate`로 생성할 수 있다. 기존 씬이 있으면 그대로 연다.
+
 ## 이후 단계의 검증
 
 | 도입 단계 | 필수 시나리오 |
 | --- | --- |
-| 02~03 | 누락·오류 에셋 진단, 피벗과 단위, 씬 저장·재실행, 같은 Seed의 배치 및 ID 재현, 다른 Seed의 분포 |
+| 03 | 같은 Seed의 배치 및 ID 재현, 다른 Seed의 분포, 재생성 후 에셋 참조와 크기 확인 |
 | 04~05 | 재질과 개체별 편차, 수치 범위, 임의 순서로 이동해도 같은 상태와 표면이 복원되는지 확인 |
 | 06~08 | 식생·구조 단계와 기후 변경의 영향, 같은 기후로 돌아온 뒤 재현, LOD와 콜라이더 점검 |
 | 09~10 | 실제 집계와 UI 대조, 초기 비교, 카메라 경로와 촬영 재현, UI 숨김 |
