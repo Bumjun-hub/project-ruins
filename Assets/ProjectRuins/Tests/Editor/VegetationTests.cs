@@ -107,9 +107,9 @@ namespace ProjectRuins.Tests
             camera.Render();
             Assert.That(world.NearPlants, Is.Zero);
             Assert.That(world.FarPlants, Is.EqualTo(active));
-            world.SetPlantClimate(Dry);
+            world.SetClimate(Dry);
             Assert.That(world.WeedCount + world.VineSections + world.SaplingCount, Is.LessThan(active));
-            world.SetPlantClimate(Normal);
+            world.SetClimate(Normal);
             world.Clock.Seek(1000);
             world.Clock.Seek(100);
             Assert.That(tree.transform.localScale, Is.EqualTo(grown));

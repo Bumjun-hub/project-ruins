@@ -13,7 +13,7 @@ namespace ProjectRuins.WorldGeneration
         [SerializeField] private Shader streetShader;
         public int Seed => seed;
         public SimulationClock Clock { get; } = new SimulationClock();
-        public DecayEnvironment PlantClimate { get; private set; } = DecayEnvironment.Baseline;
+        public DecayEnvironment Climate { get; private set; } = DecayEnvironment.Baseline;
         private VegetationView vegetation;
         public int WeedCount => vegetation?.Weeds ?? 0;
         public int VineSections => vegetation?.Vines ?? 0;
@@ -22,10 +22,20 @@ namespace ProjectRuins.WorldGeneration
         public int FarPlants => vegetation?.Far ?? 0;
         public int PlantBatches => vegetation?.Draws ?? 0;
 
-        public void SetPlantClimate(DecayEnvironment climate)
+        public void SetClimate(DecayEnvironment climate)
         {
-            PlantClimate = climate;
-            vegetation?.Evaluate(Clock.Year, climate);
+            if (Climate.Equals(climate)) return;
+            Climate = climate;
+            if (decayMap) ApplyClimate();
+        }
+
+        private void ApplyClimate()
+        {
+            foreach (var site in surfaces) site.SetClimate(seed, Climate);
+            float moisture = (float)ClimateModel.Moisture(Climate);
+            foreach (var material in palette)
+                if (material.shader == streetShader) material.SetFloat("_Moisture", moisture);
+            ApplyYear(Clock.Year);
         }
         private readonly List<WorldSite> surfaces = new List<WorldSite>();
         private Texture2D decayMap;
@@ -68,10 +78,10 @@ namespace ProjectRuins.WorldGeneration
         {
             if (!decayMap) return;
             for (int i = 0; i < surfaces.Count; i++)
-                surfaceValues[i + 1] = surfaces[i].EvaluateSurface(year);
+                surfaceValues[i + 1] = surfaces[i].EvaluateSurface(year, Climate);
             decayMap.SetPixels(surfaceValues);
             decayMap.Apply(false);
-            vegetation?.Evaluate(year, PlantClimate);
+            vegetation?.Evaluate(year, Climate);
         }
 
         public void Generate(int worldSeed)
@@ -121,12 +131,12 @@ namespace ProjectRuins.WorldGeneration
                 renderer.sharedMaterials = materials;
                 if (site.Floors > 0)
                 {
-                    view.PrepareBuilding(seed, slot, palette, meshes);
+                    view.PrepareBuilding(slot, palette, meshes);
                     buildings.Add(site.Id, view);
                 }
             }
             vegetation = new VegetationView(transform, plants, trees, buildings);
-            ApplyYear(Clock.Year);
+            ApplyClimate();
         }
 
         private static GameObject Child(string label, Transform parent)

@@ -131,26 +131,53 @@ namespace ProjectRuins.Editor
                 if (GUILayout.Button("Regenerate")) world.Generate(world.Seed);
                 Timeline(world);
                 EditorGUILayout.Space();
-                EditorGUILayout.LabelField("Vegetation  /  Climate preview", EditorStyles.boldLabel);
-                var climate = world.PlantClimate;
-                EditorGUI.BeginChangeCheck();
-                float heat = EditorGUILayout.Slider("Heat", (float)climate.Heat, 0, 1);
-                float humidity = EditorGUILayout.Slider("Humidity", (float)climate.Humidity, 0, 1);
-                float rain = EditorGUILayout.Slider("Rain", (float)climate.Rain, 0, 1);
-                float wind = EditorGUILayout.Slider("Wind", (float)climate.Wind, 0, 1);
-                bool change = EditorGUI.EndChangeCheck();
-                bool reset = GUILayout.Button("Reset Plant Climate");
-                if (change || reset)
+                EditorGUILayout.LabelField("World Climate", EditorStyles.boldLabel);
+                var climate = world.Climate;
+                using (new EditorGUILayout.HorizontalScope())
                 {
-                    world.SetPlantClimate(reset ? DecayEnvironment.Baseline :
-                        new DecayEnvironment(heat, humidity, rain, wind));
+                    Preset("온대", ClimatePreset.Temperate);
+                    Preset("건조", ClimatePreset.Arid);
+                    Preset("고온다습", ClimatePreset.Tropical);
+                }
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    Preset("한랭", ClimatePreset.Cold);
+                    Preset("강풍 해안", ClimatePreset.StormCoast);
+                }
+                double heat = Channel("Heat", climate.Heat);
+                double humidity = Channel("Humidity", climate.Humidity);
+                double rain = Channel("Rain", climate.Rain);
+                double wind = Channel("Wind", climate.Wind);
+                var nextClimate = GUILayout.Button("Reset Climate") ? DecayEnvironment.Baseline :
+                    new DecayEnvironment(heat, humidity, rain, wind);
+                if (!world.Climate.Equals(nextClimate))
+                {
+                    world.SetClimate(nextClimate);
                     EditorApplication.QueuePlayerLoopUpdate();
                     SceneView.RepaintAll();
                 }
+
+                void Preset(string label, ClimatePreset preset)
+                {
+                    var value = ClimateModel.Preset(preset);
+                    if (GUILayout.Toggle(climate.Equals(value), label, "Button")) climate = value;
+                }
+
+                double Channel(string label, double value)
+                {
+                    EditorGUI.BeginChangeCheck();
+                    float input = EditorGUILayout.Slider(label, (float)value, 0, 1);
+                    return EditorGUI.EndChangeCheck() ? input : value;
+                }
+
+                EditorGUILayout.LabelField("Wear / Rust",
+                    $"{ClimateModel.WearRate(nextClimate):F2}× / {ClimateModel.RustRate(nextClimate):F2}×");
+                EditorGUILayout.LabelField("Glass / Collapse",
+                    $"{ClimateModel.GlassRate(nextClimate):F2}× / {ClimateModel.StructureRate(nextClimate):F2}×");
                 EditorGUILayout.LabelField("Weed clumps", world.WeedCount.ToString());
                 EditorGUILayout.LabelField("Vine sections", world.VineSections.ToString());
                 EditorGUILayout.LabelField("New trees", world.SaplingCount.ToString());
-                EditorGUILayout.HelpBox("기후 미리보기는 식생에만 적용돼. 슬라이더 값은 씬에 저장되지 않아.", MessageType.Info);
+                EditorGUILayout.HelpBox("0년부터 같은 기후였다고 보고 재질·식생·건물을 다시 계산해. 기후는 씬에 저장되지 않아.", MessageType.Info);
             }
             EditorGUILayout.HelpBox("Enter로 Seed를 적용해. 생성된 테스트 형상은 씬을 열 때 다시 만들어져.", MessageType.Info);
         }

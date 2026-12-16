@@ -22,10 +22,16 @@ namespace ProjectRuins.Simulation
     }
 
     // All four inputs are normalized artistic controls, not physical measurements.
-    public readonly struct DecayEnvironment
+    public readonly struct DecayEnvironment : IEquatable<DecayEnvironment>
     {
         public static readonly DecayEnvironment Baseline = new DecayEnvironment(.5, .5, .5, .5);
         public readonly double Heat, Humidity, Rain, Wind;
+
+        public bool Equals(DecayEnvironment other) => Heat == other.Heat && Humidity == other.Humidity &&
+            Rain == other.Rain && Wind == other.Wind;
+
+        public override bool Equals(object obj) => obj is DecayEnvironment c && Equals(c);
+        public override int GetHashCode() => HashCode.Combine(Heat, Humidity, Rain, Wind);
 
         public DecayEnvironment(double heat, double humidity, double rain, double wind)
         {
@@ -78,9 +84,8 @@ namespace ProjectRuins.Simulation
             if (double.IsNaN(year) || double.IsInfinity(year)) throw new ArgumentOutOfRangeException(nameof(year));
             year = Math.Clamp(year, SimulationClock.MinYear, SimulationClock.MaxYear);
             if (year == 0) return Initial;
-            double moisture = (environment.Humidity + environment.Rain) * .5;
-            double wear = .5 + .2 * environment.Heat + .5 * moisture + .3 * environment.Wind;
-            double rust = moisture * (1.5 + environment.Heat);
+            double wear = ClimateModel.WearRate(environment);
+            double rust = ClimateModel.RustRate(environment);
             return new DecayState(Advance(Initial.Wear, wearRate * year * wear),
                 Advance(Initial.Corrosion, corrosionRate * year * rust));
         }

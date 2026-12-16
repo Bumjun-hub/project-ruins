@@ -64,9 +64,15 @@
 ## Phase 06 식생
 
 - [VegetationPlan](../Assets/ProjectRuins/Scripts/Simulation/VegetationPlan.cs)은 월드를 생성할 때 검증한 배치에서 후보 목록을 만든다. 배치와 덩굴은 같은 `Site.FacadeHeight`를 사용한다. 기존 가로수는 ID로 원래 Transform에 연결한다.
-- `IntersectionWorld`는 생성 직후와 시간 변경 이벤트, 식생 기후 입력 시 [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs)를 갱신한다. 절대 연도로 다시 계산하고 생성 시 확보한 행렬 배열을 재사용한다.
+- `IntersectionWorld`는 생성 직후와 시간 변경 이벤트, 월드 기후 입력 시 [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs)를 갱신한다. 절대 연도로 다시 계산하고 생성 시 확보한 행렬 배열을 재사용한다.
 - [PlantMeshes](../Assets/ProjectRuins/Scripts/WorldGeneration/PlantMeshes.cs)가 풀·덩굴·새 나무의 근거리와 원거리 메시 총 6개를 만든다. [RuinsVegetation](../Assets/ProjectRuins/Shaders/Resources/RuinsVegetation.shader)은 월드 생성 시 Resources에서 로드하며 씬에 별도 셰이더 참조를 요구하지 않는다.
 - Game과 Scene 카메라 렌더링 직전에 거리별 메시를 선택하고 같은 메시를 최대 256개씩 `Graphics.RenderMeshInstanced`에 전달한다. 후보별 GameObject나 Collider는 만들지 않는다. 재생성과 비활성화 시 렌더 콜백을 해제하고 메시와 공유 재질을 정리한다.
+
+## Phase 08 월드 기후
+
+- [ClimateModel](../Assets/ProjectRuins/Scripts/Simulation/ClimateModel.cs)은 Unity에 의존하지 않는 프리셋과 배율을 제공한다. 프리셋과 직접 입력 모두 같은 DecayEnvironment 검증을 거친다.
+- IntersectionWorld.SetClimate는 시계를 유지하고 기후가 달라졌을 때만 건물별 전환 연도와 월드 재질의 수분을 갱신한다. 현재 연도를 다시 적용해 구조물 메시·충돌 판정과 표면 상태 텍스처를 먼저 바꾸고 식생을 계산한다.
+- 같은 월드의 Seed 재생성은 기후를 유지한다. 프리셋과 수동 입력은 씬에 저장하지 않는다. 날씨 입자나 하늘, 조명 전환은 적용하지 않는다.
 
 ## 후속 모듈의 경계
 
@@ -76,10 +82,9 @@
 | --- | --- |
 | World Generator 확장 | 제작 모델을 같은 배치 ID에 연결하고 실제 규격으로 간섭을 다시 검사한다. |
 | Asset Pipeline 확장 | 검증을 마친 모델의 제작 프리팹 구성과 LOD 전환, 텍스처 품질을 검토한다. |
-| Climate | 기온, 습도, 강수량, 바람과 프리셋을 계산용 데이터로 공급한다. |
 | Material 확장 | 제작 에셋의 표면별 상태 연결과 필요한 데칼을 검토한다. |
 | Vegetation 확장 | 제작 식생 메시와 잎 윤곽을 개선하고 구조물 손상에 맞춰 덩굴의 지지점을 갱신한다. |
-| Structural | 손상 임계값을 메시·유리·외벽 단계로 연결한다. |
+| Structural 확장 | 제작 모델 교체 후 손상 단계별 메시와 콜라이더를 검수한다. |
 | Cinematic / UI | 관찰 시점과 시간 명령을 제어하고 실제 상태를 표시한다. |
 
 새로운 공통 설정이 필요하면 ScriptableObject로 편집하고 계산 코드에는 필요한 데이터만 전달한다. 모델 등록, 프리팹 생성과 검증은 Editor에 둔다.

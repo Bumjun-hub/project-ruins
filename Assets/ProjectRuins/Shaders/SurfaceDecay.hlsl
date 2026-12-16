@@ -43,7 +43,7 @@ void WeatherSurface(float3 world, half3 normal, float2 facade, float4 decay, ino
     float dirt = smoothstep(.26,.89,runoff + .18 * foot) * age;
 
     // Dust on exposed faces, runoff on vertical faces.
-    float dust = sqrt(age) * (.12 + .48 * saturate(normal.y)) * (.22 + patch);
+    float dust = (1.6 - 1.2 * _Moisture) * sqrt(age) * (.12 + .48 * saturate(normal.y)) * (.22 + patch);
     float gray = dot(s.albedo, float3(.2126,.7152,.0722));
     s.albedo = lerp(s.albedo, gray * float3(1.08,1.02,.92), age * .57);
     s.albedo = lerp(s.albedo, float3(.24,.195,.13), dust * .55);
@@ -95,8 +95,9 @@ void WeatherSurface(float3 world, half3 normal, float2 facade, float4 decay, ino
     if (_Finish == 8)
         s.albedo *= lerp(1, .68 + .55 * CityNoise(uv * float2(1.8,28)), age);
 
-    float damp = smoothstep(.48,.82,patch + .16 * trap) * age;
-    float moss = smoothstep(.78,1.07,patch + .24 * trap + .23 * age) * age;
+    float water = _Moisture - .5;
+    float damp = smoothstep(.48,.82,patch + .16 * trap + water * .37) * age;
+    float moss = smoothstep(.78,1.07,patch + .24 * trap + .23 * age + water * .42) * age;
     s.albedo *= 1 - .29 * damp;
     s.albedo = lerp(s.albedo, float3(.084,.107,.028) * (.43 + grit), moss);
     s.albedo *= 1 - .83 * cracks;

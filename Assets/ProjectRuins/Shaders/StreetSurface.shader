@@ -5,6 +5,7 @@ Shader "Project Ruins/Street Surface"
         [MainColor] _BaseColor ("Tint", Color) = (1,1,1,1)
         _Smoothness ("Smoothness", Range(0,1)) = .23
         [Enum(ProjectRuins.WorldGeneration.StreetFinish)] _Finish ("Surface", Float) = 0
+        [HideInInspector] _Moisture ("Climate moisture", Range(0,1)) = .5
         [HideInInspector] _Detail ("Construction", Float) = 0
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
@@ -37,6 +38,7 @@ Shader "Project Ruins/Street Surface"
                 half _Smoothness;
                 float _Finish;
                 float _Detail;
+                float _Moisture;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
 

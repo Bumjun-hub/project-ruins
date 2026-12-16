@@ -15,9 +15,8 @@ namespace ProjectRuins.WorldGeneration
         private MeshRenderer meshRenderer;
         private MeshCollider collision;
 
-        internal void PrepareBuilding(int seed, int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
+        internal void PrepareBuilding(int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
         {
-            Structure = new StructurePlan(seed, Placement);
             filter = GetComponent<MeshFilter>();
             meshRenderer = GetComponent<MeshRenderer>();
             collision = gameObject.AddComponent<MeshCollider>();
@@ -32,6 +31,11 @@ namespace ProjectRuins.WorldGeneration
                 owned.Add(mesh);
                 stages[i] = (mesh, materials);
             }
+        }
+
+        internal void SetClimate(int seed, DecayEnvironment climate)
+        {
+            if (stages != null) Structure = new StructurePlan(seed, Placement, climate);
         }
 
         private void ApplyStructure(double year)
@@ -64,14 +68,14 @@ namespace ProjectRuins.WorldGeneration
             return true;
         }
 
-        internal Color EvaluateSurface(double year)
+        internal Color EvaluateSurface(double year, DecayEnvironment climate)
         {
             if (Structure != null) ApplyStructure(year);
-            State = primary.Evaluate(year);
+            State = primary.Evaluate(year, climate);
             return new Color((float)State.Wear,
-                (float)(trim?.Evaluate(year).Corrosion ?? State.Corrosion),
-                (float)(glass?.Evaluate(year).Wear ?? 0),
-                (float)(timber?.Evaluate(year).Wear ?? State.Wear));
+                (float)(trim?.Evaluate(year, climate).Corrosion ?? State.Corrosion),
+                (float)(glass?.Evaluate(year, climate).Wear ?? 0),
+                (float)(timber?.Evaluate(year, climate).Wear ?? State.Wear));
         }
     }
 }

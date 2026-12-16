@@ -107,7 +107,7 @@ namespace ProjectRuins.Tests
             world.Clock.Seek(100);
             int vines = world.VineSections;
             var candidates = VegetationPlan.Generate(world.Seed).Where(p => p.Kind == PlantKind.Vine &&
-                p.Growth(100, world.PlantClimate) > .002f).ToArray();
+                p.Growth(100, world.Climate) > .002f).ToArray();
             Assert.That(vines, Is.Positive);
             Assert.That(vines, Is.LessThan(candidates.Length));
             Assert.That(vines, Is.EqualTo(candidates.Count(p => !p.LostOnCollapse)));
