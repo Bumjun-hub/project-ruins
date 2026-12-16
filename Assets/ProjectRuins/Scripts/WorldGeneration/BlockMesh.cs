@@ -6,27 +6,50 @@ namespace ProjectRuins.WorldGeneration
     internal enum Paint
     {
         Asphalt, Concrete, Ivory, Sand, Brick, Slate, Glass, Shadow, Yellow,
-        Rust, Teal, Red, Green, Bark, Leaf, Olive, Moss, Blue, Cloud
+        Rust, Teal, Red, Green, Bark, Leaf, Olive, Moss, Blue, Cloud,
+        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane
     }
 
     // One mesh per logical site, one submesh per used colour. No primitive GameObjects per window.
     internal sealed class BlockMesh
     {
         private readonly List<Vector3> vertices = new List<Vector3>();
+        private readonly List<int> windowFaces = new List<int>();
         private readonly Dictionary<Paint, List<int>> indices = new Dictionary<Paint, List<int>>();
 
-        public static Material[] CreatePalette(Material template)
+        private static int FinishFor(Paint paint) => paint switch
         {
-            string[] colors = { "44484A", "B6B2A7", "EDE9D9", "CCB291", "A8664B", "536467",
-                "28404A", "252A2D", "EEB441", "C25831", "207572", "E4432B", "55C795",
-                "674736", "607544", "8A9348", "3C6046", "537890", "B7CCD1" };
+            Paint.Asphalt => 0,
+            Paint.Stripe or Paint.CenterLine => 1,
+            Paint.Paving => 2,
+            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete => 3,
+            Paint.Pane or Paint.SkyPane => 4,
+            Paint.Leaf or Paint.Olive or Paint.Moss => 5,
+            _ => -1
+        };
+
+        public static Material[] CreatePalette(Material template, Shader streetShader)
+        {
+            string[] colors = { "484947", "A69F93", "D9D4C8", "BFA78D", "935D47", "505C5D",
+                "253844", "272829", "DEAA48", "AA5031", "21615D", "F14028", "55C795",
+                "674736", "5D7044", "878543", "415C40", "52677A", "9EB1B4",
+                "D4CCB5", "DBA13B", "A49E91", "D1C9BA", "354552", "526573" };
             var result = new Material[colors.Length];
             for (int i = 0; i < colors.Length; i++)
             {
-                var mat = new Material(template) { hideFlags = HideFlags.DontSave, name = ((Paint)i).ToString() };
+                int finish = FinishFor((Paint)i);
+                var mat = finish >= 0 && streetShader ? new Material(streetShader) : new Material(template);
+                mat.hideFlags = HideFlags.DontSave;
+                mat.name = ((Paint)i).ToString();
+                if (finish >= 0 && streetShader) mat.SetFloat("_Finish", finish);
                 ColorUtility.TryParseHtmlString("#" + colors[i], out Color color);
                 mat.SetColor("_BaseColor", color);
-                mat.SetFloat("_Smoothness", i == (int)Paint.Glass ? .58f : .16f);
+                mat.SetFloat("_Smoothness", i == (int)Paint.Glass ? .68f : .19f);
+                if (i == (int)Paint.Green || i == (int)Paint.Red)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", color.linear * 2.4f);
+                }
                 result[i] = mat;
             }
             return result;
@@ -90,6 +113,7 @@ namespace ProjectRuins.WorldGeneration
             void Face(Vector3 p, Vector3 u, Vector3 v)
             {
                 int start = vertices.Count;
+                if (paint is Paint.Pane or Paint.SkyPane) windowFaces.Add(start);
                 vertices.Add(p - u - v);
                 vertices.Add(p + u - v);
                 vertices.Add(p + u + v);
@@ -114,6 +138,23 @@ namespace ProjectRuins.WorldGeneration
         {
             var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave };
             mesh.SetVertices(vertices);
+            if (windowFaces.Count > 0)
+            {
+                // Box faces can rotate 90 degrees. Keep the upper edge of each blind at V=1.
+                var uv = new Vector3[vertices.Count];
+                foreach (int start in windowFaces)
+                {
+                    bool vertical = vertices[start + 1].y > vertices[start].y;
+                    // A single value per pane keeps the blinds stable across the two triangles.
+                    float variation = Mathf.Repeat(start * .0257514f, 1);
+                    var layer = new Vector3(0, 0, variation);
+                    uv[start] = layer;
+                    uv[start + 1] = layer + (vertical ? Vector3.up : Vector3.right);
+                    uv[start + 2] = new Vector3(1, 1, variation);
+                    uv[start + 3] = layer + (vertical ? Vector3.right : Vector3.up);
+                }
+                mesh.SetUVs(0, uv);
+            }
             mesh.subMeshCount = indices.Count;
             materials = new Material[indices.Count];
             int i = 0;

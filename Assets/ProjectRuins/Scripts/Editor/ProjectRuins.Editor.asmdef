@@ -1,6 +1,7 @@
 {
     "name": "ProjectRuins.Editor",
     "rootNamespace": "ProjectRuins.Editor",
-    "references": ["ProjectRuins.Runtime", "ProjectRuins.Simulation"],
+    "references": ["ProjectRuins.Runtime", "ProjectRuins.Simulation",
+        "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
     "includePlatforms": ["Editor"]
 }

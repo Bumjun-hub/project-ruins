@@ -17,29 +17,24 @@ namespace ProjectRuins.WorldGeneration
                 case SiteKind.Road:
                     m.Box(Asphalt, 0, -.1f, 0, 36, .2f, 16);
                     for (int i = -7; i <= 7; i++)
-                        m.Box(Ivory, -16, .008f, i, 3, .016f, .53f);
-                    m.Box(Ivory, -13.8f, .008f, 4, .4f, .016f, 7.3f);
-                    m.Box(Ivory, -8, .008f, 6, 3.2f, .016f, .2f);
+                        m.Box(Stripe, -16, .008f, i, 3, .016f, .53f);
+                    m.Box(Stripe, -13.8f, .008f, 4, .4f, .016f, 7.3f);
+                    m.Box(Stripe, -8, .008f, 6, 3.2f, .016f, .2f);
                     for (int i = -1; i <= 1; i += 2)
-                        m.Box(Ivory, -9, .008f, 6 + i * .34f, 1.35f, .016f, .19f, i * -30);
+                        m.Box(Stripe, -9, .008f, 6 + i * .34f, 1.35f, .016f, .19f, i * -30);
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        m.Box(Yellow, 2, .009f, side * .14f, 32, .018f, .1f);
-                        m.Box(Ivory, 2, .009f, side * 7.66f, 32, .018f, .11f);
+                        m.Box(CenterLine, 2, .009f, side * .14f, 32, .018f, .1f);
+                        m.Box(Stripe, 2, .009f, side * 7.66f, 32, .018f, .11f);
                         for (int i = 0; i < 6; i++)
-                            m.Box(Ivory, -11 + 5 * i, .009f, side * 4, 2.6f, .018f, .13f);
+                            m.Box(Stripe, -11 + 5 * i, .009f, side * 4, 2.6f, .018f, .13f);
                     }
                     break;
                 case SiteKind.Pavement:
                     float h = IntersectionPlan.CurbHeight;
-                    m.Box(Concrete, 0, h / 2 - .05f, 0, 36, h + .1f, 36);
+                    m.Box(Paving, 0, h / 2 - .05f, 0, 36, h + .1f, 36);
                     m.Box(Ivory, 0, h, -17.86f, 36, .024f, .28f);
                     m.Box(Ivory, -17.86f, h, .14f, .28f, .024f, 35.72f);
-                    for (int i = 1; i < 18; i++)
-                    {
-                        m.Box(Slate, 2 * i - 18, h, -14.78f, .016f, .006f, 5.85f);
-                        if (i > 3) m.Box(Slate, -14.78f, h, 2 * i - 18, 5.85f, .006f, .016f);
-                    }
                     break;
                 case SiteKind.Shop:
                 case SiteKind.Apartment:
@@ -128,7 +123,7 @@ namespace ProjectRuins.WorldGeneration
             int floors = (shop ? 3 : 5) + v % 3;
             float height = floors * 3.2f + .6f;
             float w = site.Width, d = site.Depth;
-            Paint wall = ((v / 7) % 4) switch { 0 => Brick, 1 => Ivory, 2 => Sand, _ => Concrete };
+            Paint wall = ((v / 7) % 4) switch { 0 => Brick, 1 => Limestone, 2 => Sand, _ => Concrete };
             Paint accent = v % 2 == 0 ? Teal : Rust;
             m.Box(wall, 0, height / 2, 0, w - 1.4f, height, d - 1.4f);
             m.Box(Ivory, 0, height, 0, w - .86f, .42f, d - .86f);
@@ -160,13 +155,13 @@ namespace ProjectRuins.WorldGeneration
                 for (int bay = 0; bay < bays; bay++)
                 {
                     float x = (bay + .5f) * step - span / 2;
-                    Panel(Glass, x, 1.46f, step - .28f, 2.65f, .09f, .11f);
+                    Panel(Pane, x, 1.46f, step - .28f, 2.65f, .09f, .11f);
                     Panel(Cloud, x, 2.52f, step - .28f, .32f, .06f, .17f);
                     Panel(Shadow, x, 1.42f, .08f, 2.68f, .06f, .17f);
                     for (int floor = 1; floor < floors; floor++)
                     {
                         float y = 2.25f + floor * 3.2f;
-                        Paint pane = ((v >> (floor + bay)) & 3) == 0 ? Blue : Glass;
+                        Paint pane = ((v >> (floor + bay)) & 3) == 0 ? SkyPane : Pane;
                         Panel(pane, x, y, step * .68f, 1.86f, .08f, .03f);
                         Panel(Ivory, x, y - .94f, step * .74f, .13f, .24f, .09f);
                         Panel(Slate, x, y, .075f, 1.86f, .04f, .09f);

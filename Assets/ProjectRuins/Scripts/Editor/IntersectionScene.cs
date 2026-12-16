@@ -1,11 +1,9 @@
-using System;
 using System.IO;
 using ProjectRuins.Simulation;
 using ProjectRuins.WorldGeneration;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace ProjectRuins.Editor
 {
@@ -36,23 +34,8 @@ namespace ProjectRuins.Editor
             camera.transform.LookAt(new Vector3(1, 3.9f, 0));
             camera.fieldOfView = 57;
             camera.farClipPlane = 150;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color32(191, 208, 214, 255);
             var sun = new GameObject("Morning Light", typeof(Light)).GetComponent<Light>();
-            sun.type = LightType.Directional;
-            sun.intensity = 1.55f;
-            sun.color = new Color32(255, 235, 202, 255);
-            sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = .83f;
-            sun.transform.rotation = Quaternion.Euler(38, 42, 0);
-            RenderSettings.sun = sun;
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color32(167, 187, 202, 255);
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 28;
-            RenderSettings.fogEndDistance = 100;
-            RenderSettings.fogColor = camera.backgroundColor;
+            IntersectionLighting.Apply(world, camera, sun);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException(ScenePath);
             Selection.activeGameObject = world.gameObject;

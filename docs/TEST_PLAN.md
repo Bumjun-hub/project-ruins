@@ -21,7 +21,7 @@ if ((Get-Process -Name Unity -ErrorAction SilentlyContinue) -or (Test-Path 'Temp
 }
 $logs = Join-Path $project 'Logs'
 New-Item -Path $logs -ItemType Directory -Force | Out-Null
-$common = "-batchmode -nographics -projectPath `"$project`""
+$common = "-batchmode -projectPath `"$project`""
 $open = "$common -quit -executeMethod ProjectRuins.Editor.TimeLabScene.OpenOrCreate -logFile `"$logs\Ruins-open.log`""
 $run = Start-Process -FilePath $editor -ArgumentList $open -WindowStyle Hidden -PassThru -Wait
 if ($run.ExitCode -ne 0) { throw "Scene check failed. See $logs\Ruins-open.log" }
@@ -35,7 +35,7 @@ if ($run.ExitCode -ne 0 -or !(Test-Path $xml) -or (Get-Item $xml).LastWriteTime 
 }
 $result = ([xml](Get-Content -LiteralPath $xml -Raw -Encoding UTF8)).'test-run'
 $result | Format-List result,total,passed,failed,skipped,inconclusive
-if ($result.result -ne 'Passed' -or [int]$result.passed -lt 40) { throw 'Check the test result XML.' }
+if ($result.result -ne 'Passed' -or [int]$result.passed -lt 44) { throw 'Check the test result XML.' }
 ```
 
 설치된 Editor의 `Manual/EditorCommandLineArguments.html`과 `Manual/test-framework/reference-command-line.html`에서 명령 지원을 확인했다. 테스트 실행에는 `-quit`를 붙이지 않는다. Test Runner가 결과를 기록한 뒤 종료한다. GPU를 사용하는 실행은 `-nographics`를 제외한다. 로그와 결과 XML은 Git에서 제외한다.
@@ -92,6 +92,12 @@ if ($result.result -ne 'Passed' -or [int]$result.passed -lt 40) { throw 'Check t
 로컬 결과는 `Logs/P03-final.xml`과 `Logs/P03-undo.log`에 있다. `Logs/P03-Street.png`는 실제 기본 카메라, `Logs/P03-Map.png`는 전체 배치 검수용으로 안개를 끄고 직교 카메라로 찍은 화면이다. 캡처 도구는 임시 검증 프로젝트에서만 사용했다.
 
 재확인은 [README](../README.md)의 교차로 실행 순서를 따른다. CLI로 씬을 열 때는 위 예제의 `-executeMethod` 대상에 `ProjectRuins.Editor.IntersectionScene.OpenOrCreate`를 사용한다. 검사한 평면 간섭은 테스트 형상의 배치 기준이다. 제작 모델을 붙이면 실제 경계와 콜라이더를 다시 확인한다. 이번 단계에서 성능은 측정하지 않았다.
+
+## Phase 03.5 검증 기록
+
+Unity 6000.7.0f1에서 그래픽을 켠 별도 프로젝트로 **44건 통과, 실패 0건, 건너뜀 0건**을 확인했다. 원본과 검증본의 `Assets/ProjectRuins` 파일 110개가 모두 같은 해시였다. [추가 테스트 4건](../Assets/ProjectRuins/Tests/Editor/IntersectionLightingTests.cs)은 두 셰이더의 임포트, 후처리 프로필, Play 모드에서 Seed 471로 재생성한 뒤의 조명과 재질 연결을 검사한다.
+
+기본 Seed 1707에서 [시각 가이드](VISUAL_GUIDE.md)의 구도로 이전 화면과 아침 화면을 비교했다. 로컬 파일은 `Logs/P03-Street.png`, `Logs/P035-Street.png`, `Logs/P035-final.xml`이다. 캡처용 도구는 최종 테스트에서 제외했다. Windows 빌드와 GPU 프레임 시간, 메모리 사용량은 검증하지 않았다.
 
 ## 이후 단계의 검증
 

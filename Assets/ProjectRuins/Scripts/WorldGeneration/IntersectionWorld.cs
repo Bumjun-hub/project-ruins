@@ -10,6 +10,7 @@ namespace ProjectRuins.WorldGeneration
     {
         [SerializeField, HideInInspector] private int seed = IntersectionPlan.DefaultSeed;
         [SerializeField] private Material prototype;
+        [SerializeField] private Shader streetShader;
         public int Seed => seed;
         private Transform generated;
         private Material[] palette;
@@ -48,7 +49,7 @@ namespace ProjectRuins.WorldGeneration
 #if UNITY_EDITOR
             generatedSeed = seed;
 #endif
-            palette = BlockMesh.CreatePalette(prototype);
+            palette = BlockMesh.CreatePalette(prototype, streetShader);
             generated = Child("EP.01 [TEST]", transform).transform;
             foreach (var site in sites)
             {
