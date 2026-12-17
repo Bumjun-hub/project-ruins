@@ -29,6 +29,28 @@ namespace ProjectRuins.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => CollapseSequence.Progress(2, 0, 1, 1));
         }
 
+        [Test]
+        public void EveryRowLandsBottomFirstWithinTheShot()
+        {
+            foreach (var site in IntersectionPlan.Generate(1716).Where(s => s.Floors > 0))
+            for (int bay = 0; bay < StructurePlan.Bays(site); bay++)
+            for (int row = 0; row < CollapseSequence.Rows(site); row++)
+            {
+                int count = site.Floors - StructurePlan.RemainingFloors(site, bay);
+                int distance = (site.Variant & 1) == 0 ? bay : StructurePlan.Bays(site) - 1 - bay;
+                double delay = CollapseSequence.Delay(site, bay, row);
+                int last = -1;
+                for (int level = 0; level < count; level++)
+                {
+                    int frame = Enumerable.Range(0, 301).First(i =>
+                        CollapseSequence.Progress(i / 300d * CollapseSequence.Duration - delay, distance, level, count) == 1);
+                    Assert.Greater(frame, last);
+                    Assert.Less(frame, 300);
+                    last = frame;
+                }
+            }
+        }
+
         [TestCase(1707)]
         [TestCase(1713)]
         [TestCase(1716)]
@@ -74,7 +96,8 @@ namespace ProjectRuins.Tests
             var site = shop.Placement;
             int count = Enumerable.Range(0, StructurePlan.Bays(site))
                 .Sum(b => site.Floors - StructurePlan.RemainingFloors(site, b));
-            Assert.AreEqual(count, pieces.Length);
+            int rows = CollapseSequence.Rows(site);
+            Assert.AreEqual(count * (2 * rows + 2), pieces.Length);
             bool Hidden() => pieces.All(p => !p.gameObject.activeInHierarchy);
             var clock = world.Clock;
             clock.Seek(start - .01);
@@ -139,33 +162,47 @@ namespace ProjectRuins.Tests
                 Assert.IsTrue(pieces.All(p => p.gameObject.activeInHierarchy));
                 Assert.AreEqual(0, piles.GetComponentsInChildren<MeshFilter>().Length);
                 int bays = StructurePlan.Bays(site);
-                int expected = 0, landings = 0;
+                int rows = CollapseSequence.Rows(site);
+                float width = (site.Width - 1.4f) / bays;
+                float length = (site.Depth - 1.4f) / rows;
+                int levels = 0;
                 for (int bay = 0; bay < bays; bay++)
                 {
                     int first = StructurePlan.RemainingFloors(site, bay);
-                    if (first == site.Floors) continue;
-                    expected += site.Floors - first;
-                    landings++;
-                    var landing = piles.Find($"Landing {bay}");
-                    var bounds = landing.GetComponent<MeshFilter>().sharedMesh.bounds;
-                    float width = (site.Width - 1.4f) / bays;
-                    Assert.That(landing.localPosition.x, Is.EqualTo((bay + .5f - bays * .5f) * width).Within(.001f));
-                    Assert.That(landing.localPosition.y + bounds.min.y, Is.EqualTo(first * 3.2f + .84f).Within(.001f));
-                    Assert.LessOrEqual(Mathf.Abs(bounds.center.x) + bounds.extents.x, width / 2);
-                    Assert.LessOrEqual(Mathf.Abs(bounds.center.z) + bounds.extents.z, (site.Depth - 1.4f) / 2);
+                    levels += site.Floors - first;
                     for (int floor = first; floor < site.Floors; floor++)
+                    for (int row = 0; row < rows; row++)
                     {
-                        var part = group.Find($"Bay {bay} - Floor {floor + 1}");
-                        Assert.That(part.localPosition.y, Is.EqualTo(2.2f + floor * 3.2f).Within(.001f));
-                        Assert.IsTrue(part.GetComponent<MeshFilter>().sharedMesh.uv2.All(uv => uv == slot));
+                        string name = $"Bay {bay} - Row {row} - Floor {floor + 1}";
+                        var part = group.Find(name);
+                        var landing = piles.Find(name);
+                        Assert.That(part.localPosition.y, Is.EqualTo(.6f + (floor + 1) * 3.2f).Within(.001f));
+                        Assert.That(part.localPosition.x, Is.EqualTo((bay + .5f - bays * .5f) * width).Within(.001f));
+                        Assert.That(part.localPosition.z, Is.EqualTo((row + .5f - rows * .5f) * length).Within(.001f));
+                        Assert.That(landing.localPosition.x, Is.EqualTo(part.localPosition.x).Within(.001f));
+                        Assert.That(landing.localPosition.z, Is.EqualTo(part.localPosition.z).Within(.001f));
+                        var bounds = landing.GetComponent<MeshFilter>().sharedMesh.bounds;
+                        Assert.That(landing.localPosition.y + bounds.min.y,
+                            Is.EqualTo(first * 3.2f + .84f + (floor - first) * CollapseSequence.LayerHeight(site, bay, row)).Within(.001f));
+                        Assert.LessOrEqual(Mathf.Abs(bounds.center.x) + bounds.extents.x, width / 2);
+                        Assert.LessOrEqual(Mathf.Abs(bounds.center.z) + bounds.extents.z, length / 2);
                     }
                 }
-                Assert.AreEqual(expected, pieces.Length);
-                Assert.AreEqual(landings, piles.childCount);
+                Assert.IsTrue(pieces.All(p => p.sharedMesh.uv2.All(uv => uv == slot)));
+                Assert.AreEqual(levels * (2 * rows + 2), pieces.Length);
+                Assert.AreEqual(levels * rows, piles.childCount);
                 Seek(2);
                 var transforms = pieces.Select(p => p.transform).Concat(piles.Cast<Transform>()).ToArray();
                 var pose = transforms.Select(p => (p.localPosition, p.localRotation, p.localScale, p.gameObject.activeSelf)).ToArray();
-                Assert.IsTrue(pieces.Any(p => p.transform.localScale.x < 1));
+                Assert.IsTrue(transforms.All(p => p.localScale == Vector3.one));
+                Assert.IsTrue(pieces.Any(p => Quaternion.Angle(p.transform.localRotation, Quaternion.identity) > 1));
+                int outer = (site.Variant & 1) == 0 ? 0 : bays - 1;
+                var heights = Enumerable.Range(0, rows).Select(row =>
+                    group.Find($"Bay {outer} - Row {row} - Floor {site.Floors}").localPosition.y);
+                Assert.Greater(heights.Max() - heights.Min(), .15f);
+                Seek(4);
+                Assert.IsTrue(piles.Cast<Transform>().Any(p => p.gameObject.activeInHierarchy));
+                Assert.IsTrue(pieces.Any(p => p.gameObject.activeInHierarchy));
                 Seek(CollapseSequence.Duration);
                 Assert.IsFalse(group.gameObject.activeSelf);
                 Assert.IsTrue(piles.Cast<Transform>().All(p => p.gameObject.activeInHierarchy && p.localScale == Vector3.one));

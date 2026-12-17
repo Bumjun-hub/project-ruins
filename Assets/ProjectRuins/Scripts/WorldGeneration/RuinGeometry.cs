@@ -68,33 +68,113 @@ namespace ProjectRuins.WorldGeneration
                     {
                         float y = .6f + floor * 3.2f;
                         mesh.Box(Interior, cut + side * .025f, y + 1.6f, 0, .04f, 3.18f, depth - .24f);
-                        mesh.Box(Stone, cut + side * .24f, y + .13f, 0, .49f, .26f, depth);
-                        for (int j = 0; j < 5; j++)
+                        int rows = CollapseSequence.Rows(site);
+                        float length = depth / rows;
+                        for (int row = 0; row < rows; row++)
                         {
-                            float z = (j - 2) * (depth - .5f) / 4;
-                            mesh.Box(Concrete, cut + side * .13f, y + 1.6f, z, .26f, 3.2f, .33f);
-                            if (j < 4 && (j + floor) % 3 != 0)
-                                mesh.Box(wall, cut + side * .09f, y + .82f, z + .65f, .17f, 1.52f, 1.08f);
+                            float z = (row - rows * .5f) * length;
+                            int seed = CollapseSequence.CellVariant(site, bay, row, floor);
+                            float lip = .16f + (seed % 9) * .079f;
+                            mesh.Box(Stone, cut + side * lip / 2, y + .12f, z + length / 2, lip, .24f, length);
+                            mesh.Box(Concrete, cut + side * .13f, y + 1.6f, z + .14f, .26f, 3.2f, .28f);
+                            if (row == rows - 1)
+                                mesh.Box(Concrete, cut + side * .13f, y + 1.6f, z + length - .14f, .26f, 3.2f, .28f);
+                            BrokenWall(mesh, wall, cut + side * .13f, y + .24f, z + .18f, length - .36f, seed);
+                            var bar = new Vector3(cut + side * lip, y + .13f, z + length * .64f);
+                            var bend = bar + new Vector3(side * .24f, -.07f, .03f);
+                            mesh.Tube(Rust, bar, bend, .025f, .025f, 4);
+                            mesh.Tube(Rust, bend, bend + new Vector3(side * .14f, -.12f - lip * .54f, .19f), .025f, .019f, 4);
                         }
                     }
                 }
             }
         }
 
-        // Local Y zero rests on the surviving slab. Each bay reveals its own pile on impact.
-        public static void Landing(BlockMesh mesh, Site site, int bay)
+        // Extrude a chipped partition with high corners and a different fracture line in each room.
+        private static void BrokenWall(BlockMesh mesh, Paint wall, float x, float y, float z, float length, int seed)
         {
-            int bays = StructurePlan.Bays(site);
-            float step = (site.Width - 1.4f) / bays;
-            float depth = site.Depth - 1.4f;
-            for (int i = 0; i < 4; i++)
+            const int cuts = 9;
+            var across = Vector3.right * .16f;
+            Vector3 a = new Vector3(x - .08f, y, z);
+            float start = .16f + (seed % 12) * .18f;
+            float end = .12f + (seed >> 6) % 14 * .16f;
+            float breakAt = .18f + (seed >> 11) % 7 * .10f;
+            Vector3 b = a + Vector3.up * start;
+            for (int i = 1; i <= cuts; i++)
             {
-                float z = (i - 1.5f) * (depth - 1) / 3;
-                float height = .56f + (site.Variant % 11 + i * 3 + bay) % 7 * .36f;
-                mesh.Box(Concrete, 0, height / 2, z, .35f, height, .38f);
-                mesh.Box(Rust, .06f, .25f + height, z, .04f, .55f, .04f, 0, 9);
+                float u = i / (float)cuts;
+                float loss = Mathf.Max(0, 1 - Mathf.Abs(u - breakAt) * 3) * ((seed >> 4) % 8) * .19f;
+                float h = Mathf.Max(.03f, Mathf.Lerp(start, end, u) - loss + ((seed >> (i * 3)) & 7) * .09f);
+                var c = new Vector3(a.x, y, z + u * length);
+                var d = c + Vector3.up * h;
+                mesh.Quad(wall, a, c, d, b);
+                mesh.Quad(wall, a + across, b + across, d + across, c + across);
+                mesh.Quad(Concrete, b, d, d + across, b + across);
+                a = c;
+                b = d;
             }
-            Debris(mesh, site, 0, 0, step, depth, bay, false);
+        }
+
+        // Each impact leaves a broken slab with an uneven edge and a sheared wall panel.
+        // Local zero sits on the surviving deck. Adjacent layers overlap at the broken edges.
+        public static void Landing(BlockMesh mesh, Paint wall, float width, float depth, int seed, bool top, float layer)
+        {
+            float sign = (seed & 1) == 0 ? 1 : -1;
+            float angle = (seed % 21) - 10;
+            // A rough bed of fractured concrete spans adjoining cells. Vary both the
+            // perimeter and the crown instead of stacking flat, identical rectangular plates.
+            uint state = (uint)seed;
+            float Next()
+            {
+                state = unchecked(1664525u * state + 1013904223u);
+                return (state >> 8) / 16777216f;
+            }
+            void Chunk(Paint tint, float x, float z, float rx, float rz, float height)
+            {
+                const int edges = 7;
+                var origin = new Vector3(x, 0, z);
+                var peak = new Vector3(x + rx * (Next() - .5f), height, z + rz * (Next() - .5f));
+                float phase = Next() * Mathf.PI;
+                Vector3 first = default, firstTop = default, prev = default, prevTop = default;
+                for (int i = 0; i <= edges; i++)
+                {
+                    float a = phase + i * (2 * Mathf.PI / edges);
+                    Vector3 r = new Vector3(rx * Mathf.Cos(a), 0, rz * Mathf.Sin(a)) * (.76f + .24f * Next());
+                    var p = i == edges ? first : origin + r;
+                    var q = i == edges ? firstTop : origin + r * (.43f + .55f * Next()) +
+                        Vector3.up * (height * (.32f + .65f * Next()));
+                    if (i == 0) { first = p; firstTop = q; }
+                    else
+                    {
+                        mesh.Quad(tint, prev, prevTop, q, p);
+                        mesh.Triangle(tint, prevTop, peak, q);
+                        mesh.Triangle(tint, origin, prev, p);
+                    }
+                    prev = p;
+                    prevTop = q;
+                }
+            }
+            Chunk(Concrete, 0, 0, width * .5f, depth * .5f, layer * 1.8f);
+            for (int i = 0; i < 12; i++)
+            {
+                float x = (Next() - .5f) * width * .77f;
+                float z = (Next() - .5f) * depth * .77f;
+                float rx = Mathf.Min(width * .5f - Mathf.Abs(x), .22f + Next() * .85f);
+                float rz = Mathf.Min(depth * .5f - Mathf.Abs(z), .19f + Next() * .95f);
+                Chunk(i % 3 == 0 ? wall : i % 2 == 0 ? Concrete : Stone, x, z, rx, rz,
+                    layer * (.75f + Next()) + (top ? Next() * .74f : 0));
+            }
+            if (!top) return;
+            float tilt = (9 + (seed >> 2) % 44) * sign;
+            float length = width * (.43f + ((seed >> 7) % 6) * .044f);
+            float halfRise = Mathf.Sin(Mathf.Abs(tilt) * Mathf.Deg2Rad) * length * .5f;
+            mesh.Box(wall, 0, layer + halfRise + .083f, -.19f, length, .19f, depth * .43f, angle * 8, tilt);
+            for (int i = 0; i < 1 + (seed >> 6) % 3; i++)
+            {
+                var foot = new Vector3(sign * width * .17f, layer, -.58f + .27f * i);
+                mesh.Tube(Rust, foot, foot + new Vector3(.32f * sign, .9f + .1f * i, .09f), .024f, .02f, 4);
+            }
+            mesh.Box(Stone, -.14f, layer + .19f, depth * .24f, width * .41f, .38f, .42f, angle * 5, angle * 2);
         }
 
         public static void Foundation(BlockMesh mesh, Site site, Paint wall)
@@ -116,13 +196,12 @@ namespace ProjectRuins.WorldGeneration
                     mesh.Box(Rust, x, .48f + post, z, .05f, .41f, .05f, 0, -14);
                 }
             }
-            Debris(mesh, site, 0, .3f, width, depth, 0, true);
+            Debris(mesh, site, width, depth);
         }
 
-        private static void Debris(BlockMesh mesh, Site site, float center, float baseY,
-            float width, float depth, int bay, bool foundation)
+        private static void Debris(BlockMesh mesh, Site site, float width, float depth)
         {
-            uint state = (uint)site.Variant + (uint)bay;
+            uint state = (uint)site.Variant;
             float Next()
             {
                 state = unchecked(1664525u * state + 1013904223u);
@@ -131,9 +210,9 @@ namespace ProjectRuins.WorldGeneration
 
             // Pack the largest slabs first, then fill gaps with chips. Rects are in local XZ.
             var occupied = new System.Collections.Generic.List<Rect>();
-            int cols = foundation ? 5 : 1;
-            int rows = foundation ? 3 : 4;
-            float pitch = foundation ? depth / 2 - 1.2f : (depth - 1) / 3;
+            const int cols = 5;
+            const int rows = 3;
+            float pitch = depth / 2 - 1.2f;
             for (int i = 0; i < cols; i++)
             for (int j = 0; j < rows; j++)
             {
@@ -141,11 +220,11 @@ namespace ProjectRuins.WorldGeneration
                 float pz = (j - (rows - 1) * .5f) * pitch;
                 occupied.Add(new Rect(px - .23f, pz - .23f, .46f, .46f));
             }
-            float extent = width * .5f - (foundation ? 0 : .5f);
+            float extent = width * .5f;
             var lower = new Vector3[6];
             var upper = new Vector3[6];
-            int attempts = foundation ? 2400 : 300;
-            int budget = foundation ? 360 : 60;
+            const int attempts = 2400;
+            int budget = 360;
             for (int attempt = 0; attempt < attempts && budget > 0; attempt++)
             {
                 float size = attempt < attempts / 10 ? 1.55f : attempt < attempts / 3 ? .71f : .28f;
@@ -160,9 +239,9 @@ namespace ProjectRuins.WorldGeneration
                 if (blocked) continue;
                 occupied.Add(bounds);
                 budget--;
-                float height = (.19f + Next() * Next() * (foundation ? .84f : .55f)) * (rx + rz);
+                float height = (.19f + Next() * Next() * .84f) * (rx + rz);
                 Paint tint = Next() < .18f ? Brick : Next() < .5f ? Concrete : Stone;
-                var origin = new Vector3(center + x, baseY, z);
+                var origin = new Vector3(x, .3f, z);
                 float phase = Next() * Mathf.PI;
                 for (int i = 0; i < 6; i++)
                 {

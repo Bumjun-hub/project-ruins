@@ -189,8 +189,10 @@ namespace ProjectRuins.WorldGeneration
                     if (bay > 0) left = Mathf.Max(left, bay * span / count - span * .5f);
                     if (bay + 1 < count) right = Mathf.Min(right, (bay + 1) * span / count - span * .5f);
                     if (right - left < .0001f) continue;
-                    var target = StructurePlan.RemainingFloors(site, bay) == floors ? m : collapse.Part(bay, floors - 1);
-                    target.Box(paint, (left + right) * .5f, y, z, right - left, tall, depth);
+                    if (StructurePlan.RemainingFloors(site, bay) == floors)
+                        m.Box(paint, (left + right) * .5f, y, z, right - left, tall, depth);
+                    else
+                        collapse.Roof(bay, paint, (left + right) * .5f, y, z, right - left, tall, depth);
                 }
             }
 
@@ -293,7 +295,7 @@ namespace ProjectRuins.WorldGeneration
                         Vector3 bottom = rot * new Vector3(pier, 3.82f, -edge - .135f);
                         for (int level = 1; level < floors; level++)
                         {
-                            m = level < top ? shell : collapse.Part(column, level);
+                            m = level < top ? shell : collapse.Wall(column, level, face, bay);
                             var finish = new Vector3(bottom.x, (level + 1) * 3.2f + .6f, bottom.z);
                             if (level == floors - 1) finish += Vector3.up * .53f;
                             m.Tube(Slate, bottom, finish, .065f, .065f, 8);
@@ -306,7 +308,7 @@ namespace ProjectRuins.WorldGeneration
                     for (int floor = 1; floor < floors; floor++)
                     {
                         // Route the original windows, frames and equipment to their moving floor.
-                        m = floor < top ? shell : collapse.Part(column, floor);
+                        m = floor < top ? shell : collapse.Wall(column, floor, face, bay);
                         if (!collapsed) m.Section(column, floor);
                         float y = 2.25f + floor * 3.2f;
                         Paint pane = ((v >> (floor + bay)) & 3) == 0 ? SkyPane : Pane;
