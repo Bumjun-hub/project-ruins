@@ -204,12 +204,8 @@ namespace ProjectRuins.Tests
                 foreach (var shop in shops)
                 {
                     var mats = shop.GetComponent<MeshRenderer>().sharedMaterials;
-                    if (shop.Id == CollapseSequence.Pilot)
-                    {
-                        Assert.IsFalse(mats.Any(m => m.name == "ShopGlass"));
-                        Assert.AreEqual(7, mats.Single(m => m.name == "DisplayPane").GetFloat("_Detail"));
-                    }
-                    else Assert.AreEqual(5, mats.Single(m => m.name == "ShopGlass").GetFloat("_Detail"));
+                    var display = mats.Single(m => m.name == "ShopGlass");
+                    Assert.That(display.GetFloat("_Detail"), Is.EqualTo(5));
                     Assert.That(mats.Single(m => m.name == "EntryGlass").GetFloat("_Detail"), Is.EqualTo(6));
                     Assert.That(mats.Any(m => m.HasProperty("_Finish") && m.GetFloat("_Finish") == 4 &&
                         m.GetFloat("_Detail") == 0), Is.True);

@@ -55,8 +55,7 @@ namespace ProjectRuins.WorldGeneration
                 float x = (bay - (bays - 1) * .5f) * step;
                 int floors = StructurePlan.RemainingFloors(site, bay);
                 float h = floors * 3.2f + .6f;
-                float bottom = site.Id == CollapseSequence.Pilot ? CornerTower.Ceiling : 0;
-                mesh.Box(wall, x, (h + bottom) / 2, 0, step, h - bottom, depth);
+                mesh.Box(wall, x, h / 2, 0, step, h, depth);
                 mesh.Box(Stone, x, h + .12f, 0, step, .24f, depth + .32f);
                 // Show the exposed cross-section on the taller side of each break.
                 int side = (site.Variant & 1) == 0 ? -1 : 1;

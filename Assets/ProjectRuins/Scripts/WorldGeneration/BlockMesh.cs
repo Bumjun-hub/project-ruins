@@ -12,7 +12,7 @@ namespace ProjectRuins.WorldGeneration
     {
         Asphalt, Concrete, Ivory, Sand, Brick, Slate, Glass, Shadow, Yellow,
         Rust, Teal, Red, Green, Bark, Leaf, Olive, Moss, Blue, Cloud,
-        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass, Interior, Frosted, DisplayPane
+        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass, Interior, Frosted
     }
 
     // One mesh per logical site, one submesh per used colour. No primitive GameObjects per window.
@@ -32,7 +32,7 @@ namespace ProjectRuins.WorldGeneration
             Paint.Leaf or Paint.Olive or Paint.Moss => StreetFinish.Canopy,
             Paint.Rust or Paint.Teal or Paint.Blue or Paint.Slate or Paint.BodySand or
                 Paint.Shadow or Paint.Yellow or Paint.Ivory or Paint.Cloud or Paint.Grate => StreetFinish.Metal,
-            Paint.Glass or Paint.Frosted or Paint.DisplayPane => StreetFinish.Glass,
+            Paint.Glass or Paint.Frosted => StreetFinish.Glass,
             Paint.Timber => StreetFinish.Wood,
             Paint.Red or Paint.Green => StreetFinish.Lamp,
             _ => null
@@ -44,7 +44,7 @@ namespace ProjectRuins.WorldGeneration
                 "253844", "272829", "DEAA48", "AA5031", "21615D", "F14028", "55C795",
                 "674736", "5D7044", "878543", "415C40", "52677A", "9EB1B4",
                 "D4CCB5", "DBA13B", "A49E91", "D1C9BA", "354552", "526573",
-                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B", "161618", "78979E", "597580" };
+                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B", "161618", "78979E" };
             var result = new Material[colors.Length];
             for (int i = 0; i < colors.Length; i++)
             {
@@ -56,14 +56,6 @@ namespace ProjectRuins.WorldGeneration
                 {
                     mat.SetFloat("_Finish", (int)finish.Value);
                     if (finish == StreetFinish.Canopy) mat.SetFloat("_Cull", 0);
-                    if ((Paint)i == Paint.DisplayPane)
-                    {
-                        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-                        mat.SetFloat("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                        mat.SetFloat("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                        mat.SetFloat("_ZWrite", 0);
-                        mat.SetShaderPassEnabled("ShadowCaster", false);
-                    }
                     mat.SetFloat("_Detail", (Paint)i switch
                     {
                         Paint.Brick => 1,
@@ -72,7 +64,6 @@ namespace ProjectRuins.WorldGeneration
                         Paint.Curb => 4,
                         Paint.ShopGlass => 5,
                         Paint.EntryGlass => 6,
-                        Paint.DisplayPane => 7,
                         _ => 0
                     });
                 }

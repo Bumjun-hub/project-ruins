@@ -122,21 +122,6 @@ void Cladding(float2 uv, float height, bool horizontal, inout SurfaceData s)
 }
 
 // Opaque proxy glazing. Project a recessed room and the opposite street in different planes.
-float3 OppositeStreet(float2 facade, float2 slope, float3 n)
-{
-    float2 opposite = facade + float2(slope.x * (n.x - n.z), -slope.y) * 18;
-    float2 bay = opposite / float2(2.8,3.2);
-    float aa = max(fwidth(bay.x),fwidth(bay.y));
-    float2 opening = abs(frac(bay)-.5);
-    float windows = 1 - smoothstep(.25,.28 + min(aa,.19),max(opening.x,opening.y));
-    float roof = 10 + CityHash(float2(floor(opposite.x/15),9)) * 13;
-    float sky = smoothstep(roof-.35,roof+.35,opposite.y);
-    float3 street = float3(.096,.099,.094) * (1 - windows * .56 * saturate(1-aa));
-    street *= .39 + .61 * smoothstep(-.2,2.5,opposite.y);
-    street = lerp(street,float3(.154,.207,.262),sky);
-    return street;
-}
-
 void Glazing(float3 world, float3 n, float3 view, float3 pane, float2 facade, inout SurfaceData s)
 {
     float2 rim = min(pane.xy,1-pane.xy);
@@ -173,7 +158,16 @@ void Glazing(float3 world, float3 n, float3 view, float3 pane, float2 facade, in
         interior = lerp(interior,float3(.16,.137,.105) * (.65 + .2 * slat),blinds);
         interior += drape * float3(.043,.035,.026) * (1 + .3 * sin(pane.x * 45));
     }
-    float3 street = OppositeStreet(facade, slope, n);
+    float2 opposite = facade + float2(slope.x * (n.x - n.z), -slope.y) * 18;
+    float2 bay = opposite / float2(2.8,3.2);
+    float aa = max(fwidth(bay.x),fwidth(bay.y));
+    float2 opening = abs(frac(bay)-.5);
+    float windows = 1 - smoothstep(.25,.28 + min(aa,.19),max(opening.x,opening.y));
+    float roof = 10 + CityHash(float2(floor(opposite.x/15),9)) * 13;
+    float sky = smoothstep(roof-.35,roof+.35,opposite.y);
+    float3 street = float3(.096,.099,.094) * (1 - windows * .56 * saturate(1-aa));
+    street *= .39 + .61 * smoothstep(-.2,2.5,opposite.y);
+    street = lerp(street,float3(.154,.207,.262),sky);
     float fresnel = .35 + .48 * pow(1-facing,3);
     float film = .86 + .14 * CityNoise(facade * float2(9,.77));
     s.albedo *= .23 * frame;

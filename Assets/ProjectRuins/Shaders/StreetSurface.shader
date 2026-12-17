@@ -10,8 +10,6 @@ Shader "Project Ruins/Street Surface"
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("Depth", Float) = 1
-        [HideInInspector] _SrcBlend ("Source", Float) = 1
-        [HideInInspector] _DstBlend ("Destination", Float) = 0
         [Toggle(_SEDAN)] _Sedan ("Vehicle PBR", Float) = 0
         _NormalMap ("Normal", 2D) = "bump" {}
         _RoughnessMap ("Roughness", 2D) = "white" {}
@@ -25,8 +23,6 @@ Shader "Project Ruins/Street Surface"
         {
             Name "Street"
             Cull [_Cull]
-            Blend [_SrcBlend] [_DstBlend]
-            ZWrite [_ZWrite]
             Tags { "LightMode"="UniversalForwardOnly" }
             HLSLPROGRAM
             #pragma target 3.5
@@ -160,13 +156,6 @@ Shader "Project Ruins/Street Surface"
                 {
                     Glazing(i.world, i.normal, lighting.viewDirectionWS, i.uv, facade, s);
                 }
-                if (_Detail == 7)
-                {
-                    float3 view = lighting.viewDirectionWS;
-                    float2 slope = float2(dot(view, float3(i.normal.z,0,-i.normal.x)),view.y)
-                        / max(dot(view, i.normal), .28);
-                    s.emission = OppositeStreet(facade, slope, i.normal) * half3(.68,.84,.95);
-                }
                 if (_Finish == 9)
                 {
                     float power = 1 - smoothstep(0,.006,i.decay.x);
@@ -213,13 +202,7 @@ Shader "Project Ruins/Street Surface"
                     float distant = smoothstep(37,44,edge) * smoothstep(32,60,distance(i.world,_WorldSpaceCameraPos));
                     color = lerp(color, DistantAvenue(i.world.xz), distant);
                 }
-                half opacity = 1;
-                if (_Detail == 7)
-                {
-                    half grazing = 1 - saturate(dot(lighting.normalWS,lighting.viewDirectionWS));
-                    opacity = saturate(.32 + .62 * grazing * grazing + i.decay.z * .53);
-                }
-                return half4(ClampExposed(lighting.preExposureMultiplier * color),opacity);
+                return half4(ClampExposed(lighting.preExposureMultiplier * color),1);
             }
             ENDHLSL
         }

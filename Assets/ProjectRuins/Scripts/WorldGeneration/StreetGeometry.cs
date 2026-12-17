@@ -144,11 +144,6 @@ namespace ProjectRuins.WorldGeneration
                 RuinGeometry.Foundation(m, site, wall);
                 return;
             }
-            if (site.Id == CollapseSequence.Pilot)
-            {
-                CornerTower.Build(m, site, wall, stage, collapse);
-                return;
-            }
             if (collapsed) RuinGeometry.Shell(m, site, wall);
             else
             {

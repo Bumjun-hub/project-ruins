@@ -40,11 +40,11 @@ namespace ProjectRuins.Cinematics
             Years = years;
             collapseYear = plan.CollapseYear;
             float side = (site.Variant & 1) == 0 ? -1 : 1;
-            var target = new Vector3(site.X + side * 3, site.FacadeHeight * .5f + .6f + IntersectionPlan.CurbHeight, site.Z - 4);
-            // Keep the roof and the first-floor impact in frame on either side of the tower.
+            var target = new Vector3(site.X + side * 3, site.FacadeHeight * .55f, site.Z - 4);
+            // The eastern street tree sits directly in front of a right-hand break.
             var eye = side > 0
-                ? new Vector3(43, target.y, -14)
-                : new Vector3(3, target.y, -18);
+                ? new Vector3(site.X + 1, Math.Max(16, site.FacadeHeight), site.Z - 23)
+                : new Vector3(site.X - 11, site.FacadeHeight * 1.04f, site.Z - 26);
             closeUp = new Pose(eye, Quaternion.LookRotation(target - eye));
         }
 
