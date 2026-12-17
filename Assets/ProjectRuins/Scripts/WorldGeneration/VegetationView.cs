@@ -8,6 +8,8 @@ namespace ProjectRuins.WorldGeneration
 {
     internal sealed class VegetationView : IDisposable
     {
+        private static readonly Unity.Profiling.ProfilerMarker GrowthMarker = new("Ruins.Growth");
+        private static readonly Unity.Profiling.ProfilerMarker RenderMarker = new("Ruins.Instances");
         private const int BatchSize = 256;
         private readonly Transform root;
         private readonly List<Plant> plants;
@@ -15,11 +17,17 @@ namespace ProjectRuins.WorldGeneration
         private readonly Dictionary<string, Transform> streetTrees;
         private readonly Dictionary<string, WorldSite> buildings;
         private readonly Mesh[] meshes = new Mesh[6];
-        private readonly Matrix4x4[][] batches = new Matrix4x4[6][];
+        // Each stream can leave one partly filled block. Preserve original submission order.
+        private readonly Matrix4x4[] packed;
+        private readonly (int mesh, int start, int length)[] commands;
+        private readonly int[] starts = new int[6];
         private readonly int[] used = new int[6];
         private readonly Matrix4x4[] instances;
-        private readonly int[] kinds;
-        private readonly float[] lodDistanceSquared;
+        private readonly float[] growthByPlant;
+        private readonly int[] active;
+        private bool dirty = true;
+        private Vector3 lastEye;
+        private Matrix4x4 lastRoot;
         private readonly Material material;
         private int count;
 
@@ -39,22 +47,24 @@ namespace ProjectRuins.WorldGeneration
             this.impacts = impacts;
             streetTrees = trees;
             instances = new Matrix4x4[plants.Count];
-            kinds = new int[plants.Count];
-            lodDistanceSquared = new float[plants.Count];
-            Shader shader = Resources.Load<Shader>("RuinsVegetation");
-            if (!shader || !shader.isSupported || !SystemInfo.supportsInstancing)
-                throw new NotSupportedException("Vegetation needs the URP shader and GPU instancing.");
-            material = new Material(shader) { enableInstancing = true, hideFlags = HideFlags.DontSave };
+            growthByPlant = new float[plants.Count];
+            active = new int[plants.Count];
+            commands = new (int, int, int)[plants.Count / BatchSize + meshes.Length];
+            packed = new Matrix4x4[commands.Length * BatchSize];
+            // A referenced, instancing-enabled material keeps the required variants in Windows builds.
+            var template = Resources.Load<Material>("RuinsPlantInstances");
+            if (!template || !template.enableInstancing || !template.shader.isSupported || !SystemInfo.supportsInstancing)
+                throw new NotSupportedException("Vegetation needs the URP material and GPU instancing.");
+            material = new Material(template) { hideFlags = HideFlags.DontSave };
             for (int i = 0; i < meshes.Length; i++)
-            {
                 meshes[i] = PlantMeshes.Create((PlantKind)(i / 2), i % 2 == 1);
-                batches[i] = new Matrix4x4[BatchSize];
-            }
             RenderPipelineManager.beginCameraRendering += Render;
         }
 
         public void Evaluate(double year, DecayEnvironment climate)
         {
+            using var scope = GrowthMarker.Auto();
+            int previous = count;
             count = Weeds = Vines = Saplings = 0;
             for (int i = 0; i < plants.Count; i++)
             {
@@ -73,33 +83,45 @@ namespace ProjectRuins.WorldGeneration
                     continue;
                 }
                 if (growth <= .002f) continue;
-                float distance;
                 switch (plant.Kind)
                 {
-                    case PlantKind.Weed: Weeds++; distance = 22; break;
-                    case PlantKind.Vine: Vines++; distance = 32; break;
-                    default: Saplings++; distance = 46; break;
+                    case PlantKind.Weed: Weeds++; break;
+                    case PlantKind.Vine: Vines++; break;
+                    default: Saplings++; break;
                 }
-                float spread = plant.Width * Mathf.Sqrt(growth);
-                Vector3 scale = new Vector3(spread, growth * plant.Height, spread);
-                instances[count] = Matrix4x4.TRS(new Vector3(plant.X, plant.Y, plant.Z),
-                    Quaternion.Euler(0, plant.Yaw, 0), scale);
-                // Shear the runner towards the foot of its next section as it climbs.
-                var sway = impacts.Sway(i) * scale.y * (plant.Kind == PlantKind.Sapling ? .42f : .82f);
-                instances[count].m01 = growth * plant.LeanX + sway.x;
-                instances[count].m21 = growth * plant.LeanZ + sway.y;
-                kinds[count] = (int)plant.Kind * 2;
-                lodDistanceSquared[count] = distance * distance;
-                count++;
+                // Cache by candidate, not by visible index. Vines can disappear in the middle.
+                if (active[count] != i) dirty = true;
+                active[count++] = i;
+                ref var matrix = ref instances[i];
+                float height = growth * plant.Height;
+                if (growthByPlant[i] != growth)
+                {
+                    growthByPlant[i] = growth;
+                    float spread = plant.Width * Mathf.Sqrt(growth);
+                    matrix = Matrix4x4.TRS(new Vector3(plant.X, plant.Y, plant.Z),
+                        Quaternion.Euler(0, plant.Yaw, 0), new Vector3(spread, height, spread));
+                    dirty = true;
+                }
+                // Always sample the current impact, even when the plant is fully grown.
+                var sway = impacts.Sway(i) * height * (plant.Kind == PlantKind.Sapling ? .42f : .82f);
+                float x = growth * plant.LeanX + sway.x, z = growth * plant.LeanZ + sway.y;
+                if (matrix.m01 != x || matrix.m21 != z) dirty = true;
+                matrix.m01 = x;
+                matrix.m21 = z;
             }
+            dirty |= count != previous;
         }
 
         private void Render(ScriptableRenderContext context, Camera camera)
         {
             if (camera.cameraType != CameraType.Game && camera.cameraType != CameraType.SceneView) return;
             if ((camera.cullingMask & (1 << root.gameObject.layer)) == 0) return;
-            Near = Far = Draws = 0;
-            if (count == 0) return;
+            using var scope = RenderMarker.Auto();
+            if (count == 0)
+            {
+                Near = Far = Draws = 0;
+                return;
+            }
             var parameters = new RenderParams(material)
             {
                 camera = camera,
@@ -110,27 +132,45 @@ namespace ProjectRuins.WorldGeneration
             };
             Vector3 eye = camera.transform.position;
             Matrix4x4 transform = root.localToWorldMatrix;
-            for (int i = 0; i < count; i++)
+            if (dirty || !lastEye.Equals(eye) || !lastRoot.Equals(transform)) Pack(eye, transform);
+            for (int i = 0; i < Draws; i++)
             {
-                Matrix4x4 matrix = transform * instances[i];
-                Vector3 anchor = matrix.GetColumn(3);
-                bool far = (eye - anchor).sqrMagnitude > lodDistanceSquared[i];
-                int batch = kinds[i] + (far ? 1 : 0);
-                if (far) Far++;
-                else Near++;
-                batches[batch][used[batch]++] = matrix;
-                if (used[batch] == BatchSize) Submit(parameters, batch);
+                var (mesh, start, length) = commands[i];
+                Graphics.RenderMeshInstanced(parameters, meshes[mesh], 0, packed, length, start);
             }
-            for (int i = 0; i < meshes.Length; i++)
-                if (used[i] != 0) Submit(parameters, i);
         }
 
-        private void Submit(RenderParams parameters, int batch)
+        private void Pack(Vector3 eye, Matrix4x4 transform)
         {
-            int length = used[batch];
+            Near = Far = Draws = 0;
+            int next = 0;
+            bool local = transform.Equals(Matrix4x4.identity);
+            for (int i = 0; i < count; i++)
+            {
+                int index = active[i];
+                var matrix = local ? instances[index] : transform * instances[index];
+                Vector3 anchor = matrix.GetColumn(3);
+                PlantKind kind = plants[index].Kind;
+                float distance = kind switch { PlantKind.Weed => 22, PlantKind.Vine => 32, _ => 46 };
+                bool far = (eye - anchor).sqrMagnitude > distance * distance;
+                if (far) Far++;
+                else Near++;
+                int batch = (int)kind * 2 + (far ? 1 : 0);
+                if (used[batch] == 0) starts[batch] = next++ * BatchSize;
+                packed[starts[batch] + used[batch]++] = matrix;
+                if (used[batch] == BatchSize) Finish(batch);
+            }
+            for (int i = 0; i < meshes.Length; i++)
+                if (used[i] != 0) Finish(i);
+            lastRoot = transform;
+            lastEye = eye;
+            dirty = false;
+        }
+
+        private void Finish(int batch)
+        {
+            commands[Draws++] = (batch, starts[batch], used[batch]);
             used[batch] = 0;
-            Graphics.RenderMeshInstanced(parameters, meshes[batch], 0, batches[batch], length);
-            Draws++;
         }
 
         public void Dispose()

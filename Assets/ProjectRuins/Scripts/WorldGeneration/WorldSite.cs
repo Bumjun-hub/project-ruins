@@ -30,6 +30,7 @@ namespace ProjectRuins.WorldGeneration
                 if (tree) StreetTree.Build(builder, Placement.Variant, distant: true);
                 else StreetGeometry.Building(builder, Placement, (DamageStage)i, distant: true);
                 var mesh = builder.Finish(Id + "/LOD1/" + (DamageStage)i, palette, slot, out var materials);
+                if (tree) mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 distantStages[i] = (mesh, materials);
             }
@@ -92,9 +93,9 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        internal void SetClimate(int seed, DecayEnvironment climate)
+        internal void SetClimate(DecayEnvironment climate)
         {
-            if (stages != null) Structure = new StructurePlan(seed, Placement, climate);
+            if (Structure != null) Structure = Structure.ForClimate(climate);
         }
 
         private void ApplyStructure(double year)
@@ -118,6 +119,7 @@ namespace ProjectRuins.WorldGeneration
             var material = DecayModel.PrimaryMaterial(kind);
             if (!material.HasValue) return false;
             primary = new DecayModel(seed, Id, material.Value);
+            if (Placement.Floors > 0) Structure = new StructurePlan(seed, Placement);
             if (kind == SiteKind.Road)
                 trim = new DecayModel(seed, Id + "/grate", DecayMaterial.Steel);
             else if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Bench)

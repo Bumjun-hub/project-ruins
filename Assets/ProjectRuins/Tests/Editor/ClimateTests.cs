@@ -39,6 +39,10 @@ namespace ProjectRuins.Tests
                 int Bit(int n) => (mask >> n) & 1;
                 var c = new DecayEnvironment(Bit(0), Bit(1), Bit(2), Bit(3));
                 var p = new StructurePlan(seed, site, c);
+                var rescaled = new StructurePlan(seed, site, ClimateModel.Preset(ClimatePreset.Arid))
+                    .ForClimate(ClimateModel.Preset(ClimatePreset.Tropical)).ForClimate(c);
+                Assert.AreEqual((p.GlassYear, p.FacadeYear, p.CollapseYear, p.RuinYear),
+                    (rescaled.GlassYear, rescaled.FacadeYear, rescaled.CollapseYear, rescaled.RuinYear));
                 var years = new[] { 0, p.GlassYear, p.FacadeYear, p.CollapseYear, p.RuinYear };
                 Assert.That(years.Last(), Is.LessThanOrEqualTo(SimulationClock.MaxYear));
                 for (int i = 1; i < years.Length; i++)

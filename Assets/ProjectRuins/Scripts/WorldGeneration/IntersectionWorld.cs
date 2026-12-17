@@ -108,7 +108,7 @@ namespace ProjectRuins.WorldGeneration
         private void ApplyClimate()
         {
             if (!decayMap) return;
-            foreach (var site in surfaces) site.SetClimate(seed, Climate);
+            foreach (var site in surfaces) site.SetClimate(Climate);
             float moisture = (float)ClimateModel.Moisture(Climate);
             foreach (var material in palette)
                 if (material.shader == streetShader) material.SetFloat("_Moisture", moisture);
@@ -124,6 +124,10 @@ namespace ProjectRuins.WorldGeneration
         private Material impactMaterial;
         private readonly Dictionary<Material, Material> vehiclePaints = new();
         private readonly List<Mesh> meshes = new List<Mesh>();
+
+        #if RUINS_BENCHMARK || UNITY_EDITOR
+        internal IReadOnlyList<Mesh> GeneratedMeshes => meshes;
+#endif
 
         public void Initialize(Material template, int worldSeed)
         {
@@ -163,8 +167,11 @@ namespace ProjectRuins.WorldGeneration
                 session.Advance(Time.unscaledDeltaTime);
         }
 
+        private static readonly Unity.Profiling.ProfilerMarker YearMarker = new("Ruins.Year");
+
         private void ApplyYear(double year)
         {
+            using var scope = YearMarker.Auto();
             if (!decayMap) return;
             double wear = 0, corrosion = 0;
             MetalCount = CollapsedCount = 0;

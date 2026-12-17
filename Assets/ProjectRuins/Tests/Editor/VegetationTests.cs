@@ -90,6 +90,10 @@ namespace ProjectRuins.Tests
             var camera = Camera.main;
             var shader = Resources.Load<Shader>("RuinsVegetation");
             Assert.That(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader), Is.True);
+            var material = Resources.Load<Material>("RuinsPlantInstances");
+            Assert.IsNotNull(material);
+            Assert.AreSame(shader, material.shader);
+            Assert.IsTrue(material.enableInstancing);
             Assert.That(SystemInfo.supportsInstancing, Is.True);
             var tree = world.GetComponentsInChildren<WorldSite>().First(s => s.Placement.Kind == SiteKind.Tree);
             var origin = tree.transform.localScale;
@@ -123,6 +127,64 @@ namespace ProjectRuins.Tests
             Assert.That(world.WeedCount + world.VineSections + world.SaplingCount, Is.Zero);
             Assert.That(world.GetComponentsInChildren<WorldSite>().Where(x => x.Placement.Kind == SiteKind.Tree)
                 .All(x => x.transform.localScale == origin), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator ReusedBatchesFollowTheWorldAndReversibleGrowth()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            world.Generate(1707);
+            var candidates = VegetationPlan.Generate(world.Seed);
+            var eye = Camera.main;
+            var origin = eye.transform.position;
+            var rotation = world.transform.rotation;
+
+            void Check()
+            {
+                int near = 0, far = 0;
+                foreach (var plant in candidates)
+                {
+                    if (plant.Kind == PlantKind.StreetTree || plant.Growth(world.Clock.Year, world.Climate) <= .002f)
+                        continue;
+                    if (plant.Kind == PlantKind.Vine)
+                    {
+                        var stage = world.Building(plant.SupportId).Stage;
+                        if (stage == DamageStage.Ruins || stage == DamageStage.PartialCollapse && plant.LostOnCollapse)
+                            continue;
+                    }
+                    var position = world.transform.TransformPoint(plant.X, plant.Y, plant.Z);
+                    float limit = plant.Kind == PlantKind.Weed ? 22 : plant.Kind == PlantKind.Vine ? 32 : 46;
+                    if (Vector3.Distance(origin, position) <= limit) near++;
+                    else far++;
+                }
+                eye.Render();
+                Assert.AreEqual(near, world.NearPlants);
+                Assert.AreEqual(far, world.FarPlants);
+                Assert.AreEqual(near + far, world.ActivePlants);
+            }
+
+            world.Clock.Seek(1000);
+            Check();
+            Check();
+            world.transform.SetPositionAndRotation(new Vector3(160, 0, 0), Quaternion.Euler(0, 90, 0));
+            Check();
+            Assert.Zero(world.NearPlants);
+            world.transform.SetPositionAndRotation(Vector3.zero, rotation);
+            Check();
+            world.SetClimate(Dry);
+            Check();
+            world.Clock.Seek(0);
+            Check();
+            Assert.Zero(world.PlantBatches);
+            world.SetClimate(Normal);
+            world.Clock.Seek(world.PilotShop.Structure.CollapseYear + 2);
+            Check();
+            world.Clock.Seek(1000);
+            Check();
         }
 
         [UnityTearDown]

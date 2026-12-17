@@ -55,6 +55,8 @@ namespace ProjectRuins.WorldGeneration
             go.transform.SetParent(parent, false);
             go.transform.localRotation = Quaternion.Euler(0, site.Turn * 90, 0);
             var mesh = m.Finish(go.name, palette, slot, out var materials);
+            // Background blocks never participate in collision or the road seam.
+            if (site.Kind != SiteKind.Road) mesh.UploadMeshData(true);
             owned.Add(mesh);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.AddComponent<MeshRenderer>();

@@ -13,10 +13,15 @@ namespace ProjectRuins.Simulation
         public double CollapseYear { get; }
         public double RuinYear { get; }
 
+        private readonly (double glass, double wall, double collapse, double remaining) baseline;
+
         public StructurePlan(int seed, Site site, int version = Version)
             : this(seed, site, DecayEnvironment.Baseline, version) { }
 
         public StructurePlan(int seed, Site site, DecayEnvironment climate, int version = Version)
+            : this(SampleBaseline(seed, site, version), climate) { }
+
+        private static (double, double, double, double) SampleBaseline(int seed, Site site, int version)
         {
             if (version != Version) throw new ArgumentOutOfRangeException(nameof(version));
             if (site.Floors == 0 || string.IsNullOrWhiteSpace(site.Id))
@@ -30,6 +35,17 @@ namespace ProjectRuins.Simulation
             double collapse = Math.Round(37 + 54 * strength + (site.Kind == SiteKind.Apartment ? 8 : 0));
             double remaining = Math.Round(45 + 140 * strength + 9 * site.Floors);
 
+            return (glass, wall, collapse, remaining);
+        }
+
+        // Always rescale the original samples, never the last climate's rounded years.
+        public StructurePlan ForClimate(DecayEnvironment climate) => new(baseline, climate);
+
+        private StructurePlan((double glass, double wall, double collapse, double remaining) baseline,
+            DecayEnvironment climate)
+        {
+            this.baseline = baseline;
+            var (glass, wall, collapse, remaining) = baseline;
             // Scale the intervals, not the absolute thresholds, so stages cannot overtake one another.
             double rate = ClimateModel.StructureRate(climate);
             GlassYear = Math.Round(glass / ClimateModel.GlassRate(climate));

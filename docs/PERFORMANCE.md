@@ -66,14 +66,127 @@ Seed 1713, 1000년, 기본 환경의 1080p 전경에서 풀·덩굴·새 나무 
 
 Editor 전체 Unity 할당량은 약 14MiB 늘었다. 각 구간은 1회 실행했으며 Editor 부하와 실행 간 편차를 포함한다. Phase 12에서 1000년 전경의 상위 지연과 원경 가로수의 메시 비용을 다시 확인한다. GPU 프레임 시간, VRAM, Windows 빌드 FPS는 측정하지 않았다. 로컬 로그는 `Logs/Grade-before.log`와 `Logs/Grade-final.log`다.
 
-## 측정 절차
+## Phase 12 EP.01 성능과 화면 검증
 
-1. Editor 버전, CPU·GPU와 드라이버, 품질, 해상도, VSync, 카메라와 월드 입력을 기록한다. Editor와 Windows 개발 빌드의 결과를 구별한다.
-2. HDD의 최초 로딩 시간과 준비 완료 후 시간을 분리한다. 같은 카메라에서 초기·중기·말기 상태를 고정하고 각 구간을 반복한다.
-3. 일반 재생, 최고 배속, 역재생, 0↔1000년 반복 이동을 별도로 측정한다. 기후와 카메라 이동은 구현 뒤에 추가한다.
-4. Unity Profiler에서 CPU Main/Render Thread, GPU 프레임 시간, GC Alloc과 메모리를 기록한다. Rendering 통계로 배치 수·SetPass·삼각형 수를 비교한다. GPU 메모리 지표의 출처와 측정 불가 항목을 남긴다.
-5. 평균과 상위 지연 구간, 급격한 이동 직후의 최대 지연, 반복 탐색 뒤 잔류 메모리를 비교한다. 같은 조건으로 개선 전후를 재측정한다.
+2026-12-18, Windows 11, i5-12400F, RTX 3060 Ti 8GB, 드라이버 621.01, RAM 24GB, HDD. Unity 6000.7.0f1, URP 17.7.0, DX12, PC 품질, LOD Bias 2, VSync 0, 프레임 제한 해제. 교차로 단독 씬에 HUD를 켜고 1920×1080 게임 창에서 측정했다. 최초 씬은 로컬 Seed 1716으로 열리고 측정 전에 1707로 다시 생성한다.
 
-| 날짜·빌드 | 장면·입력·품질 | CPU/GPU ms | FPS | GC Alloc | RAM/VRAM | 병목과 후속 작업 |
-| --- | --- | --- | --- | --- | --- | --- |
-| Windows 개발 빌드 측정 전 | — | — | — | — | — | — |
+### 기준 화면과 최적화 범위
+
+- 첫 Windows 개발 빌드는 1000년 전경에 식생 56%가 표시됐지만 도로에 풀과 어린 나무가 없었다. Editor에서만 보이던 GPU 인스턴싱을 살리기 위해 `RuinsPlantInstances.mat`를 Resources에 등록했다. 변형을 보존한 식생 버텍스 셰이더 조합이 DX12에서 4개에서 8개로 늘었다. 화면이 비어 있던 빌드와 숨긴 창에서 드로 콜이 0이었던 실행은 성능 비교에서 제외했다.
+- Windows 비교 기준은 `26f7e3e`의 계산·제출 경로에 같은 계측 코드와 식생 재질 수정을 적용한 빌드다. 식생 수와 거리별 모델 전환 기준을 유지했다. 고정 화면은 그리기 순서와 행렬을 재사용한다. 성장량, 흔들림, 보이는 후보, 카메라 위치 또는 월드 변환이 바뀌면 다시 묶는다. 변하지 않은 성장량의 행렬은 후보별로 재사용한다.
+- 기후 변경 시 건물별 최초 샘플에서 손상 시점을 다시 계산해 문자열과 난수 계산을 줄였다. 원경 블록과 가로수 저해상도 모델은 GPU 업로드 후 CPU 쪽 복사본을 해제한다. 건물 충돌과 도로 접속점에 사용하는 메시는 유지했다.
+
+### Windows 개발 빌드
+
+단위는 ms다. 평균과 p95는 두 회차의 각 통계값을 평균했고 최대는 두 회차 중 큰 값이다. FPS는 개선 후 평균 간격의 역수이며 모니터 주사율을 의미하지 않는다.
+
+| 구간 | 평균 전 | 평균 후 | p95 전 | p95 후 | 최대 전 | 최대 후 | 환산 FPS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 전경 0년 | 4.00 | 3.70 | 5.95 | 5.17 | 8.33 | 6.63 | 270 |
+| 전경 50년 | 5.27 | 4.81 | 6.96 | 6.33 | 20.66 | 7.62 | 208 |
+| 전경 1000년 | 5.38 | 5.22 | 6.88 | 6.90 | 8.22 | 8.33 | 191 |
+| 차량 눈높이 1000년 | 5.02 | 4.60 | 6.94 | 6.09 | 18.33 | 7.49 | 217 |
+| 드론 1000년 | 5.26 | 5.17 | 7.08 | 6.68 | 9.31 | 8.62 | 193 |
+| 이동 1000년 | 5.54 | 5.33 | 7.89 | 7.16 | 13.12 | 10.24 | 188 |
+| 50년부터 1배 | 6.38 | 5.79 | 8.62 | 7.58 | 16.63 | 10.06 | 173 |
+| 50년부터 100배 | 8.56 | 7.25 | 11.20 | 9.03 | 25.60 | 17.22 | 138 |
+| 950년부터 역방향 100배 | 7.27 | 6.38 | 9.37 | 8.52 | 15.56 | 18.48 | 157 |
+| 0↔1000년 | 6.94 | 6.81 | 8.73 | 9.45 | 12.40 | 15.72 | 147 |
+| 1000년 건조↔고온다습 | 7.39 | 6.92 | 9.20 | 9.50 | 27.34 | 15.98 | 145 |
+| 0년 복귀 | 3.93 | 3.63 | 5.51 | 5.04 | 8.45 | 5.86 | 275 |
+
+최종 빌드의 모든 구간에서 두 회차 각각의 p95가 16.7ms 이내였다. 100배속과 역재생의 최대 지연은 각각 17.22ms, 18.48ms로 60FPS 예산을 넘었다. 측정 구간 내 33.3ms 초과는 없었다. 0↔1000년 점프와 기후 전환의 p95가 소폭 늘었고, 1000년 고정 전경 p95는 거의 그대로다. 두 번의 짧은 측정으로 최악의 지연이나 장시간 안정성을 보장할 수 없다. 특히 100배속은 실제 경과 시간에 따라 두 빌드가 서로 다른 붕괴 장면을 지난다.
+
+| 최종 구간 | Main ms | Render ms | GPU ms | GC B/프레임 | 드로 콜 | SetPass | 삼각형 만 개 | 식생 배치 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0년 | 3.69 | 0.97 | 2.28 | 0 | 1905 | 88 | 264.4 | 0 |
+| 50년 | 4.80 | 1.32 | 3.85 | 0 | 2085 | 184 | 469.3 | 24 |
+| 1000년 | 5.21 | 1.46 | 4.31 | 0 | 2033 | 399 | 580.6 | 29 |
+| 눈높이 | 4.59 | 1.42 | 3.82 | 0 | 923 | 141 | 544.1 | 29 |
+| 드론 | 5.16 | 1.39 | 3.87 | 0 | 2016 | 447 | 404.3 | 28 |
+| 이동 | 5.31 | 1.47 | 3.92 | 0 | 1669 | 336 | 556.8 | 28 |
+| 1배 | 5.78 | 1.35 | 4.02 | 0 | 2092 | 185 | 533.8 | 24 |
+| 100배 | 7.24 | 1.73 | 4.72 | 26 | 4272 | 477 | 633.8 | 32 |
+| 역방향 | 6.36 | 1.52 | 4.20 | 17 | 2036 | 399 | 580.6 | 29 |
+| 연도 점프 | 6.80 | 1.33 | 2.20 | 98 | 1972 | 242 | 420.2 | 14 |
+| 기후 전환 | 6.90 | 1.66 | 3.21 | 910 | 2004 | 399 | 519.2 | 23 |
+| 복귀 | 3.62 | 0.95 | 2.25 | 0 | 1915 | 88 | 264.4 | 0 |
+
+- 1000년 고정 전경의 식생 제출은 1.027→0.135ms, 이동 중에는 1.069→0.657ms였다. 고정 전경 GPU 시간은 3.73→4.31ms였다. 제출 비용 감소가 그대로 프레임 전체 단축으로 이어지지는 않았다. 100배속의 식생 갱신은 2.54→1.35ms, 기후 전환 시 전체 프레임 GC 할당은 약 4782→910바이트였다.
+- 전체 `Batches Count`가 두 실행 모두 0이라 표에는 식생 시스템의 실제 제출 횟수만 기재했다. 드로 콜과 SetPass는 프레임 전체다. 두 회차의 프레임당 평균을 반올림했고, GC와 식생 배치는 각 회차의 정수 절삭이 포함된다. DX12 초기화 로그에 정보 큐 인터페이스 조회 실패(0x80004002)가 있었으나 두 빌드 모두 렌더링, GPU 시간 기록과 화면 캡처를 마쳤다.
+
+### 로딩과 메모리
+
+| 항목 | 개선 전 | 개선 후 |
+| --- | ---: | ---: |
+| 프로세스 시작부터 첫 QA 로그 관측까지 | 8.32초 | 8.34초 |
+| Unity 시작 기준 첫 씬 준비 로그 | 4.23초 | 4.38초 |
+| Windows 프로세스 작업 집합 최고 표본 | 1046.6 MiB | 1040.4 MiB |
+| GPU Process Memory 전용 메모리 최고 표본 | 403.8 MiB | 403.8 MiB |
+| 0년 복귀 1회 → 2회 작업 집합 | 1037.6 → 1042.8 MiB | 1030.2 → 1030.1 MiB |
+| 0년 복귀 1회 → 2회 Unity 할당 | 336.2 → 337.5 MiB | 323.2 → 323.7 MiB |
+| 가로수 근경·원경 | 49.39 MiB | 47.66 MiB |
+| 건물 8동 단계별 외피와 LOD | 66.03 MiB | 66.03 MiB |
+| 원경 블록·도로 | 15.15 MiB | 7.63 MiB |
+
+시작 시간은 새 프로세스 실행 1회씩이며 OS 파일 캐시는 비우지 않았다. 작업 집합은 복귀 로그 직후 첫 표본이다. 건물과 가로수는 생성한 메시 이름으로 집계했다. 별도 붕괴 파편과 원경 블록에 합쳐진 나무는 각각 건물·가로수 합계에서 제외했다. 프로세스 전용 VRAM과 Unity 그래픽 드라이버 할당량은 집계 기준이 달라 직접 비교하지 않는다.
+
+### Editor Play
+
+별도 EditMode 테스트에서 같은 경로를 두 번 측정했다. 표의 시간은 Editor 작업과 렌더 텍스처 비용을 포함한다. 단일 스레드 그래픽 장치로 실행되어 Render Thread 값이 0이었고 GPU 시간도 수집되지 않았다. 1000년 전경에서 최종 Main 9.39ms, 식생 제출 0.17ms, GC 약 294바이트/프레임, Unity 전체 할당 744.25MiB였다. 이동 구간의 평균과 p95는 늘었다. Windows 게임 창과 구분해서 본다.
+
+| 구간 | 평균 전 | 평균 후 | p95 전 | p95 후 | 최대 전 | 최대 후 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 전경 0년 | 4.31 | 4.20 | 5.53 | 5.20 | 8.82 | 9.31 |
+| 전경 50년 | 8.72 | 7.42 | 11.39 | 9.35 | 20.15 | 13.79 |
+| 전경 1000년 | 10.05 | 9.40 | 12.94 | 11.27 | 24.68 | 20.84 |
+| 차량 눈높이 1000년 | 7.71 | 6.78 | 9.30 | 8.19 | 11.34 | 10.66 |
+| 드론 1000년 | 9.24 | 8.62 | 11.39 | 10.27 | 14.75 | 11.05 |
+| 이동 1000년 | 8.53 | 8.98 | 10.40 | 11.60 | 12.27 | 30.13 |
+| 50년부터 1배 | 10.63 | 9.29 | 13.23 | 10.84 | 19.63 | 12.78 |
+| 50년부터 100배 | 14.26 | 13.64 | 17.86 | 16.25 | 23.23 | 23.02 |
+| 950년부터 역방향 100배 | 12.81 | 10.78 | 16.67 | 12.90 | 28.78 | 29.78 |
+| 0↔1000년 | 9.98 | 9.21 | 15.30 | 12.70 | 20.34 | 27.34 |
+| 1000년 건조↔고온다습 | 12.70 | 11.25 | 17.03 | 13.94 | 30.42 | 19.77 |
+| 0년 복귀 | 4.42 | 3.99 | 5.71 | 4.89 | 9.93 | 5.73 |
+
+로컬 로그는 `Logs/Perf-reference.log`, `Logs/Perf-final.log`, 각각의 `-mem.csv`와 `Logs/Perf-before-editor.log`, `Logs/Perf-final-editor.log`다.
+
+## Phase 12 측정 재현
+
+Windows x64가 활성화된 별도 검증 복사본의 루트에서 실행한다. 원본과 같은 버전의 Unity를 사용하고 다른 Unity 프로세스가 이 복사본을 열고 있지 않아야 한다. 출력은 `Builds/QA`에 갱신된다. 차량 사용 증빙 확인 전에는 결과물을 로컬 검증에만 쓴다.
+
+```powershell
+$unity = 'D:\Unity\Editors\6000.7.0f1\Editor\Unity.exe'
+$root = (Get-Location).Path
+if (Test-Path 'Temp/UnityLockfile') { throw 'Unity has this project open.' }
+New-Item -Path Logs -ItemType Directory -Force | Out-Null
+function Invoke-RuinsEditorCheck([string]$arguments) {
+    $process = Start-Process -FilePath $unity -WorkingDirectory $root -WindowStyle Hidden -Wait -PassThru -ArgumentList `
+        "-batchmode -projectPath `"$root`" $arguments"
+    if ($process.ExitCode -ne 0) { throw "Unity failed ($($process.ExitCode))" }
+}
+Invoke-RuinsEditorCheck '-quit -executeMethod ProjectRuins.Editor.BenchmarkBuild.Build -logFile Logs/qa-build.log'
+Invoke-RuinsEditorCheck '-runTests -testPlatform EditMode -testFilter ProjectRuins.Tests.BenchmarkTests.ProfileIntersection -testResults Logs/qa-editor.xml -logFile Logs/qa-editor.log'
+$log = Join-Path $root 'Logs/qa-player.log'
+$process = Start-Process -FilePath '.\Builds\QA\ProjectRuinsQA.exe' -WindowStyle Normal -PassThru -ArgumentList `
+    "-screen-fullscreen 0 -popupwindow -screen-width 1920 -screen-height 1080 -force-d3d12 -ruinsBenchmark -logFile `"$log`""
+$memory = while (!$process.HasExited) {
+    $process.Refresh()
+    $ram = $process.WorkingSet64
+    $gpu = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory `
+        -Filter "Name LIKE 'pid_$($process.Id)_%'" | Measure-Object DedicatedUsage -Sum
+    [pscustomobject]@{ Time = Get-Date; RAM = $ram; Dedicated = $gpu.Sum }
+    Start-Sleep -Milliseconds 400
+}
+$memory | Export-Csv Logs/qa-memory.csv -NoTypeInformation
+if ($process.ExitCode -ne 0 -or !(Select-String -Path $log -Pattern '^QA 2,Return,' -Quiet)) {
+    throw 'Incomplete player run.'
+}
+Select-String -Path Logs/qa-player.log,Logs/qa-editor.log -Pattern '^QA '
+```
+
+- `BenchmarkBuild.Build`는 LastIntersection 한 씬만 지정하고 빌드 중에만 프레임 타이밍을 켠다. `RUINS_BENCHMARK`를 정의한 개발 빌드에 `-ruinsBenchmark`를 붙이면 자동 측정 후 종료한다. 게임 창을 최소화하거나 가리지 않는다. 드로 콜이나 삼각형이 기록되지 않으면 측정을 실패로 처리한다. 첫 회의 주요 시점 PNG 다섯 장은 실행 파일 옆에 남는다. Editor에서는 `ProfileIntersection`에서 1920×1080 RenderTexture를 사용한다.
+- 각 구간 40프레임 준비 후 120프레임을 두 번 잰다. `Stopwatch`로 연속된 코루틴 복귀 간격을 재고 산술평균, 정렬한 114번째 값(p95), 최대를 기록한다. ProfilerRecorder로 Main Thread, Render Thread, GC Allocated In Frame, 배치, SetPass, 삼각형, 드로 콜과 `Ruins.Year`(연도 적용), `Ruins.Growth`(식생 갱신), `Ruins.Instances`(식생 제출)를 수집한다. Render Thread는 FrameTimingManager의 유효한 CPU 렌더 스레드 시간이 있으면 그 값을 우선한다. GPU는 FrameTimingManager가 반환한 양수 값만 사용한다. 카운터는 프레임 지연이 있고 CPU와 GPU 시간은 겹치므로 더하지 않는다.
+- 기본값은 Seed 1707, 온대, 화각 57°다. 전경은 (−4, 10, −29)에서 (1, 3.9, 0)을 바라본다. 차량 눈높이는 (11, 1.57, −1.5)에서 (21, 1.75, 3)을 바라본다. 드론은 (0, 30, −19)에서 아래로 55° 기울인다. 이동 시 전경에서 프레임당 (0.08, 0, 0.12)m 이동한다. 재생은 시계의 실제 경과 시간을 사용해 종료 연도가 실행마다 조금씩 다르다. 점프와 기후는 한 프레임마다 번갈아 바꾼다.
+- Windows 프로세스 작업 집합과 WDDM 전용 메모리는 약 400ms 대기 후 반복 조회한다. 조회 시간과 카운터 갱신 주기 때문에 순간 피크가 빠질 수 있다. Unity의 할당량과 그래픽 드라이버 할당량은 별도 지표다. 메시 비용은 생성한 메시별 `Profiler.GetRuntimeMemorySizeLong` 합계로 확인한다.
