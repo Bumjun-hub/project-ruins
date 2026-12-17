@@ -88,6 +88,49 @@ namespace ProjectRuins.Tests
             Assert.That(Geometry(Trees()[0]).vertices.SequenceEqual(reference), Is.True);
         }
 
+        [UnityTest]
+        public IEnumerator CornerShopsLoseDisplayPanesAndRestoreTheSameInterior()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            foreach (int floors in new[] { 3, 4, 5 })
+            {
+                int seed = Enumerable.Range(1707, 100).First(n =>
+                    IntersectionPlan.Generate(n).Single(s => s.Id == CollapseSequence.Pilot).Floors == floors);
+                world.Clock.Seek(0);
+                world.Generate(seed);
+                yield return null;
+                var shop = world.PilotShop;
+                var filter = shop.GetComponent<MeshFilter>();
+                var renderer = shop.GetComponent<MeshRenderer>();
+                var initial = filter.sharedMesh;
+                int PaneCount(double year)
+                {
+                    world.Clock.Seek(year);
+                    var mesh = filter.sharedMesh;
+                    Assert.Less(mesh.vertexCount, 65535);
+                    var materials = renderer.sharedMaterials;
+                    int index = System.Array.FindIndex(materials, mat => mat.name == "DisplayPane");
+                    if (index < 0) return 0;
+                    Assert.AreEqual(3000, materials[index].renderQueue);
+                    Assert.AreEqual(0f, materials[index].GetFloat("_ZWrite"));
+                    Assert.IsFalse(materials[index].GetShaderPassEnabled("ShadowCaster"));
+                    return (int)mesh.GetIndexCount(index) / 6;
+                }
+                Assert.AreEqual(20, PaneCount(0));
+                Assert.AreEqual(16, PaneCount(shop.Structure.GlassYear));
+                Assert.AreEqual(12, PaneCount(shop.Structure.FacadeYear));
+                Assert.AreEqual(8, PaneCount(shop.Structure.CollapseYear));
+                Assert.AreEqual(0, PaneCount(shop.Structure.RuinYear));
+                Assert.AreEqual(20, PaneCount(0));
+                Assert.AreSame(initial, filter.sharedMesh);
+                Assert.AreSame(initial, shop.GetComponent<MeshCollider>().sharedMesh);
+            }
+        }
+
         [UnityTearDown]
         public IEnumerator Exit()
         {
