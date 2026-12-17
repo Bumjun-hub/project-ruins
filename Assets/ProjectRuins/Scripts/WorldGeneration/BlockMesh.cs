@@ -43,7 +43,7 @@ namespace ProjectRuins.WorldGeneration
             Paint.Rust or Paint.Teal or Paint.Blue or Paint.Slate or Paint.BodySand or
                 Paint.Shadow or Paint.Yellow or Paint.Ivory or Paint.Cloud or Paint.Grate => StreetFinish.Metal,
             Paint.Glass or Paint.Frosted => StreetFinish.Glass,
-            Paint.Timber => StreetFinish.Wood,
+            Paint.Timber or Paint.Bark => StreetFinish.Wood,
             Paint.Red or Paint.Green => StreetFinish.Lamp,
             _ => null
         };

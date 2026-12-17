@@ -15,6 +15,7 @@ namespace ProjectRuins.WorldGeneration
         public SimulationClock Clock { get; } = new SimulationClock();
         public DecayEnvironment Climate { get; private set; } = DecayEnvironment.Baseline;
         private VegetationView vegetation;
+        private StreetImpactView streetImpacts;
         public event Action StateChanged;
         public int PlantCandidates { get; private set; }
         public int ActivePlants => WeedCount + VineSections + SaplingCount;
@@ -117,6 +118,7 @@ namespace ProjectRuins.WorldGeneration
             AverageCorrosion = MetalCount == 0 ? 0 : corrosion / MetalCount;
             decayMap.SetPixels(surfaceValues);
             decayMap.Apply(false);
+            streetImpacts?.Evaluate(year);
             vegetation?.Evaluate(year, Climate);
             StateChanged?.Invoke();
         }
@@ -146,6 +148,7 @@ namespace ProjectRuins.WorldGeneration
             var furniture = new FurnitureSet();
             generated = Child("EP.01", transform).transform;
             var trees = new Dictionary<string, Transform>();
+            var views = new List<WorldSite>(sites.Count);
             foreach (var site in sites)
             {
                 var go = furniture.Spawn(site, generated);
@@ -156,6 +159,7 @@ namespace ProjectRuins.WorldGeneration
                 go.transform.localRotation = Quaternion.Euler(0, site.Turn * 90, 0);
                 var view = go.AddComponent<WorldSite>();
                 view.Placement = site;
+                views.Add(view);
                 if (site.Kind == SiteKind.Tree) trees.Add(site.Id, go.transform);
                 int slot = 0;
                 if (view.Bind(seed))
@@ -195,7 +199,8 @@ namespace ProjectRuins.WorldGeneration
             }
             BuildingCount = buildings.Count;
             PlantCandidates = plants.Count - trees.Count;
-            vegetation = new VegetationView(transform, plants, trees, buildings);
+            streetImpacts = new StreetImpactView(generated, sites, views, plants, palette, impactMaterial, meshes);
+            vegetation = new VegetationView(transform, plants, trees, buildings, streetImpacts);
             ApplyClimate();
         }
 
@@ -219,6 +224,7 @@ namespace ProjectRuins.WorldGeneration
         {
             vegetation?.Dispose();
             vegetation = null;
+            streetImpacts = null;
             surfaces.Clear();
             buildings.Clear();
             if (generated)

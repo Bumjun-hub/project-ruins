@@ -5,6 +5,7 @@ Shader "Project Ruins/Street Surface"
         [MainColor] _BaseColor ("Tint", Color) = (1,1,1,1)
         _Smoothness ("Smoothness", Range(0,1)) = .23
         [Enum(ProjectRuins.WorldGeneration.StreetFinish)] _Finish ("Surface", Float) = 0
+        [HideInInspector] _StreetImpact ("Street impact", Vector) = (0,0,0,0)
         [HideInInspector] _Moisture ("Climate moisture", Range(0,1)) = .5
         [HideInInspector] _Detail ("Construction", Float) = 0
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
@@ -44,6 +45,7 @@ Shader "Project Ruins/Street Surface"
                 float _Finish;
                 float _Detail;
                 float _Moisture;
+                float4 _StreetImpact;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
             #if defined(_SEDAN)
@@ -73,6 +75,14 @@ Shader "Project Ruins/Street Surface"
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(vertex);
+                #if defined(_SEDAN)
+                    float2 offset = o.world.xz - TransformObjectToWorld(float3(0,0,0)).xz;
+                    float exposure = saturate(.65 - dot(offset, _StreetImpact.xy) * .44);
+                    o.world.y -= .52 * _StreetImpact.z * smoothstep(.72, 1.39, vertex.y) * exposure;
+                #else
+                    if ((_Finish == 5 || _Finish == 8) && _StreetImpact.z == 0)
+                        o.world.xz += _StreetImpact.xy * (.32 * vertex.y * smoothstep(.25, 4, vertex.y));
+                #endif
                 o.clip = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(normal);
                 #if defined(_SEDAN)
@@ -132,6 +142,7 @@ Shader "Project Ruins/Street Surface"
                     half variation = .76 + .22 * n.x + .25 * saturate((i.world.y - 2) * .32);
                     half3 leaf = _BaseColor.rgb * variation *
                         (ambient + sun.color * transmission * sun.shadowAttenuation * .59);
+                    leaf = lerp(leaf, ambient * half3(.42,.35,.26), .43 * _StreetImpact.w);
                     return half4(ClampExposed(lighting.preExposureMultiplier * BlendDistanceFog(leaf, i.clip)), 1);
                 }
 
@@ -192,6 +203,32 @@ Shader "Project Ruins/Street Surface"
                 #endif
                 if (i.decay.x > 0)
                     WeatherSurface(i.world, i.normal, facade, i.decay, s);
+
+                if (_StreetImpact.z > 0 || _StreetImpact.w > 0)
+                {
+                    float2 surface = abs(i.normal.y) > .5 ? i.world.xz : facade;
+                    half grit = CityNoise(surface * 13.4);
+                    half facing = saturate(.56 - dot(_StreetImpact.xy, i.normal.xz) * .5 + .45 * i.normal.y);
+                    half damage = _StreetImpact.z * facing;
+                    half dust = _StreetImpact.w * (.28 + .55 * grit) * facing;
+                    half chip = smoothstep(.78, .92, grit) * saturate(damage * 2);
+                    #if defined(_SEDAN)
+                        half pane = glass;
+                    #else
+                        half pane = _Finish == 7 ? 1 : 0;
+                    #endif
+                    if (pane * damage > 0)
+                    {
+                        float2 delta = frac(facade * .79 + .13) - .5;
+                        float ray = abs(sin(atan2(delta.y, delta.x + .00001) * 5 + grit * 1.4));
+                        half crack = (1 - smoothstep(.05, .22, ray)) * (1 - smoothstep(.03,.42,length(delta)));
+                        chip = max(chip, pane * crack * saturate(damage * 3));
+                    }
+                    s.albedo = lerp(s.albedo, half3(.52,.50,.44), chip);
+                    s.albedo = lerp(s.albedo, half3(.35,.29,.22), dust);
+                    s.smoothness *= 1 - saturate(chip + dust);
+                    s.metallic *= 1 - saturate(chip + dust);
+                }
 
                 lighting.bakedGI = EvaluateAmbientProbe(lighting.normalWS);
                 half3 color = UniversalFragmentPBR(lighting, s, false, true, false, false, true, false, false).rgb;

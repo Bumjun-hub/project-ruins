@@ -11,6 +11,7 @@ namespace ProjectRuins.WorldGeneration
         private const int BatchSize = 256;
         private readonly Transform root;
         private readonly List<Plant> plants;
+        private readonly StreetImpactView impacts;
         private readonly Dictionary<string, Transform> streetTrees;
         private readonly Dictionary<string, WorldSite> buildings;
         private readonly Mesh[] meshes = new Mesh[6];
@@ -30,11 +31,12 @@ namespace ProjectRuins.WorldGeneration
         public int Draws { get; private set; }
 
         public VegetationView(Transform root, List<Plant> plants, Dictionary<string, Transform> trees,
-            Dictionary<string, WorldSite> buildings)
+            Dictionary<string, WorldSite> buildings, StreetImpactView impacts)
         {
             this.root = root;
             this.buildings = buildings;
             this.plants = plants;
+            this.impacts = impacts;
             streetTrees = trees;
             instances = new Matrix4x4[plants.Count];
             kinds = new int[plants.Count];
@@ -54,8 +56,9 @@ namespace ProjectRuins.WorldGeneration
         public void Evaluate(double year, DecayEnvironment climate)
         {
             count = Weeds = Vines = Saplings = 0;
-            foreach (Plant plant in plants)
+            for (int i = 0; i < plants.Count; i++)
             {
+                var plant = plants[i];
                 if (plant.Kind == PlantKind.Vine)
                 {
                     var stage = buildings[plant.SupportId].Stage;
@@ -82,8 +85,9 @@ namespace ProjectRuins.WorldGeneration
                 instances[count] = Matrix4x4.TRS(new Vector3(plant.X, plant.Y, plant.Z),
                     Quaternion.Euler(0, plant.Yaw, 0), scale);
                 // Shear the runner towards the foot of its next section as it climbs.
-                instances[count].m01 = growth * plant.LeanX;
-                instances[count].m21 = growth * plant.LeanZ;
+                var sway = impacts.Sway(i) * scale.y * (plant.Kind == PlantKind.Sapling ? .42f : .82f);
+                instances[count].m01 = growth * plant.LeanX + sway.x;
+                instances[count].m21 = growth * plant.LeanZ + sway.y;
                 kinds[count] = (int)plant.Kind * 2;
                 lodDistanceSquared[count] = distance * distance;
                 count++;
