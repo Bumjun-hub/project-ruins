@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace ProjectRuins.Cinematics
 {
-    public enum ShotPath { Approach, Orbit, Hold }
-    public enum ShotYears { Millennium, Century, Rewind }
+    public enum ShotPath { Approach, Orbit, Hold, Collapse }
+    public enum ShotYears { Millennium, Century, Rewind, Fall, Return, Restore }
 
     // Preview and export sample the same closed interval, including both endpoints.
     public readonly struct TimelapseShot
@@ -15,6 +15,8 @@ namespace ProjectRuins.Cinematics
         public readonly ShotPath Path;
         public readonly ShotYears Years;
         public readonly int Seconds;
+        private readonly double collapseYear;
+        private readonly Pose closeUp;
         public int FrameCount => Seconds * Fps;
 
         public TimelapseShot(ShotPath path, ShotYears years, int seconds)
@@ -22,9 +24,28 @@ namespace ProjectRuins.Cinematics
             if (path < ShotPath.Approach || path > ShotPath.Hold) throw new ArgumentOutOfRangeException(nameof(path));
             if (years < ShotYears.Millennium || years > ShotYears.Rewind) throw new ArgumentOutOfRangeException(nameof(years));
             if (seconds < 1 || seconds > 60) throw new ArgumentOutOfRangeException(nameof(seconds));
+            collapseYear = 0;
+            closeUp = default;
             Path = path;
             Years = years;
             Seconds = seconds;
+        }
+
+        public TimelapseShot(Site site, StructurePlan plan, ShotYears years, int seconds)
+            : this(ShotPath.Hold, ShotYears.Century, seconds)
+        {
+            if (site.Id != CollapseSequence.Pilot || plan == null) throw new ArgumentException("Missing pilot shop.");
+            if (years < ShotYears.Fall || years > ShotYears.Restore) throw new ArgumentOutOfRangeException(nameof(years));
+            Path = ShotPath.Collapse;
+            Years = years;
+            collapseYear = plan.CollapseYear;
+            float side = (site.Variant & 1) == 0 ? -1 : 1;
+            var target = new Vector3(site.X + side * 3, site.FacadeHeight * .55f, site.Z - 4);
+            // The eastern street tree sits directly in front of a right-hand break.
+            var eye = side > 0
+                ? new Vector3(site.X + 1, Math.Max(16, site.FacadeHeight), site.Z - 23)
+                : new Vector3(site.X - 11, site.FacadeHeight * 1.04f, site.Z - 26);
+            closeUp = new Pose(eye, Quaternion.LookRotation(target - eye));
         }
 
         public (double year, Pose pose) Sample(int frame, Pose anchor)
@@ -32,6 +53,13 @@ namespace ProjectRuins.Cinematics
             if (frame < 0 || frame >= FrameCount) throw new ArgumentOutOfRangeException(nameof(frame));
             double fraction = frame / (double)(FrameCount - 1);
             if (Years == ShotYears.Rewind) fraction = (FrameCount - 1 - frame) / (double)(FrameCount - 1);
+            if (Path == ShotPath.Collapse)
+            {
+                int reverse = FrameCount - 1 - frame;
+                if (Years == ShotYears.Restore) fraction = reverse / (double)(FrameCount - 1);
+                if (Years == ShotYears.Return) fraction = Math.Min(frame, reverse) / (double)(FrameCount / 2 - 1);
+                return (collapseYear + fraction * CollapseSequence.Duration, closeUp);
+            }
             // Give the first century enough screen time for the changes in the street to read.
             double year = Years == ShotYears.Century ? fraction * 100 :
                 SimulationClock.MaxYear * fraction * fraction * fraction;

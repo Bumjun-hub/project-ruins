@@ -35,7 +35,7 @@
             <ui:Label class="micro accent" text="TIMELAPSE   /   EP.01"/>
             <ui:Label class="field" text="카메라 경로"/>
             <ui:VisualElement class="row" name="paths"/>
-            <ui:Label class="field" text="경과 연도"/>
+            <ui:Label class="field" name="rangeTitle" text="경과 연도"/>
             <ui:VisualElement class="row" name="ranges"/>
             <ui:Label class="field" text="재생 길이"/>
             <ui:VisualElement class="row" name="duration"/>

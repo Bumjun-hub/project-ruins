@@ -123,14 +123,20 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        public static void Building(BlockMesh m, Site site, DamageStage stage = DamageStage.Intact)
+        internal static Paint Wall(int variant) => ((variant / 7) % 4) switch
+        {
+            0 => Brick, 1 => Limestone, 2 => Sand, _ => Concrete
+        };
+
+        public static void Building(BlockMesh m, Site site, DamageStage stage = DamageStage.Intact,
+            CollapseView collapse = null)
         {
             bool shop = site.Kind == SiteKind.Shop;
             int v = site.Variant;
             int floors = site.Floors;
             float height = site.FacadeHeight;
             float w = site.Width, d = site.Depth;
-            Paint wall = ((v / 7) % 4) switch { 0 => Brick, 1 => Limestone, 2 => Sand, _ => Concrete };
+            Paint wall = Wall(v);
             Paint accent = site.Turn % 2 == 0 ? Rust : Teal;
             bool collapsed = stage == DamageStage.PartialCollapse;
             if (stage == DamageStage.Ruins)
@@ -153,6 +159,7 @@ namespace ProjectRuins.WorldGeneration
                 }
             }
 
+            var shell = m;
             // Use a common facade coordinate system. Negative local Z faces the street.
             for (int face = 0; face < 4; face++)
             {
@@ -222,13 +229,16 @@ namespace ProjectRuins.WorldGeneration
                         for (int level = 1; level < top; level++)
                             Panel(Stone, pier, level * 3.2f + 1.18f, .176f, .081f, .226f, .112f);
                     }
-                    for (int floor = 1; floor < top; floor++)
+                    for (int floor = 1; floor < (collapse == null ? top : floors); floor++)
                     {
+                        // Route the original windows, frames and equipment to their moving floor.
+                        m = floor < top ? shell : collapse.Part(column, floor);
+                        var damageStage = floor < top ? stage : DamageStage.ExposedFacade;
                         float y = 2.25f + floor * 3.2f;
                         Paint pane = ((v >> (floor + bay)) & 3) == 0 ? SkyPane : Pane;
                         int damage = (v % 7 + floor * 3 + bay * 5 + face) % 7;
-                        bool stripped = stage >= DamageStage.ExposedFacade && damage < (int)stage - 1;
-                        if (stage >= DamageStage.BrokenGlass && damage < (int)stage * 2)
+                        bool stripped = damageStage >= DamageStage.ExposedFacade && damage < (int)damageStage - 1;
+                        if (damageStage >= DamageStage.BrokenGlass && damage < (int)damageStage * 2)
                         {
                             RuinGeometry.Opening(m, rot, edge, x, y, step * .68f, 1.86f, stripped);
                             if (stripped) continue;
@@ -267,6 +277,7 @@ namespace ProjectRuins.WorldGeneration
                             Panel(Slate, unit + .51f, cy + .21f, .043f, .045f, .12f, .048f);
                         }
                     }
+                    m = shell;
                 }
                 if (collapsed) continue;
                 if (shop)

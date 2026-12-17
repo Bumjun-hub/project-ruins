@@ -239,8 +239,27 @@ namespace ProjectRuins.UI
             cinema = hud.Q<Button>("cinema");
             cinema.SetEnabled(sceneCamera != null);
             cinema.clicked += () => ToggleMenu(film);
-            Choices("paths", new[] { "거리 진입", "공중 선회", "현재 구도 고정" }, pathIndex, i => pathIndex = i);
-            Choices("ranges", new[] { "0 → 1000년", "0 → 100년", "1000 → 0년" }, rangeIndex, i => rangeIndex = i);
+            var normal = new[] { "0 → 1000년", "0 → 100년", "1000 → 0년" };
+            var collapse = new[] { "붕괴", "붕괴 후 복원", "역재생" };
+            void UpdateRangeTitle() => film.Q<Label>("rangeTitle").text = pathIndex == (int)ShotPath.Collapse
+                ? "동쪽 상가  ·  붕괴 시작부터 8년간" : "경과 연도";
+            UpdateRangeTitle();
+            Choices("paths", new[] { "거리 진입", "공중 선회", "구도 고정", "상가 붕괴" }, pathIndex, i =>
+            {
+                bool wasPilot = pathIndex == (int)ShotPath.Collapse;
+                pathIndex = i;
+                bool pilot = i == (int)ShotPath.Collapse;
+                if (pilot == wasPilot) return;
+                UpdateRangeTitle();
+                rangeIndex = 0;
+                for (int j = 0; j < 3; j++)
+                {
+                    var button = film.Q<Button>("ranges" + j);
+                    button.text = (pilot ? collapse : normal)[j];
+                    button.EnableInClassList("active", j == 0);
+                }
+            });
+            Choices("ranges", pathIndex == (int)ShotPath.Collapse ? collapse : normal, rangeIndex, i => rangeIndex = i);
             Choices("duration", new[] { "10초", "20초", "30초" }, seconds / 10 - 1, i => seconds = (i + 1) * 10);
             hud.Q<Button>("watch").clicked += () => StartTake(false);
             var record = hud.Q<Button>("record");
@@ -274,7 +293,11 @@ namespace ProjectRuins.UI
             if (director == null || director.Running || comparing) return;
             try
             {
-                director.Begin(new TimelapseShot((ShotPath)pathIndex, (ShotYears)rangeIndex, seconds), export);
+                var shot = pathIndex == (int)ShotPath.Collapse
+                    ? new TimelapseShot(world.PilotShop.Placement, world.PilotShop.Structure,
+                        ShotYears.Fall + rangeIndex, seconds)
+                    : new TimelapseShot((ShotPath)pathIndex, (ShotYears)rangeIndex, seconds);
+                director.Begin(shot, export);
                 exporting = export;
                 CloseMenus();
                 hidden = true;

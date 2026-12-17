@@ -12,6 +12,7 @@ namespace ProjectRuins.WorldGeneration
         public StructurePlan Structure { get; private set; }
         public DamageStage Stage { get; private set; }
         private (Mesh mesh, Material[] materials)[] stages;
+        private CollapseView collapse;
         private MeshFilter filter;
         private MeshRenderer meshRenderer;
         private MeshCollider collision;
@@ -27,10 +28,13 @@ namespace ProjectRuins.WorldGeneration
             for (int i = 1; i < stages.Length; i++)
             {
                 var builder = new BlockMesh();
-                StreetGeometry.Building(builder, Placement, (DamageStage)i);
+                bool pilot = Id == CollapseSequence.Pilot && i == (int)DamageStage.PartialCollapse;
+                if (pilot) collapse = new CollapseView(this);
+                StreetGeometry.Building(builder, Placement, (DamageStage)i, pilot ? collapse : null);
                 var mesh = builder.Finish(Id + "/" + (DamageStage)i, palette, slot, out var materials);
                 owned.Add(mesh);
                 stages[i] = (mesh, materials);
+                if (pilot) collapse.Build(Placement, StreetGeometry.Wall(Placement.Variant), slot, palette, owned);
             }
         }
 
@@ -41,6 +45,7 @@ namespace ProjectRuins.WorldGeneration
 
         private void ApplyStructure(double year)
         {
+            collapse?.Evaluate(year - Structure.CollapseYear);
             var next = Structure.Evaluate(year);
             if (next == Stage) return;
             var shape = stages[(int)next];

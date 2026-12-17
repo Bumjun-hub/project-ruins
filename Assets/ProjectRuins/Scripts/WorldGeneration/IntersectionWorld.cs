@@ -22,6 +22,7 @@ namespace ProjectRuins.WorldGeneration
         public int MetalCount { get; private set; }
         public double AverageWear { get; private set; }
         public double AverageCorrosion { get; private set; }
+        public WorldSite PilotShop { get; private set; }
         public int BuildingCount { get; private set; }
         public int CollapsedCount { get; private set; }
 
@@ -172,6 +173,7 @@ namespace ProjectRuins.WorldGeneration
                 {
                     view.PrepareBuilding(slot, palette, meshes);
                     buildings.Add(site.Id, view);
+                    if (site.Id == CollapseSequence.Pilot) PilotShop = view;
                 }
             }
             BuildingCount = buildings.Count;
@@ -201,6 +203,7 @@ namespace ProjectRuins.WorldGeneration
             vegetation?.Dispose();
             vegetation = null;
             surfaces.Clear();
+            PilotShop = null;
             if (generated)
             {
                 generated.gameObject.SetActive(false);
