@@ -24,33 +24,36 @@ namespace ProjectRuins.Editor
 
         static IntersectionMovie()
         {
-            CinematicCamera.OpenWriter = (world, shot, anchor) => new IntersectionMovie(world, shot, anchor);
+            CinematicCamera.OpenWriter = (world, shot, _) =>
+            {
+                string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings"));
+                string take = $"EP01-{world.Seed}-{shot.Path}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
+                return new IntersectionMovie(world, Path.Combine(root, take), Width, Height,
+                    $"path={shot.Path},building={shot.BuildingId},years={shot.Years},seconds={shot.Seconds}");
+            };
         }
 
-        private IntersectionMovie(IntersectionWorld world, TimelapseShot shot, Pose anchor)
+        internal IntersectionMovie(IntersectionWorld world, string folder, int width, int height, string settings)
         {
             host = world;
-            string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings"));
-            directory = Path.Combine(root, $"EP01-{world.Seed}-{shot.Path}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}");
+            directory = folder;
             Directory.CreateDirectory(directory);
             try
             {
                 log = new StreamWriter(Path.Combine(directory, "frames.csv"));
                 var c = world.Climate;
-                log.WriteLine(FormattableString.Invariant($"# EP01 v{TimelapseShot.Version},seed={world.Seed},heat={c.Heat:R},humidity={c.Humidity:R},rain={c.Rain:R},wind={c.Wind:R},path={shot.Path},building={shot.BuildingId},years={shot.Years},seconds={shot.Seconds},fps={TimelapseShot.Fps}"));
+                log.WriteLine(FormattableString.Invariant($"# EP01 v{TimelapseShot.Version},seed={world.Seed},heat={c.Heat:R},humidity={c.Humidity:R},rain={c.Rain:R},wind={c.Wind:R},{settings},fps={TimelapseShot.Fps}"));
                 log.WriteLine("frame,year,x,y,z,qx,qy,qz,qw,fov,rgbaHash");
                 regions = new StreamWriter(Path.Combine(directory, "regions.csv"));
                 regions.WriteLine("frame,region,version,seed,year,heat,humidity,rain,wind,localX,localY,localZ,qx,qy,qz,qw");
-                target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
-                pixels = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
+                target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+                pixels = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 var track = new VideoTrackAttributes
                 {
-                    width = Width, height = Height, frameRate = new MediaRational(TimelapseShot.Fps),
+                    width = checked((ushort)width), height = checked((ushort)height), frameRate = new MediaRational(TimelapseShot.Fps),
                     includeAlpha = false, bitRateMode = VideoBitrateMode.High
                 };
                 encoder = new MediaEncoder(Path.Combine(directory, "partial.mp4"), track);
-                this.shot = shot;
-                this.anchor = anchor;
             }
             catch
             {
@@ -59,10 +62,9 @@ namespace ProjectRuins.Editor
             }
         }
 
-        private readonly TimelapseShot shot;
-        private readonly Pose anchor;
+        public void Write(Camera camera, int frame) => Write(camera, frame, null);
 
-        public void Write(Camera camera, int frame)
+        internal void Write(Camera camera, int frame, string still)
         {
             var previous = camera.targetTexture;
             var active = RenderTexture.active;
@@ -71,12 +73,13 @@ namespace ProjectRuins.Editor
                 camera.targetTexture = target;
                 camera.Render();
                 RenderTexture.active = target;
-                pixels.ReadPixels(new Rect(0, 0, Width, Height), 0, 0, false);
+                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
                 if (!encoder.AddFrame(pixels)) throw new IOException("MP4 frame encoding failed.");
                 var p = camera.transform.position;
                 var q = camera.transform.rotation;
                 var hash = Hash128.Compute(pixels.GetRawTextureData<byte>());
-                double year = shot.Sample(frame, anchor).year;
+                if (still != null) File.WriteAllBytes(Path.Combine(directory, still), pixels.EncodeToPNG());
+                double year = host.Clock.Year;
                 log.WriteLine(FormattableString.Invariant($"{frame},{year:R},{p.x:R},{p.y:R},{p.z:R},{q.x:R},{q.y:R},{q.z:R},{q.w:R},{camera.fieldOfView:R},{hash}"));
                 var link = host.NorthRoad;
                 var eye = host.transform.InverseTransformPoint(p);
@@ -112,13 +115,19 @@ namespace ProjectRuins.Editor
             current?.Dispose();
         }
 
+        private static void Release(UnityEngine.Object resource)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(resource);
+            else UnityEngine.Object.DestroyImmediate(resource);
+        }
+
         public void Dispose()
         {
             try { CloseEncoder(); }
             finally
             {
-                if (target) { target.Release(); UnityEngine.Object.Destroy(target); }
-                if (pixels) UnityEngine.Object.Destroy(pixels);
+                if (target) { target.Release(); Release(target); }
+                if (pixels) Release(pixels);
                 log?.Dispose();
                 log = null;
                 regions?.Dispose();

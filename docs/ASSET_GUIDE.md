@@ -62,9 +62,15 @@ Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porce
 
 프로젝트에서 직접 작성한 메시 생성 코드와 기존 재질을 사용한다. 외부 모델·텍스처 사용이나 추가 생성 비용은 없다. 고정 프리팹 등록 대신 배치 ID와 Seed로 재생성하며, 각 오브젝트의 LOD Group에서 두 단계를 비교한다. 나중에 자라는 어린 나무는 별도 식생 시스템이 관리한다.
 
+## Tripo 차량 두 종의 영상·Windows 사용 근거
+
+2026-12-18 사용자가 두 모델을 만들 때도 Tripo Studio Pro 3,000크레딧 요금제를 구독 중이었다고 확인했다. 연결된 개인 계정에서 세단과 SUV의 모델 ID와 생성 작업 ID를 대조했다. 두 모델은 2026-12-17 한국 시각 각각 12시 00분과 12시 21분에 텍스트로 생성됐다. 구독 근거는 계정 소유자의 확인이다. MCP로는 모델과 생성 시각을 확인했고 결제 내역은 수집하지 않았다.
+
+[Tripo 약관 제5.2조](https://www.tripo3d.ai/terms)와 [공식 라이선스 안내](https://studio.tripo3d.ai/sitehost-legal/legal-center/)에 따르면 유료 구독 중 또는 유료 이용권으로 생성한 콘텐츠는 상업 영상과 게임에 사용·배포할 수 있다. 무료 생성물도 상업적 사용이 가능하며 다른 사람에게도 같은 이용이 허용된다. 제3자 권리와 관련 법령은 별도로 적용된다. 두 모델은 2026-11-13 개정 약관 제5.2.2조를 근거로 EP.01 수익화 영상과 Windows 실행 파일에 사용한다. 제5.2.3조에 따른 공개 여부는 다른 이용자의 권한 등에 영향을 준다. 두 모델의 공개 설정은 변경하지 않았다.
+
 ## EP01-CAR-01 반입 기록
 
-2026-12-17에 Tripo Studio 사용자 계정에서 Smart Mesh Nexus-v2.0-20260801로 생성했다. 삼각형 목표 20,000, 대칭, Standard 2K, PBR을 켰고 조명 제거는 지정하지 않았다. 생성 작업 ID는 `01a281ed-b595-751e-9390-7e931cfde10d`, 모델 ID는 `01a281f2-02bd-75cf-8402-8780eb20539f`다. 영상·Windows 사용 가능 여부는 사용자 진술을 기록했다. 외부 배포 전에 생성 당시 권한 증빙을 확인한다.
+2026-12-17에 Tripo Studio 사용자 계정에서 Smart Mesh Nexus-v2.0-20260801로 생성했다. 삼각형 목표 20,000, 대칭, Standard 2K, PBR을 켰고 조명 제거는 지정하지 않았다. 생성 작업 ID는 `01a281ed-b595-751e-9390-7e931cfde10d`, 모델 ID는 `01a281f2-02bd-75cf-8402-8780eb20539f`다. 사용 근거는 위 차량 공통 기록을 참고한다.
 
 > One original unbranded modern four-door compact sedan for a realistic contemporary East Asian city street. Complete stationary vehicle, 4.50 m long, 1.86 m wide including mirrors, 1.48 m tall. Clean factory condition, muted warm silver painted steel, dark tinted windows, black rubber tires, alloy wheels, clear headlights, red tail lamps, subtle panel gaps, side mirrors and door handles. Four grounded wheels facing straight. Distinct body, glazing, wheels and lamp surfaces with separate material regions. Low-poly game-ready exterior, clean UVs, realistic PBR, neutral even lighting, no baked shadows. Ground-center pivot, Y up, front toward positive Z. No branding, text, license numbers, people, scenery, ground plane, damage, rust or vegetation.
 
@@ -72,7 +78,7 @@ Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porce
 
 ## EP01-CAR-02 반입 기록
 
-2026-12-17 사용자 승인으로 Tripo Studio 계정에서 각진 5도어 SUV 한 대를 생성하고 FBX로 한 번 내보냈다. HD H3.5 일반 메시 상한 2,000,000, Standard 2K, 조명 제거, PBR을 사용했다. 생성 작업 ID는 `01a28203-88ea-72b2-88d7-fe00ddd96ba6`, 모델 ID는 `01a28205-2a85-7598-96b2-a8e6eef7bf0b`다. 계정에 대한 사용자 진술만 기록했다. 외부 배포 전에 모델 공개 상태와 생성 시점의 사용 권한을 확인한다.
+2026-12-17 사용자 승인으로 Tripo Studio 계정에서 각진 5도어 SUV 한 대를 생성하고 FBX로 한 번 내보냈다. HD H3.5 일반 메시 상한 2,000,000, Standard 2K, 조명 제거, PBR을 사용했다. 생성 작업 ID는 `01a28203-88ea-72b2-88d7-fe00ddd96ba6`, 모델 ID는 `01a28205-2a85-7598-96b2-a8e6eef7bf0b`다. 사용 근거는 위 차량 공통 기록을 참고한다. MCP 조회에는 공개 설정이 표시되지 않았다.
 
 > One original unbranded boxy five-door compact SUV for a realistic modern East Asian city. Tall flat roof with slim black roof rails, upright rear hatch, squared wheel arches, dark lower cladding, short overhangs, rectangular headlamps, vertical red tail lights. Neutral pearl silver paint, all windows fully closed with continuous dark tinted glass, black rubber tires, alloy wheels, two side mirrors. Four straight wheels touching the ground. Separate visible paint, glass, rubber and lamp surfaces. Width 1.89 m including mirrors, height 1.74 m, length 4.55 m. Ground-center pivot, Y up, front +Z. Clean intact factory condition, realistic 2K PBR, even neutral light. No logos, text, plate numbers, people, scenery, ground plane, baked shadows, rust or vegetation.
 
@@ -80,7 +86,7 @@ Blender에서 삼각형 1,940,180개를 근거리용 28,000개, 원거리용 5,4
 
 ## Tripo MCP 생성 기본값
 
-2026-12-17 사용자가 지정한 H3.5 설정을 적용한다. 생성 전 제작 목록과 실제 프롬프트를 공유한다. 공개 범위는 별도로 확인한다. [공식 요금표의 라이선스 항목](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits)에서 유료 플랜의 상업적 이용과 소유권에 비공개 조건을 명시하므로 공유 전용 상태로 임의 생성하지 않는다. EP01-CAR-01과 EP01-CAR-02 각각에 대한 크레딧 사용 허가는 이후 생성이나 재시도에 적용되지 않는다.
+2026-12-17 사용자가 지정한 H3.5 설정을 적용한다. 생성 전 제작 목록과 실제 프롬프트를 공유한다. 공개 범위는 별도로 확인한다. [요금표](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits)의 비공개 관련 안내와 최신 약관의 표현에 차이가 있다. 향후 생성 시 공유 전용 상태로 임의 생성하지 않는다. EP01-CAR-01과 EP01-CAR-02 각각에 대한 크레딧 사용 허가는 이후 생성이나 재시도에 적용되지 않는다.
 
 | 설정 | 값 |
 | --- | --- |

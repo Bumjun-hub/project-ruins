@@ -154,7 +154,7 @@ Editor 전체 Unity 할당량은 약 14MiB 늘었다. 각 구간은 1회 실행�
 
 ## Phase 12 측정 재현
 
-Windows x64가 활성화된 별도 검증 복사본의 루트에서 실행한다. 원본과 같은 버전의 Unity를 사용하고 다른 Unity 프로세스가 이 복사본을 열고 있지 않아야 한다. 출력은 `Builds/QA`에 갱신된다. 차량 사용 증빙 확인 전에는 결과물을 로컬 검증에만 쓴다.
+Windows x64가 활성화된 별도 검증 복사본의 루트에서 실행한다. 원본과 같은 버전의 Unity를 사용하고 다른 Unity 프로세스가 이 복사본을 열고 있지 않아야 한다. 출력은 `Builds/QA`에 갱신된다. 개발 빌드는 내부 검증용이다. 배포 시 [Phase 13 전용 절차](EP01_RELEASE.md)를 사용한다.
 
 ```powershell
 $unity = 'D:\Unity\Editors\6000.7.0f1\Editor\Unity.exe'

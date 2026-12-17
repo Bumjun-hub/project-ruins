@@ -16,7 +16,7 @@ MonoBehaviour:
   usage: 1
   purpose: EP01-CAR-02 / Last Intersection / 4 stationary vehicles
   source: Tripo Studio MCP / HD v3.5-20261108 / 01a28203-88ea-72b2-88d7-fe00ddd96ba6 / Blender 5.2.2
-  rights: "2026-12-17 \uC0AC\uC6A9\uC790 \uC9C4\uC220\uC0C1 \uC601\uC0C1 \uBC0F Windows \uBC30\uD3EC \uAC00\uB2A5 \uACC4\uC815. SUV \uACF5\uAC1C \uC0C1\uD0DC\uC640 \uC99D\uBE59 \uBBF8\uD655\uC778. \uC678\uBD80 \uBC30\uD3EC \uC804 \uC0DD\uC131 \uB2F9\uC2DC \uC57D\uAD00\uACFC \uACC4\uC815 \uAD8C\uD55C \uC7AC\uD655\uC778."
+  rights: "2026-12-18 \uACC4\uC815 \uC18C\uC720\uC790 \uD655\uC778. 2026-12-17 \uC0DD\uC131 \uB2F9\uC2DC Tripo Studio Pro 3,000\uD06C\uB808\uB527 \uAD6C\uB3C5 \uC911. \uC57D\uAD00 \uC81C5.2.2\uC870\uC5D0 \uB530\uB978 \uC601\uC0C1 \uC81C\uC791 \uBC0F Windows \uAC8C\uC784 \uBC30\uD3EC. \uCD9C\uCC98\uC640 \uC870\uAC74\uC740 docs/ASSET_GUIDE.md \uCC38\uC870."
   expectedSize: {x: 1.89, y: 1.74, z: 4.55}
   pivot: 0
   tripoTarget: 1

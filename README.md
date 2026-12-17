@@ -2,11 +2,13 @@
 
 **The World After Us.** 사람이 사라진 현대 도시가 시간과 기후에 따라 달라지는 과정을 관찰하는 Windows PC 환경 시뮬레이션.
 
-**Phase 12**에서 EP.01의 [성능 측정과 재현 절차](docs/PERFORMANCE.md)를 추가했다. 교차로 북쪽의 20m 임시 도로를 자유롭게 오갈 수 있다. 상가와 아파트 8동의 층별 붕괴와 주변 거리의 변화를 재생할 수 있다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
+**Phase 13**에서 EP.01 단독판의 [Windows 배포 및 영상 제작 절차](docs/EP01_RELEASE.md)를 추가했다. 교차로 북쪽의 20m 임시 도로를 자유롭게 오갈 수 있다. 상가와 아파트 8동의 층별 붕괴와 주변 거리의 변화를 재생할 수 있다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
 
 EP.01~07은 독립적으로 플레이하고 촬영할 수 있는 지역으로 만들고, EP.08에서 하나의 도시로 연결할 계획이다. 현재는 EP.01을 개발 중이다. [에피소드 로드맵](docs/ROADMAP.md)과 [도시 배치 및 연결 설계](docs/CITY_PLAN.md)를 참고한다.
 
 ## EP.01 — The Last Intersection
+
+**Windows에서 바로 플레이**하려면 `ProjectRuins-EP01-Windows-x64.zip`의 압축을 모두 풀고 `ProjectRuins.exe`를 실행한다. 0년에서 **10× → 재생**을 누르거나 **타임랩스 → 거리 진입 → 30초 → 미리보기**를 선택한다. [조작 안내](docs/EP01-Windows.txt)와 [최종 영상 촬영표](docs/EP01_RELEASE.md)를 참고한다.
 
 [내부 QA용 Windows 빌드](docs/PERFORMANCE.md)를 만들었다면 `Builds/QA/ProjectRuinsQA.exe`를 인자 없이 실행해 직접 플레이할 수 있다. 실행 파일과 같은 폴더의 데이터와 DLL을 함께 유지한다. 자동 측정은 `-ruinsBenchmark`를 붙여 실행한다.
 
@@ -141,7 +143,7 @@ Play 중 **타임랩스 → 건물 붕괴 → 방향(동·남·서·북) → 상
 | 실행 파일 | `D:\Unity\Editors\6000.7.0f1\Editor\Unity.exe` |
 | 렌더링 | URP `17.7.0`, Linear, Standalone 기본 품질 PC → `Assets/Settings/PC_RPAsset.asset` |
 | 입력·테스트 | Input System `6.7.0`, 내장 UI Toolkit, 기존 의존성 Unity Test Framework `1.9.0`, `com.unity.ext.nunit` `2.1.1` |
-| 대상 | 활성 대상 `StandaloneWindows64`. Editor API에서 Windows x64 지원을 확인했다. Phase 12는 내부 QA용 개발 빌드를 사용한다. 배포본 제작과 오프라인 검증은 Phase 13 범위다. |
+| 대상 | 활성 대상 `StandaloneWindows64`. Editor API에서 Windows x64 지원을 확인했다. Phase 12는 내부 QA용 개발 빌드를 사용한다. Phase 13은 개발 옵션을 끈 Windows x64 배포본을 별도로 만든다. |
 | CLI | PATH에서 Unity Hub 별칭을 확인했다. `Unity`와 `unity-cli`는 찾지 못해 설치된 Editor의 절대 경로로 직접 배치를 실행했다. |
 | 원본 구조 | `Assets/Scenes/SampleScene.unity`, `Assets/Settings`, `Assets/TutorialInfo`, Input Actions, `Packages`, `ProjectSettings`를 보존했다. |
 
