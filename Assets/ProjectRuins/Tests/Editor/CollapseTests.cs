@@ -29,6 +29,31 @@ namespace ProjectRuins.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => CollapseSequence.Progress(2, 0, 1, 1));
         }
 
+        [Test]
+        public void TowerShotFitsTheFacadeAndRoofOnBothSidesOfTheStreet()
+        {
+            for (int seed = 1700; seed < 1750; seed++)
+            {
+                var site = IntersectionPlan.Generate(seed).Single(s => s.Id == CollapseSequence.Pilot);
+                var shot = new TimelapseShot(site, new StructurePlan(seed, site), ShotYears.Fall, 10);
+                var pose = shot.Sample(0, Pose.identity).pose;
+                void InFrame(float x, float y, float z)
+                {
+                    var point = new Vector3(site.X + x, y + IntersectionPlan.CurbHeight, site.Z + z);
+                    var local = Quaternion.Inverse(pose.rotation) * (point - pose.position);
+                    float halfHeight = local.z * Mathf.Tan(57 * .5f * Mathf.Deg2Rad);
+                    Assert.Less(Mathf.Abs(local.y), halfHeight, seed.ToString());
+                    Assert.Less(Mathf.Abs(local.x), halfHeight * 16 / 9, seed.ToString());
+                }
+                foreach (int side in new[] { -1, 1 })
+                {
+                    InFrame(side * 7.3f, 0, -7.8f);
+                    InFrame(side * 7.14f, site.FacadeHeight + 1.25f, -7.58f);
+                }
+                InFrame(4.52f, site.FacadeHeight + 2.61f, -.5f);
+            }
+        }
+
         [TestCase(1707)]
         [TestCase(1713)]
         [TestCase(1716)]

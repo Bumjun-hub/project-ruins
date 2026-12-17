@@ -89,17 +89,17 @@ namespace ProjectRuins.Tests
         }
 
         [UnityTest]
-        public IEnumerator CornerShopsLoseDisplayPanesAndRestoreTheSameInterior()
+        public IEnumerator TowerLobbyLosesPanesAndRestoresAcrossBothCollapseDirections()
         {
             yield return new EnterPlayMode();
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var world = Object.FindAnyObjectByType<IntersectionWorld>();
-            foreach (int floors in new[] { 3, 4, 5 })
+            foreach (int side in new[] { 0, 1 })
             {
                 int seed = Enumerable.Range(1707, 100).First(n =>
-                    IntersectionPlan.Generate(n).Single(s => s.Id == CollapseSequence.Pilot).Floors == floors);
+                    (IntersectionPlan.Generate(n).Single(s => s.Id == CollapseSequence.Pilot).Variant & 1) == side);
                 world.Clock.Seek(0);
                 world.Generate(seed);
                 yield return null;
@@ -107,6 +107,9 @@ namespace ProjectRuins.Tests
                 var filter = shop.GetComponent<MeshFilter>();
                 var renderer = shop.GetComponent<MeshRenderer>();
                 var initial = filter.sharedMesh;
+                Assert.AreEqual(9, shop.Placement.Floors);
+                Assert.Greater(initial.bounds.max.y, 29f);
+                Assert.IsFalse(renderer.sharedMaterials.Any(m => m.name == "Timber"));
                 int PaneCount(double year)
                 {
                     world.Clock.Seek(year);

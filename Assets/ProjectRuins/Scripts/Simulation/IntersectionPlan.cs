@@ -20,6 +20,7 @@ namespace ProjectRuins.Simulation
         public float HalfZ => (Turn % 2 == 0 ? Depth : Width) * .5f;
         public int Floors => Kind switch
         {
+            SiteKind.Shop when Id == CollapseSequence.Pilot => 9,
             SiteKind.Shop => 3 + Variant % 3,
             SiteKind.Apartment => 5 + Variant % 3,
             _ => 0
@@ -49,7 +50,7 @@ namespace ProjectRuins.Simulation
 
     public static class IntersectionPlan
     {
-        public const int Version = 1;
+        public const int Version = 2;
         public const int DefaultSeed = 1707;
         public const float Radius = 44;
         public const float CurbHeight = .15f;

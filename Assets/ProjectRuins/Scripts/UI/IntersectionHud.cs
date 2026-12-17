@@ -16,7 +16,7 @@ namespace ProjectRuins.UI
         private static readonly int[] Rates = { 1, 5, 10, 25, 100 };
         private static readonly int[] Years = { 0, 1, 10, 25, 50, 100, 250, 500, 1000 };
         private static readonly string[] Climates = { "온대", "건조", "고온다습", "한랭", "강풍 해안" };
-        private static readonly string[] Views = { "교차로", "가로수", "모퉁이 상가", "횡단보도", "자유 이동", "드론" };
+        private static readonly string[] Views = { "교차로", "가로수", "업무 빌딩", "횡단보도", "자유 이동", "드론" };
         private static readonly string[] Percent = MakePercent();
         private static string[] MakePercent()
         {
@@ -224,7 +224,11 @@ namespace ProjectRuins.UI
             {
                 case 0: t.SetPositionAndRotation(original.position, original.rotation); break;
                 case 1: t.position = new Vector3(10, 2.1f, 6.4f); t.LookAt(new Vector3(19, 4, 12.7f)); break;
-                case 2: t.position = new Vector3(13, 14, 1); t.LookAt(new Vector3(23, 6, 22)); break;
+                case 2:
+                    var center = world.PilotShop.transform.position;
+                    t.position = center + new Vector3(-26, 13, -34);
+                    t.LookAt(center + Vector3.up * 15);
+                    break;
                 case 3: t.position = new Vector3(13.9f, 1.62f, 6.37f); t.LookAt(new Vector3(6, 1.1f, 7.05f)); break;
             }
             for (int i = 0; i < Views.Length; i++) views[i].EnableInClassList("active", i == index);
@@ -242,9 +246,9 @@ namespace ProjectRuins.UI
             var normal = new[] { "0 → 1000년", "0 → 100년", "1000 → 0년" };
             var collapse = new[] { "붕괴", "붕괴 후 복원", "역재생" };
             void UpdateRangeTitle() => film.Q<Label>("rangeTitle").text = pathIndex == (int)ShotPath.Collapse
-                ? "동쪽 상가  ·  붕괴 시작부터 8년간" : "경과 연도";
+                ? "동쪽 빌딩  ·  붕괴 시작부터 8년간" : "경과 연도";
             UpdateRangeTitle();
-            Choices("paths", new[] { "거리 진입", "공중 선회", "구도 고정", "상가 붕괴" }, pathIndex, i =>
+            Choices("paths", new[] { "거리 진입", "공중 선회", "구도 고정", "빌딩 붕괴" }, pathIndex, i =>
             {
                 bool wasPilot = pathIndex == (int)ShotPath.Collapse;
                 pathIndex = i;
