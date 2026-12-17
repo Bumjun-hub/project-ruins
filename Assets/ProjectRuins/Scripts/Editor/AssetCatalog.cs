@@ -95,6 +95,18 @@ namespace ProjectRuins.Editor
         {
             var record = (AssetRecord)target;
             if (DrawDefaultInspector()) report = null;
+            if (record.tripoTarget != TripoTarget.None)
+            {
+                serializedObject.Update();
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("modelId"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("creator"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("createdOn"), new GUIContent("생성일 (yyyy-MM-dd)"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("videoRightsChecked"), new GUIContent("영상 사용 확인"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("buildRightsChecked"), new GUIContent("실행 파일 배포 확인"));
+                if (record.tripoTarget is TripoTarget.Shop or TripoTarget.Apartment)
+                    EditorGUILayout.PropertyField(serializedObject.FindProperty("floors"));
+                if (serializedObject.ApplyModifiedProperties()) report = null;
+            }
             EditorGUILayout.Space();
             EditorGUILayout.SelectableLabel(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(record)),
                 EditorStyles.miniLabel, GUILayout.Height(18));
@@ -103,6 +115,7 @@ namespace ProjectRuins.Editor
             {
                 EditorGUILayout.LabelField("Measured X / Y / Z", report.HasGeometry ? $"{report.Bounds.size:F3} m" : "—");
                 EditorGUILayout.LabelField($"Renderers {report.Renderers}   Colliders {report.Colliders}   LOD Groups {report.LodGroups}");
+                foreach (string detail in report.Details) EditorGUILayout.LabelField(detail);
                 if (report.Errors.Count == 0)
                     EditorGUILayout.HelpBox("검사 통과. 실제 정면과 사용 권한은 직접 확인해 줘.", MessageType.Info);
                 foreach (string error in report.Errors) EditorGUILayout.HelpBox(error, MessageType.Error);

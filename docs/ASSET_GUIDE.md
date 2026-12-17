@@ -52,6 +52,27 @@ Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porce
 - 재질별 슬롯과 UV0를 유지하고 노후화 조회용 UV1을 확보한다. 각 LOD에 같은 구획 ID와 피벗을 사용한다. 한쪽이 내려앉을 때 외벽이 중복되거나 부착물만 공중에 남지 않는지 확인한다. 단계별 충돌용 형상은 시각 메시와 구분한다.
 - 이 기준은 향후 통합 사양이다. 외부 모델의 생성·반입은 승인과 권리 확인 후 진행한다.
 
+## EP01-CAR-01 반입 기록
+
+2026-12-17에 Tripo Studio 사용자 계정에서 Smart Mesh Nexus-v2.0-20260801로 생성했다. 삼각형 목표 20,000, 대칭, Standard 2K, PBR을 켰고 조명 제거는 지정하지 않았다. 생성 작업 ID는 `01a281ed-b595-751e-9390-7e931cfde10d`, 모델 ID는 `01a281f2-02bd-75cf-8402-8780eb20539f`다. 영상·Windows 사용 가능 여부는 사용자 진술을 기록했다. 외부 배포 전에 생성 당시 권한 증빙을 확인한다.
+
+> One original unbranded modern four-door compact sedan for a realistic contemporary East Asian city street. Complete stationary vehicle, 4.50 m long, 1.86 m wide including mirrors, 1.48 m tall. Clean factory condition, muted warm silver painted steel, dark tinted windows, black rubber tires, alloy wheels, clear headlights, red tail lamps, subtle panel gaps, side mirrors and door handles. Four grounded wheels facing straight. Distinct body, glazing, wheels and lamp surfaces with separate material regions. Low-poly game-ready exterior, clean UVs, realistic PBR, neutral even lighting, no baked shadows. Ground-center pivot, Y up, front toward positive Z. No branding, text, license numbers, people, scenery, ground plane, damage, rust or vegetation.
+
+실제 결과는 옆창이 열린 해치백에 가깝고 재질은 하나다. 등록 이름은 Sedan으로 유지한다. Blender에서 바닥 중심 피벗, +Z 전방, 폭 1.86m × 높이 1.48m × 길이 4.50m로 맞췄다. 근거리 20,245개와 원거리 4,655개 삼각형을 사용한다.
+
+## Tripo MCP 생성 기본값
+
+2026-12-17 사용자가 지정한 H3.5 설정을 적용한다. 생성 전 제작 목록과 실제 프롬프트를 공유한다. 공개 범위는 별도로 확인한다. [공식 요금표의 라이선스 항목](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits)에서 유료 플랜의 상업적 이용과 소유권에 비공개 조건을 명시하므로 공유 전용 상태로 임의 생성하지 않는다. 이번 EP01-CAR-01 한 건에 대한 크레딧 사용 허가는 이후 생성이나 재시도에 적용되지 않는다.
+
+| 설정 | 값 |
+| --- | --- |
+| 모델 | HD H3.5 (`v3.5-20261108`), 일반 지오메트리, 삼각형 상한 2,000,000 |
+| 텍스처 | 사용, 2K Standard, 조명 제거 켜기, PBR 켜기 |
+| 추가 옵션 | 울트라 메시, 파트 보완, 부분별 생성, 4K·8K 끄기 |
+| 비용 기준 | 사용자 Studio 캡처의 45크레딧은 참고값이다. 계정별 요금과 지원 옵션을 확인하고 불일치 또는 금액 불확실 시 사용자에게 먼저 알린다. 다른 모델로 임의 변경하지 않는다. |
+
+MCP에 파트 보완 스위치가 없으면 별도 보완 작업을 요청하지 않는다. 생성 상한과 게임용 메시 예산은 분리한다. 원본은 프로젝트 밖에 보존하고, Blender에서 실루엣·바퀴·UV를 확인한 다음 Unity용 LOD를 따로 만든다.
+
 ## 제작 요청 전
 
 단순 구조는 Unity 또는 Blender로 만든다. 복잡한 모델만 Tripo 후보로 검토한다. 크레딧을 사용하기 전에 다음 항목과 에셋별 프롬프트를 사용자에게 전달한다.

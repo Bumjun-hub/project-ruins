@@ -219,7 +219,7 @@ namespace ProjectRuins.Editor
                 EditorGUILayout.LabelField("Corrosion", state.Corrosion.ToString("P2"));
             }
             EditorGUILayout.HelpBox(((WorldSite)target).Production
-                ? "제작용 거리 시설물이야. 원본은 Prefabs/Production에서 확인해."
+                ? "제작용 프리팹이야. 원본은 Prefabs/Production에서 확인해."
                 : "자동 생성된 테스트 형상이야. 개별 수정은 재생성할 때 사라져.", MessageType.Info);
         }
     }

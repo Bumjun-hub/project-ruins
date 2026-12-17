@@ -10,6 +10,10 @@ Shader "Project Ruins/Street Surface"
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("Depth", Float) = 1
+        [Toggle(_SEDAN)] _Sedan ("Vehicle PBR", Float) = 0
+        _NormalMap ("Normal", 2D) = "bump" {}
+        _RoughnessMap ("Roughness", 2D) = "white" {}
+        _MetalMap ("Metallic", 2D) = "black" {}
         [HideInInspector] _BaseMap ("Base", 2D) = "white" {}
     }
     SubShader
@@ -24,6 +28,7 @@ Shader "Project Ruins/Street Surface"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma shader_feature_local _SEDAN
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
@@ -41,6 +46,13 @@ Shader "Project Ruins/Street Surface"
                 float _Moisture;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
+            #if defined(_SEDAN)
+                TEXTURE2D(_BaseMap);
+                SAMPLER(sampler_BaseMap);
+                TEXTURE2D(_NormalMap);
+                TEXTURE2D(_RoughnessMap);
+                TEXTURE2D(_MetalMap);
+            #endif
 
             #include "SurfaceDecay.hlsl"
             #include "StreetDetail.hlsl"
@@ -51,16 +63,25 @@ Shader "Project Ruins/Street Surface"
                 float3 world : TEXCOORD0;
                 half3 normal : TEXCOORD1;
                 float3 uv : TEXCOORD2;
+                #if defined(_SEDAN)
+                    half4 tangent : TEXCOORD4;
+                #endif
                 nointerpolation float4 decay : TEXCOORD3;
             };
 
-            Varyings Vert(float3 vertex : POSITION, float3 normal : NORMAL, float3 uv : TEXCOORD0, float2 slot : TEXCOORD1)
+            Varyings Vert(float3 vertex : POSITION, float3 normal : NORMAL, float3 uv : TEXCOORD0, float2 slot : TEXCOORD1, float4 tangent : TANGENT)
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(vertex);
                 o.clip = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(normal);
+                #if defined(_SEDAN)
+                    o.tangent = half4(TransformObjectToWorldDir(tangent.xyz), tangent.w * GetOddNegativeScale());
+                #endif
                 o.uv = uv;
+                #if defined(_SEDAN)
+                    o.uv.z = slot.y;
+                #endif
                 o.decay = LOAD_TEXTURE2D(_DecayMap, int2(slot.x, 0));
                 return o;
             }
@@ -141,6 +162,34 @@ Shader "Project Ruins/Street Surface"
                     s.emission = s.albedo * 2.4 * power;
                     s.albedo *= lerp(.19,1,power);
                 }
+                #if defined(_SEDAN)
+                    half3 paint = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.xy).rgb;
+                    half rough = SAMPLE_TEXTURE2D(_RoughnessMap, sampler_BaseMap, i.uv.xy).r;
+                    half metal = SAMPLE_TEXTURE2D(_MetalMap, sampler_BaseMap, i.uv.xy).r;
+                    half3 t = normalize(i.tangent.xyz);
+                    half3 b = cross(lighting.normalWS, t) * i.tangent.w;
+                    half3 n = UnpackNormal(SAMPLE_TEXTURE2D(_NormalMap, sampler_BaseMap, i.uv.xy));
+                    lighting.normalWS = normalize(t * n.x + b * n.y + lighting.normalWS * n.z);
+                    // Tint bright neutral bodywork, retaining lamps and dark trim.
+                    half3 tint = i.uv.z < .5 ? half3(1,1,1) :
+                                 i.uv.z < 1.5 ? half3(.26,.42,.61) :
+                                 i.uv.z < 2.5 ? half3(.29,.5,.45) :
+                                 i.uv.z < 3.5 ? half3(.51,.48,.45) :
+                                 i.uv.z < 4.5 ? half3(.66,.28,.21) : half3(.88,.73,.52);
+                    half chroma = Max3(paint.r,paint.g,paint.b) - Min3(paint.r,paint.g,paint.b);
+                    half body = smoothstep(.04,.18,Luminance(paint)) * (1 - smoothstep(.04,.14,chroma));
+                    s.albedo = lerp(paint, paint * tint, body);
+                    s.smoothness = saturate(1 - rough);
+                    s.metallic = metal;
+                    // The source is one atlas. Use dark upper panels as a glazing approximation.
+                    half dark = 1 - smoothstep(.035, .14, Luminance(paint));
+                    half glass = dark * smoothstep(.69, .88, i.world.y);
+                    i.decay.y *= 1 - dark;
+                    i.decay.x = lerp(i.decay.x, i.decay.z, glass);
+                    half film = glass * i.decay.z;
+                    s.albedo = lerp(s.albedo, half3(.12,.112,.084), film * .55);
+                    s.smoothness *= 1 - film * .8;
+                #endif
                 if (i.decay.x > 0)
                     WeatherSurface(i.world, i.normal, facade, i.decay, s);
 

@@ -10,8 +10,10 @@ namespace ProjectRuins.WorldGeneration
     {
         private readonly Dictionary<SiteKind, GameObject> prefabs = new();
 
-        public FurnitureSet()
+        public FurnitureSet(GameObject car)
         {
+            if (Valid(car, true)) prefabs.Add(SiteKind.Car, car);
+            else Debug.LogWarning("[Ruins] Missing or invalid sedan. Using test geometry.");
             foreach (var kind in new[] { SiteKind.Signal, SiteKind.Lamp, SiteKind.Bench, SiteKind.Shelter, SiteKind.Bin })
             {
                 var prefab = Resources.Load<GameObject>("EP01/" + kind);
@@ -22,7 +24,7 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        private static bool Valid(GameObject prefab)
+        private static bool Valid(GameObject prefab, bool vehicle = false)
         {
             if (!prefab || !prefab.TryGetComponent(out LODGroup group) || group.lodCount != 2) return false;
             var levels = group.GetLODs();
@@ -34,6 +36,11 @@ namespace ProjectRuins.WorldGeneration
                     return false;
                 var materials = renderer.sharedMaterials;
                 if (materials.Length != filter.sharedMesh.subMeshCount) return false;
+                if (vehicle)
+                {
+                    if (materials.Length != 1 || !materials[0] || !materials[0].IsKeywordEnabled("_SEDAN")) return false;
+                    continue;
+                }
                 foreach (var mat in materials)
                     if (!mat || !mat.shader || !Enum.TryParse(mat.name, out Paint paint) || paint.ToString() != mat.name ||
                         !Enum.IsDefined(typeof(Paint), paint)) return false;
@@ -51,11 +58,11 @@ namespace ProjectRuins.WorldGeneration
             return go;
         }
 
-        public static void Bind(WorldSite view, int slot, Material[] palette, List<Mesh> owned)
+        public static void Bind(WorldSite view, int slot, Material[] palette, List<Mesh> owned, Material vehicle)
         {
             var site = view.Placement;
             // The plan's X-facing signals and -Z-facing seating use +Z-forward production models.
-            view.transform.localRotation *= Quaternion.Euler(0, site.Kind == SiteKind.Signal ? 90 : 180, 0);
+            view.transform.localRotation *= Quaternion.Euler(0, site.Kind is SiteKind.Signal or SiteKind.Car ? 90 : 180, 0);
             foreach (var level in view.GetComponent<LODGroup>().GetLODs())
             {
                 var renderer = level.renderers[0];
@@ -64,9 +71,14 @@ namespace ProjectRuins.WorldGeneration
                 owned.Add(mesh);
                 mesh.hideFlags = HideFlags.DontSave;
                 var lookup = new Vector2[mesh.vertexCount];
-                Array.Fill(lookup, new Vector2(slot, 0));
+                Array.Fill(lookup, new Vector2(slot, site.Kind == SiteKind.Car ? site.Variant % 6 : 0));
                 mesh.SetUVs(1, lookup);
                 filter.sharedMesh = mesh;
+                if (site.Kind == SiteKind.Car)
+                {
+                    renderer.sharedMaterial = vehicle;
+                    continue;
+                }
                 var materials = renderer.sharedMaterials;
                 for (int i = 0; i < materials.Length; i++)
                 {

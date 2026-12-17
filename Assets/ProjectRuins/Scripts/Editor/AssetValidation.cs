@@ -8,6 +8,7 @@ namespace ProjectRuins.Editor
     {
         public const float Tolerance = 0.01f;
         public readonly List<string> Errors = new List<string>();
+        public readonly List<string> Details = new List<string>();
         public Bounds Bounds { get; private set; }
         public bool HasGeometry { get; private set; }
         public int Renderers { get; private set; }
@@ -87,6 +88,7 @@ namespace ProjectRuins.Editor
                 if (!Near(pivot, Vector3.zero))
                     report.Errors.Add($"피벗 불일치. 루트에서 기준점까지 {pivot:F3} m.");
             }
+            if (record.tripoTarget != TripoTarget.None) TripoIntake.Check(record, report);
             return report;
         }
 

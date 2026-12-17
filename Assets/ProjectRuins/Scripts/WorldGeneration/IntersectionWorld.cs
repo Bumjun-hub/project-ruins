@@ -46,6 +46,7 @@ namespace ProjectRuins.WorldGeneration
             float moisture = (float)ClimateModel.Moisture(Climate);
             foreach (var material in palette)
                 if (material.shader == streetShader) material.SetFloat("_Moisture", moisture);
+            if (sedan) sedan.SetFloat("_Moisture", moisture);
             ApplyYear(Clock.Year);
         }
         private readonly List<WorldSite> surfaces = new List<WorldSite>();
@@ -53,6 +54,7 @@ namespace ProjectRuins.WorldGeneration
         private Color[] surfaceValues;
         private Transform generated;
         private Material[] palette;
+        private Material sedan;
         private readonly List<Mesh> meshes = new List<Mesh>();
 
         public void Initialize(Material template, int worldSeed)
@@ -136,7 +138,13 @@ namespace ProjectRuins.WorldGeneration
             palette = BlockMesh.CreatePalette(prototype, streetShader);
             foreach (var material in palette)
                 if (material.shader == streetShader) material.SetTexture("_DecayMap", decayMap);
-            var furniture = new FurnitureSet();
+            var vehicle = Resources.Load<GameObject>("EP01/Sedan");
+            if (vehicle && vehicle.TryGetComponent(out MeshRenderer body) && body.sharedMaterial)
+            {
+                sedan = new Material(body.sharedMaterial) { hideFlags = HideFlags.DontSave };
+                sedan.SetTexture("_DecayMap", decayMap);
+            }
+            var furniture = new FurnitureSet(vehicle);
             generated = Child("EP.01", transform).transform;
             var trees = new Dictionary<string, Transform>();
             var buildings = new Dictionary<string, WorldSite>();
@@ -159,7 +167,7 @@ namespace ProjectRuins.WorldGeneration
                 }
                 if (production)
                 {
-                    FurnitureSet.Bind(view, slot, palette, meshes);
+                    FurnitureSet.Bind(view, slot, palette, meshes, sedan);
                     continue;
                 }
                 var builder = new BlockMesh();
@@ -215,6 +223,8 @@ namespace ProjectRuins.WorldGeneration
             if (palette != null)
                 foreach (var material in palette) Release(material);
             palette = null;
+            if (sedan) Release(sedan);
+            sedan = null;
             if (decayMap) Release(decayMap);
             decayMap = null;
             surfaceValues = null;
