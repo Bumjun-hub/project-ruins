@@ -23,6 +23,7 @@ Shader "Project Ruins/Slab Impact"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
             #include "../CityNoise.hlsl"
+            #include "../MorningLight.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Elapsed;
@@ -99,7 +100,7 @@ Shader "Project Ruins/Slab Impact"
                 Light sun = GetMainLight();
                 half3 ambient = EvaluateAmbientProbe(half3(0,1,0));
                 half3 color = albedo * (ambient + half3(.16,.16,.16) + sun.color * .32);
-                return half4(ClampExposed(GetPreExposureMultiplier() * BlendDistanceFog(color,i.clip)), opacity);
+                return half4(ClampExposed(GetPreExposureMultiplier() * MorningAir(color,i.world,i.clip)), opacity);
             }
             ENDHLSL
         }

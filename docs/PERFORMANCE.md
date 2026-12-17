@@ -190,3 +190,16 @@ Select-String -Path Logs/qa-player.log,Logs/qa-editor.log -Pattern '^QA '
 - 각 구간 40프레임 준비 후 120프레임을 두 번 잰다. `Stopwatch`로 연속된 코루틴 복귀 간격을 재고 산술평균, 정렬한 114번째 값(p95), 최대를 기록한다. ProfilerRecorder로 Main Thread, Render Thread, GC Allocated In Frame, 배치, SetPass, 삼각형, 드로 콜과 `Ruins.Year`(연도 적용), `Ruins.Growth`(식생 갱신), `Ruins.Instances`(식생 제출)를 수집한다. Render Thread는 FrameTimingManager의 유효한 CPU 렌더 스레드 시간이 있으면 그 값을 우선한다. GPU는 FrameTimingManager가 반환한 양수 값만 사용한다. 카운터는 프레임 지연이 있고 CPU와 GPU 시간은 겹치므로 더하지 않는다.
 - 기본값은 Seed 1707, 온대, 화각 57°다. 전경은 (−4, 10, −29)에서 (1, 3.9, 0)을 바라본다. 차량 눈높이는 (11, 1.57, −1.5)에서 (21, 1.75, 3)을 바라본다. 드론은 (0, 30, −19)에서 아래로 55° 기울인다. 이동 시 전경에서 프레임당 (0.08, 0, 0.12)m 이동한다. 재생은 시계의 실제 경과 시간을 사용해 종료 연도가 실행마다 조금씩 다르다. 점프와 기후는 한 프레임마다 번갈아 바꾼다.
 - Windows 프로세스 작업 집합과 WDDM 전용 메모리는 약 400ms 대기 후 반복 조회한다. 조회 시간과 카운터 갱신 주기 때문에 순간 피크가 빠질 수 있다. Unity의 할당량과 그래픽 드라이버 할당량은 별도 지표다. 메시 비용은 생성한 메시별 `Profiler.GetRuntimeMemorySizeLong` 합계로 확인한다.
+
+## Phase 14 아침 조명 비교
+
+2026-12-18 KST, Unity 6000.7.0f1 그래픽 배치 Editor의 Play 모드, RTX 3060 Ti, DX12, PC 품질, LOD Bias 2, VSync 0, 1920×1080 RenderTexture에서 측정했다. [촬영 구도](VISUAL_GUIDE.md)는 Seed 1707, 온대, 수직 화각 57°다. 초기 임포트가 끝난 별도 복사본에서 `9440658`과 수정본을 각각 한 번 실행했다. 구도마다 30프레임 준비하고 코루틴 재개 간격을 Stopwatch로 90회 측정했다. p95는 정렬 후 86번째 표본이다. 이미지 저장 직전에 Profiler.GetTotalAllocatedMemoryLong으로 Editor 전체 Unity 할당량을 읽었다.
+
+| 구도 | 평균 ms 이전 → 이후 | p95 ms 이전 → 이후 | MiB 이전 → 이후 |
+| --- | --- | --- | --- |
+| 전경 0년 | 4.49 → 4.42 | 7.30 → 5.81 | 751.28 → 750.82 |
+| 상가 눈높이 0년 | 3.28 → 3.13 | 4.70 → 4.35 | 751.33 → 750.85 |
+| 동쪽 대각선 0년 | 3.95 → 3.17 | 5.35 → 4.56 | 751.38 → 750.89 |
+| 전경 1000년 | 8.09 → 8.36 | 9.96 → 10.27 | 758.05 → 757.55 |
+
+1000년 전경의 평균 간격이 0.27ms 늘었다. 다른 구도는 짧아졌으나 단일 실행의 편차가 포함되므로 성능 향상을 단정하지 않는다. 추가 반사 텍스처의 원시 데이터는 지역당 896바이트다. Editor 할당량 차이로 GPU 비용을 추정할 수 없다. Windows 플레이어 FPS, GPU 단독 시간, VRAM은 이번 단계에서 측정하지 않았다. 로컬 측정 로그는 `Logs/Light-original.log`와 `Logs/Light-final.log`다.

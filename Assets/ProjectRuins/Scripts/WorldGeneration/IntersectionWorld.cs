@@ -118,6 +118,7 @@ namespace ProjectRuins.WorldGeneration
         private readonly List<WorldSite> surfaces = new List<WorldSite>();
         private Texture2D decayMap;
         private Texture2D groundContact;
+        private StreetLightMap lightMap;
         private Color[] surfaceValues;
         private Transform generated;
         private Material[] palette;
@@ -188,6 +189,7 @@ namespace ProjectRuins.WorldGeneration
                 if (site.Stage >= DamageStage.PartialCollapse) CollapsedCount++;
             }
             AverageWear = wear / surfaces.Count;
+            lightMap?.Evaluate(year);
             AverageCorrosion = MetalCount == 0 ? 0 : corrosion / MetalCount;
             if (NorthRoad != null) surfaceValues[^1] = NorthRoad.Evaluate(year, Climate);
             decayMap.SetPixels(surfaceValues);
@@ -287,6 +289,13 @@ namespace ProjectRuins.WorldGeneration
                 }
             }
             BuildingCount = buildings.Count;
+            if (streetShader)
+            {
+                lightMap = new StreetLightMap(views);
+                foreach (var material in palette)
+                    if (material.shader == streetShader) material.SetTexture("_StreetLightMap", lightMap.Map);
+                foreach (var paint in vehiclePaints.Values) paint.SetTexture("_StreetLightMap", lightMap.Map);
+            }
             PlantCandidates = plants.Count - trees.Count;
             streetImpacts = new StreetImpactView(generated, sites, views, plants, palette, impactMaterial, meshes);
             vegetation = new VegetationView(transform, plants, trees, buildings, streetImpacts);
@@ -342,6 +351,8 @@ namespace ProjectRuins.WorldGeneration
             decayMap = null;
             if (groundContact) Release(groundContact);
             groundContact = null;
+            if (lightMap != null) Release(lightMap.Map);
+            lightMap = null;
             surfaceValues = null;
         }
 

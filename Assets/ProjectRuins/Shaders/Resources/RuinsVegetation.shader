@@ -26,6 +26,7 @@ Shader "Project Ruins/Vegetation"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+            #include "../MorningLight.hlsl"
 
             struct Attributes
             {
@@ -62,7 +63,7 @@ Shader "Project Ruins/Vegetation"
                 half through = .17 + .53 * abs(dot(n,sun.direction));
                 half3 ambient = EvaluateAmbientProbe(half3(0,.85,0)) * 1.38 + half3(.15,.18,.12);
                 half3 color = i.tint * (ambient + sun.color * through * sun.shadowAttenuation * .57);
-                return half4(ClampExposed(GetPreExposureMultiplier() * BlendDistanceFog(color,i.clip)),1);
+                return half4(ClampExposed(GetPreExposureMultiplier() * MorningAir(color,i.world,i.clip)),1);
             }
             ENDHLSL
         }

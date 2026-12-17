@@ -9,6 +9,7 @@ Shader "Project Ruins/Street Surface"
         [HideInInspector] _Moisture ("Climate moisture", Range(0,1)) = .5
         [HideInInspector] _Detail ("Construction", Float) = 0
         [HideInInspector] _GroundContact ("Local occlusion", 2D) = "black" {}
+        [HideInInspector] _StreetLightMap ("Building silhouettes", 2D) = "black" {}
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("Depth", Float) = 1
@@ -42,6 +43,7 @@ Shader "Project Ruins/Street Surface"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             #include "CityNoise.hlsl"
+            #include "MorningLight.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -53,6 +55,7 @@ Shader "Project Ruins/Street Surface"
                 float4x4 _WorldToRegion;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
+            TEXTURE2D(_StreetLightMap);
             TEXTURE2D(_GroundContact);
             SAMPLER(sampler_GroundContact);
             #if defined(_SEDAN)
@@ -156,7 +159,7 @@ Shader "Project Ruins/Street Surface"
                 if (_Detail == 7)
                 {
                     half3 block = DistantBlock(region, regionNormal, i.uv);
-                    return half4(ClampExposed(lighting.preExposureMultiplier * BlendDistanceFog(block, i.clip)), 1);
+                    return half4(ClampExposed(lighting.preExposureMultiplier * MorningAir(block, i.world, i.clip)), 1);
                 }
 
                 if (_Finish == 5)
@@ -169,7 +172,7 @@ Shader "Project Ruins/Street Surface"
                     half3 leaf = _BaseColor.rgb * variation *
                         (ambient + sun.color * transmission * sun.shadowAttenuation * .59);
                     leaf = lerp(leaf, ambient * half3(.42,.35,.26), .43 * _StreetImpact.w);
-                    return half4(ClampExposed(lighting.preExposureMultiplier * BlendDistanceFog(leaf, i.clip)), 1);
+                    return half4(ClampExposed(lighting.preExposureMultiplier * MorningAir(leaf, i.world, i.clip)), 1);
                 }
 
                 SurfaceData s = (SurfaceData)0;
@@ -272,7 +275,7 @@ Shader "Project Ruins/Street Surface"
                     s.metallic *= 1 - saturate(chip + dust);
                 }
 
-                lighting.bakedGI = EvaluateAmbientProbe(lighting.normalWS);
+                lighting.bakedGI = StreetBounce(region, regionNormal, EvaluateAmbientProbe(lighting.normalWS));
                 half3 color = UniversalFragmentPBR(lighting, s, false, true, false, false, true, false, false).rgb;
                 if (_Finish < 2.5)
                 {
@@ -281,12 +284,12 @@ Shader "Project Ruins/Street Surface"
                     color *= 1 - contact * (1 - smoothstep(43.6,44,outside));
                     color *= 1 - .24 * smoothstep(40,56,outside);
                 }
-                color = BlendDistanceFog(color, i.clip);
+                color = MorningAir(color, i.world, i.clip);
                 float edge = max(abs(region.x),abs(region.z));
                 if (_Finish < 2.5 && edge > 64)
                 {
                     float distant = smoothstep(64,116,edge);
-                    color = lerp(color, DistantAvenue(region.xz), distant);
+                    color = lerp(color, DistantAvenue(region.xz, MorningHorizon(-regionView, REGION_SUN)), distant);
                 }
                 return half4(ClampExposed(lighting.preExposureMultiplier * color),1);
             }

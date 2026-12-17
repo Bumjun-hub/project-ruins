@@ -18,6 +18,8 @@ namespace ProjectRuins.Tests
     {
         [TestCase("MorningSky")]
         [TestCase("StreetSurface")]
+        [TestCase("Resources/RuinsVegetation")]
+        [TestCase("Resources/RuinsImpact")]
         public void ShaderImportsWithoutErrors(string file)
         {
             var shader = AssetDatabase.LoadAssetAtPath<Shader>($"Assets/ProjectRuins/Shaders/{file}.shader");
@@ -297,6 +299,64 @@ namespace ProjectRuins.Tests
             world.Generate(1716);
             yield return null;
             Assert.IsTrue(contact == null);
+        }
+
+        [UnityTest]
+        public IEnumerator GlassAndStreetShareTheCurrentRoofLineAcrossTimeAndClimate()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            world.Generate(1707);
+            yield return null;
+            var sites = world.GetComponentsInChildren<WorldSite>();
+            var map = (Texture2D)sites.Single(s => s.Id == "center").GetComponent<MeshRenderer>()
+                .sharedMaterial.GetTexture("_StreetLightMap");
+            Assert.AreEqual(8, map.width);
+            foreach (var site in sites.Where(s => s.Id is "E-corner" or "E-inner-car" or "E-stop"))
+            foreach (var mat in site.GetComponent<MeshRenderer>().sharedMaterials)
+                if (mat.HasProperty("_Finish")) Assert.AreSame(map, mat.GetTexture("_StreetLightMap"), mat.name);
+
+            var original = map.GetPixels();
+            var buildings = sites.Where(s => s.Placement.Floors > 0).ToArray();
+            foreach (var building in buildings)
+            {
+                var site = building.Placement;
+                int index = site.Turn * 2 + (site.Kind == SiteKind.Shop ? 0 : 1);
+                var bounds = map.GetPixel(index, 0);
+                Assert.AreEqual(site.X, bounds.r);
+                Assert.AreEqual(site.Z, bounds.g);
+                Assert.AreEqual(site.HalfX - .7f, bounds.b);
+                Assert.AreEqual(site.HalfZ - .7f, bounds.a);
+                var axis = map.GetPixel(index, 1);
+                Assert.AreEqual(StructurePlan.Bays(site), axis.a);
+                Assert.Less(Vector3.Distance(new Vector3(axis.r, 0, axis.g), building.transform.right), .0001f);
+                for (int bay = 0; bay < axis.a; bay++)
+                    Assert.AreEqual(site.FacadeHeight + IntersectionPlan.CurbHeight, map.GetPixel(index, bay + 2).r, .001f);
+            }
+
+            var pilot = world.PilotShop;
+            double after = pilot.Structure.CollapseYear + CollapseSequence.Duration;
+            world.Clock.Seek(after);
+            var partial = map.GetPixels();
+            for (int bay = 0; bay < StructurePlan.Bays(pilot.Placement); bay++)
+                Assert.AreEqual(StructurePlan.RemainingFloors(pilot.Placement, bay) * 3.2f + .6f +
+                    IntersectionPlan.CurbHeight, map.GetPixel(0, bay + 2).r, .001f);
+            world.Clock.Seek(1000);
+            Assert.IsTrue(map.GetPixels().Skip(2 * map.width).All(c => c.r == 0));
+            world.Clock.Seek(after);
+            Assert.AreEqual(partial, map.GetPixels());
+            world.SetClimate(ClimateModel.Preset(ClimatePreset.Arid));
+            Assert.AreNotEqual(partial, map.GetPixels());
+            world.SetClimate(DecayEnvironment.Baseline);
+            Assert.AreEqual(partial, map.GetPixels());
+            world.Clock.Seek(0);
+            Assert.AreEqual(original, map.GetPixels());
+            world.Generate(1716);
+            yield return null;
+            Assert.IsTrue(map == null);
         }
 
         [UnityTearDown]

@@ -18,6 +18,7 @@ Shader "Project Ruins/Morning Sky"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "CityNoise.hlsl"
+            #include "MorningLight.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _Zenith, _Horizon;
@@ -64,9 +65,7 @@ Shader "Project Ruins/Morning Sky"
             float3 Approach(float3 sky, float3 d, float3 haze)
             {
                 float2 plane = _WorldSpaceCameraPos.xz + d.xz * max(.1, _WorldSpaceCameraPos.y) / max(.001, -d.y);
-                float along = max(abs(plane.x),abs(plane.y));
-                float fade = smoothstep(116, 154, along);
-                return lerp(sky, lerp(DistantAvenue(plane), haze * .84,fade), smoothstep(.001,.009,-d.y));
+                return lerp(sky, DistantAvenue(plane,haze), smoothstep(.001,.009,-d.y));
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -75,29 +74,29 @@ Shader "Project Ruins/Morning Sky"
                 float3 sun = normalize(_MainLightPosition.xyz + float3(0, .00001, 0));
                 float radius = length(sun - d);
                 float glow = exp(-radius * 4.2);
-                float3 sky = lerp(_Horizon.rgb, _Zenith.rgb * float3(.52,.59,.78), 1 - exp(-max(0, d.y) * 8));
-                float3 warm = float3(1, .51, .2);
-                sky += warm * (glow * .39 + .29 * exp(-abs(d.y) * 12));
+                float3 sky = MorningDome(d, sun, _Horizon.rgb * .79, _Zenith.rgb * float3(.47,.63,.83));
+                float3 warm = float3(1, .63, .32);
                 if (d.y > 0)
                 {
-                    float2 uv = d.xz / (d.y + .065);
-                    float f = CloudField(uv * float2(1.24, 2.25) + 4.57);
-                    float cloud = smoothstep(.89 - _Coverage, 1.16 - _Coverage, f) * smoothstep(0,.15,d.y);
-                    float3 lit = lerp(float3(1.23, 1.03, .80), float3(.37,.44,.55), smoothstep(.46,.8,f));
-                    sky = lerp(sky, lit * .76 + warm * glow * .92, cloud * .82);
-                    sky += warm * exp(-radius * 21) * 1.05;
-                    sky += float3(4,2.8,1.52) * (1 - smoothstep(.011,.013,radius));
+                    float2 uv = d.xz / (d.y + .075);
+                    float f = CloudField(uv * float2(1.75, 3.95) + 4.57);
+                    float cloud = smoothstep(.95 - _Coverage, 1.24 - _Coverage, f) * smoothstep(.035,.22,d.y);
+                    float edge = 1 - smoothstep(.48,.72,f);
+                    float3 lit = lerp(float3(.20,.255,.36), float3(.96,.81,.66), edge);
+                    sky = lerp(sky, lit + warm * glow * (.64 + edge), cloud * .78);
+                    sky += float3(6,4.6,3.2) * (1 - smoothstep(.005,.007,radius)) * (1 - .85 * cloud);
                 }
                 if (d.y < .17)
                 {
                     float angle = atan2(d.x, d.z);
-                    float3 haze = float3(.26,.32,.39) + warm * glow * .37;
+                    float3 haze = MorningHorizon(d,sun);
                     float ridge = .02 + CityNoise(d.xz * 12) * .044 + CityNoise(d.xz * 56) * .012;
                     sky = lerp(sky, haze, .45 * smoothstep(-.006,.006,ridge-d.y));
                     sky = lerp(sky, haze, .76 * Skyline(angle,d.y,42,7,.113));
                     sky = lerp(sky, haze * .69, .84 * Skyline(angle,d.y,18,31,.071));
                     float trees = CityNoise(d.xz * 50) * .022 + CityNoise(d.xz * 180) * .009;
-                    sky = lerp(sky, haze * .84, smoothstep(.014,.07,trees-d.y));
+                    sky = lerp(sky, haze, smoothstep(.004,.048,trees-d.y));
+                    sky = lerp(sky, haze, 1 - smoothstep(-.012,.044,d.y));
                     if (d.y < 0) sky = Approach(sky,d,haze);
                 }
                 return half4(sky,1);

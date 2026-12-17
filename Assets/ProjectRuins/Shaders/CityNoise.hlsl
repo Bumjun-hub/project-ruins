@@ -19,7 +19,7 @@ float CityNoise(float2 p)
 }
 
 // Both the foreground mesh and the sky projection converge to this road at the block edge.
-float3 DistantAvenue(float2 plane)
+float3 DistantAvenue(float2 plane, float3 haze)
 {
     float along = max(abs(plane.x),abs(plane.y));
     float across = min(abs(plane.x),abs(plane.y));
@@ -30,7 +30,8 @@ float3 DistantAvenue(float2 plane)
     float row = CityNoise(plane * .075) + CityNoise(plane * .31) * .28;
     ground += (.034 * row + .095 * median * float3(1,.57,.18) + .07 * stripe) *
               (1 - smoothstep(52,92,along));
-    return lerp(ground, float3(.21,.252,.27) * (.67 + .41 * row), smoothstep(9,15,across));
+    ground = lerp(ground, float3(.21,.252,.27) * (.67 + .41 * row), smoothstep(9,15,across));
+    return lerp(ground, haze, smoothstep(61,167,along));
 }
 
 #endif
