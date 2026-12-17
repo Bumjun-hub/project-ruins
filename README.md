@@ -4,6 +4,8 @@
 
 현재 **Phase 11.2**에서 교차로에 해치백과 SUV를 배치했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
 
+EP.01~07은 독립적으로 플레이하고 촬영할 수 있는 지역으로 만들고, EP.08에서 하나의 도시로 연결할 계획이다. 현재는 EP.01을 개발 중이다. [에피소드 로드맵](docs/ROADMAP.md)과 [도시 배치 및 연결 설계](docs/CITY_PLAN.md)를 참고한다.
+
 ## EP.01 — The Last Intersection
 
 1. Unity 6000.7.0f1에서 **Tools → Project Ruins → Open or Create Last Intersection**을 선택하거나 [LastIntersection.unity](Assets/ProjectRuins/Scenes/LastIntersection.unity)를 연다.
