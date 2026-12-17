@@ -122,6 +122,12 @@ void Cladding(float2 uv, float height, bool horizontal, inout SurfaceData s)
 }
 
 // Opaque proxy glazing. Project a recessed room and the opposite street in different planes.
+#if defined(_REGION_SPACE)
+    #define REGION_SUN mul((float3x3)_WorldToRegion, _MainLightPosition.xyz)
+#else
+    #define REGION_SUN _MainLightPosition.xyz
+#endif
+
 // Parallax comes from the mesh. All blocks share a single material and a floor rhythm in metres.
 half3 DistantBlock(float3 world, float3 n, float3 uv)
 {
@@ -135,7 +141,7 @@ half3 DistantBlock(float3 world, float3 n, float3 uv)
     float2 id = floor((abs(world.xz) - 12.5) / 19);
     float type = CityHash(id + sign(world.xz) * 3.7);
     half3 stone = lerp(half3(.22,.235,.24), half3(.34,.274,.21), type);
-    float sun = saturate(dot(n,_MainLightPosition.xyz));
+    float sun = saturate(dot(n,REGION_SUN));
     half3 light = half3(.42,.49,.58) + half3(1.35,.94,.59) * sun;
     float lit = CityHash(floor(grid) + type);
     half3 glass = lerp(half3(.041,.058,.069), half3(.16,.21,.27), lit * smoothstep(0,19,world.y));
@@ -147,7 +153,11 @@ half3 DistantBlock(float3 world, float3 n, float3 uv)
     half3 face = lerp(stone * light, glass, opening.x * opening.y);
     face *= .54 + .46 * smoothstep(.1,4,world.y);
     // The far band converges to the same aerial perspective in every camera.
-    return lerp(face, half3(.255,.29,.325), .065 + .84 * smoothstep(42,114,distance(world,_WorldSpaceCameraPos)));
+    float3 eye = _WorldSpaceCameraPos;
+    #if defined(_REGION_SPACE)
+        eye = mul(_WorldToRegion, float4(eye,1)).xyz;
+    #endif
+    return lerp(face, half3(.255,.29,.325), .065 + .84 * smoothstep(42,114,distance(world,eye)));
 }
 
 // Reflect a common street and sky in panes, vehicle glazing and bus shelters.
@@ -165,7 +175,7 @@ half3 StreetReflection(float3 world, float3 normal, float3 view)
     street *= .27 + .73 * smoothstep(-.6,3.8,facade.y);
     float cloud = CityNoise(r.xz * 6 / (.32 + abs(r.y)));
     half3 horizon = lerp(half3(.59,.57,.51),half3(.18,.32,.49),saturate(r.y * 1.35));
-    horizon += .13 * cloud + half3(.61,.38,.2) * pow(saturate(dot(r,_MainLightPosition.xyz)),32);
+    horizon += .13 * cloud + half3(.61,.38,.2) * pow(saturate(dot(r,REGION_SUN)),32);
     return lerp(street,horizon,sky);
 }
 

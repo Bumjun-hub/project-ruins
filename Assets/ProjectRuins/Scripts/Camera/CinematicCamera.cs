@@ -28,6 +28,7 @@ namespace ProjectRuins.Cinematics
         private DecayEnvironment climate;
         private bool resume;
         private IFrameWriter writer;
+        public bool NorthTrial { get; private set; }
         public NavigationMode Mode { get; private set; }
         public bool Running { get; private set; }
         public string Result { get; private set; }
@@ -42,9 +43,46 @@ namespace ProjectRuins.Cinematics
         public void Select(NavigationMode mode)
         {
             if (Running) return;
+            if (NorthTrial)
+            {
+                NorthTrial = false;
+                world.CloseNorth();
+                var p = world.transform.InverseTransformPoint(camera.transform.position);
+                if (p.z > 39) camera.transform.position = world.transform.TransformPoint(p.x, p.y, 39);
+            }
             Mode = mode;
             if (mode == NavigationMode.Drone)
-                camera.transform.SetPositionAndRotation(new Vector3(0, 30, -19), Quaternion.Euler(55, 0, 0));
+                SetPose(ToCity(new Pose(new Vector3(0, 30, -19), Quaternion.Euler(55, 0, 0))));
+        }
+
+        public void SelectNorth()
+        {
+            if (Running) return;
+            var start = new Pose(new Vector3(2, 1.68f, 33), Quaternion.identity);
+            world.ObserveNorth(start.position);
+            if (world.NorthRoad == null) return;
+            Mode = NavigationMode.Free;
+            NorthTrial = true;
+            SetPose(ToCity(start));
+        }
+
+        private Pose ToCity(Pose local)
+        {
+            var root = world.transform;
+            if (root.localToWorldMatrix == Matrix4x4.identity) return local;
+            return new Pose(root.TransformPoint(local.position), root.rotation * local.rotation);
+        }
+
+        public void Move(Vector3 movement, Vector2 look, float distance)
+        {
+            if (Running || Mode == NavigationMode.Fixed || !camera) return;
+            if (!float.IsFinite(distance) || distance < 0) throw new ArgumentOutOfRangeException(nameof(distance));
+            var root = world.transform;
+            var local = new Pose(root.InverseTransformPoint(camera.transform.position),
+                Quaternion.Inverse(root.rotation) * camera.transform.rotation);
+            var pose = Fly(local, Mode, movement, look, distance, NorthTrial);
+            if (NorthTrial) world.ObserveNorth(pose.position);
+            SetPose(ToCity(pose));
         }
 
         public void Navigate(float seconds)
@@ -62,12 +100,10 @@ namespace ProjectRuins.Cinematics
             Vector2 look = mouse != null && mouse.rightButton.isPressed ? mouse.delta.ReadValue() : Vector2.zero;
             if (move == Vector3.zero && look == Vector2.zero) return;
             float speed = keys != null && keys.shiftKey.isPressed ? 14 : 5;
-            var pose = Fly(new Pose(camera.transform.position, camera.transform.rotation),
-                Mode, move, look, speed * Mathf.Min(seconds, .1f));
-            SetPose(pose);
+            Move(move, look, speed * Mathf.Min(seconds, .1f));
         }
 
-        public static Pose Fly(Pose pose, NavigationMode mode, Vector3 movement, Vector2 look, float distance)
+        public static Pose Fly(Pose pose, NavigationMode mode, Vector3 movement, Vector2 look, float distance, bool northTrial = false)
         {
             if (mode == NavigationMode.Fixed) return pose;
             bool drone = mode == NavigationMode.Drone;
@@ -79,7 +115,11 @@ namespace ProjectRuins.Cinematics
             Vector3 delta = heading * new Vector3(movement.x, 0, movement.z) + Vector3.up * movement.y;
             Vector3 p = pose.position + Vector3.ClampMagnitude(delta, 1) * distance;
             p.x = Mathf.Clamp(p.x, -39, 39);
-            p.z = Mathf.Clamp(p.z, -39, 39);
+            var port = CityPlan.Intersection[Heading.North];
+            float side = port.Width / 2 + port.WalkWidth - .25f;
+            bool onApproach = northTrial && (pose.position.z > 39 || Mathf.Abs(p.x) <= side);
+            p.z = Mathf.Clamp(p.z, -39, onApproach ? port.Z + CityPlan.TrialLength - .25f : 39);
+            if (p.z > 39) p.x = Mathf.Clamp(p.x, -side, side);
             p.y = Mathf.Clamp(p.y, drone ? 27 : .7f, 48);
             return new Pose(p, rotation);
         }
@@ -121,8 +161,11 @@ namespace ProjectRuins.Cinematics
                     return;
                 }
                 var sample = shot.Sample(frame, anchor);
+                // Hold anchors are already world-space. All authored paths use region coordinates.
+                var pose = shot.Path == ShotPath.Hold ? anchor : ToCity(sample.pose);
+                if (NorthTrial) world.ObserveNorth(world.transform.InverseTransformPoint(pose.position));
                 clock.Seek(sample.year);
-                SetPose(sample.pose);
+                SetPose(pose);
                 if (writer != null)
                 {
                     writer.Write(camera, frame);
@@ -151,6 +194,7 @@ namespace ProjectRuins.Cinematics
             finally
             {
                 writer = null;
+                if (NorthTrial) world.ObserveNorth(world.transform.InverseTransformPoint(anchor.position));
                 if (camera) SetPose(anchor);
                 clock.Pause();
                 clock.SetRate(rate);

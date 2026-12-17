@@ -12,8 +12,13 @@ namespace ProjectRuins.WorldGeneration
         [SerializeField] private Material prototype;
         [SerializeField] private Shader streetShader;
         public int Seed => seed;
-        public SimulationClock Clock { get; } = new SimulationClock();
-        public DecayEnvironment Climate { get; private set; } = DecayEnvironment.Baseline;
+        private readonly CitySession session = new(IntersectionPlan.DefaultSeed);
+        public SimulationClock Clock => session.Clock;
+        public DecayEnvironment Climate => session.Climate;
+        private GameObject northCap;
+        private int northSlot;
+        private Matrix4x4 regionMatrix;
+        public NorthRoadView NorthRoad { get; private set; }
         private VegetationView vegetation;
         private StreetImpactView streetImpacts;
         public event Action StateChanged;
@@ -36,15 +41,73 @@ namespace ProjectRuins.WorldGeneration
         public int FarPlants => vegetation?.Far ?? 0;
         public int PlantBatches => vegetation?.Draws ?? 0;
 
-        public void SetClimate(DecayEnvironment climate)
+        public void SetClimate(DecayEnvironment climate) => session.SetClimate(climate);
+
+        // Observer coordinates are relative to EP.01. Approach early, release well behind the seam.
+        public void ObserveNorth(Vector3 localEye)
         {
-            if (Climate.Equals(climate)) return;
-            Climate = climate;
-            if (decayMap) ApplyClimate();
+            if (!float.IsFinite(localEye.x) || !float.IsFinite(localEye.y) || !float.IsFinite(localEye.z))
+                throw new ArgumentOutOfRangeException(nameof(localEye));
+            if (!northCap) return;
+            float lateral = Mathf.Abs(localEye.x);
+            float remaining = CityPlan.Intersection[Heading.North].Z - localEye.z;
+            if (NorthRoad != null)
+            {
+                if (remaining > 20 || lateral > 19) CloseNorth();
+                return;
+            }
+            if (remaining > 12 || lateral > 14) return;
+            var next = new NorthRoadView(northCap, session.Seed);
+            try
+            {
+                next.Prepare(palette, surfaceValues.Length - 1, northSlot);
+                WriteNorth(next.Evaluate(Clock.Year, Climate));
+                next.Show();
+                NorthRoad = next;
+            }
+            catch
+            {
+                next.Release();
+                throw;
+            }
+        }
+
+        private void WriteNorth(Color state)
+        {
+            surfaceValues[^1] = state;
+            decayMap.SetPixel(surfaceValues.Length - 1, 0, state);
+            decayMap.Apply(false);
+        }
+
+        public void CloseNorth()
+        {
+            if (NorthRoad == null) return;
+            NorthRoad.Release();
+            NorthRoad = null;
+            WriteNorth(Color.clear);
+        }
+
+        private void ApplySpace()
+        {
+            regionMatrix = transform.worldToLocalMatrix;
+            bool moved = regionMatrix != Matrix4x4.identity;
+            void Bind(Material material)
+            {
+                if (material.shader != streetShader) return;
+                if (moved)
+                {
+                    material.SetMatrix("_WorldToRegion", regionMatrix);
+                    material.EnableKeyword("_REGION_SPACE");
+                }
+                else material.DisableKeyword("_REGION_SPACE");
+            }
+            foreach (var material in palette) Bind(material);
+            foreach (var paint in vehiclePaints.Values) Bind(paint);
         }
 
         private void ApplyClimate()
         {
+            if (!decayMap) return;
             foreach (var site in surfaces) site.SetClimate(seed, Climate);
             float moisture = (float)ClimateModel.Moisture(Climate);
             foreach (var material in palette)
@@ -71,6 +134,7 @@ namespace ProjectRuins.WorldGeneration
 
         private void OnEnable()
         {
+            session.ClimateChanged += ApplyClimate;
             Clock.TimeChanged += ApplyYear;
             if (prototype) Generate(seed);
 #if UNITY_EDITOR
@@ -94,8 +158,9 @@ namespace ProjectRuins.WorldGeneration
 
         private void Update()
         {
+            if (palette != null && transform.worldToLocalMatrix != regionMatrix) ApplySpace();
             if (Application.IsPlaying(gameObject) && Clock.IsPlaying)
-                Clock.Advance(Time.unscaledDeltaTime);
+                session.Advance(Time.unscaledDeltaTime);
         }
 
         private void ApplyYear(double year)
@@ -117,6 +182,7 @@ namespace ProjectRuins.WorldGeneration
             }
             AverageWear = wear / surfaces.Count;
             AverageCorrosion = MetalCount == 0 ? 0 : corrosion / MetalCount;
+            if (NorthRoad != null) surfaceValues[^1] = NorthRoad.Evaluate(year, Climate);
             decayMap.SetPixels(surfaceValues);
             decayMap.Apply(false);
             streetImpacts?.Evaluate(year);
@@ -129,12 +195,14 @@ namespace ProjectRuins.WorldGeneration
             if (!prototype) throw new InvalidOperationException("Assign the URP prototype material.");
             var sites = IntersectionPlan.Generate(worldSeed);
             var plants = VegetationPlan.Build(worldSeed, sites);
+            bool reopen = NorthRoad != null;
             Clear();
-            seed = worldSeed;
+            session.SetSeed(worldSeed);
+            seed = CityPlan.Intersection.SeedFor(session.Seed);
 #if UNITY_EDITOR
             generatedSeed = seed;
 #endif
-            // Texel zero stays clear for trees. All surface materials share this world-local lookup.
+            // Texel zero is clear for trees. The unused final texel belongs to the trial road.
             surfaceValues = new Color[sites.Count + 1];
             decayMap = new Texture2D(surfaceValues.Length, 1, TextureFormat.RGBAFloat, false, true)
             {
@@ -173,7 +241,14 @@ namespace ProjectRuins.WorldGeneration
                     slot = surfaces.Count;
                 }
                 if (site.Kind is SiteKind.Road or SiteKind.Pavement)
-                    StreetHorizon.Build(generated, site, slot, palette, meshes);
+                {
+                    var cap = StreetHorizon.Build(generated, site, slot, palette, meshes);
+                    if (site.Id == CityPlan.Intersection[Heading.North].RoadId)
+                    {
+                        northCap = cap;
+                        northSlot = slot;
+                    }
+                }
                 if (production)
                 {
                     Material paint = null;
@@ -208,7 +283,10 @@ namespace ProjectRuins.WorldGeneration
             PlantCandidates = plants.Count - trees.Count;
             streetImpacts = new StreetImpactView(generated, sites, views, plants, palette, impactMaterial, meshes);
             vegetation = new VegetationView(transform, plants, trees, buildings, streetImpacts);
+            regionMatrix = Matrix4x4.identity;
+            if (transform.worldToLocalMatrix != regionMatrix) ApplySpace();
             ApplyClimate();
+            if (reopen) ObserveNorth(new Vector3(0, 0, CityPlan.TrialCentre));
         }
 
         private static GameObject Child(string label, Transform parent)
@@ -220,6 +298,7 @@ namespace ProjectRuins.WorldGeneration
 
         private void OnDisable()
         {
+            session.ClimateChanged -= ApplyClimate;
             Clock.TimeChanged -= ApplyYear;
 #if UNITY_EDITOR
             UnityEditor.Undo.undoRedoPerformed -= OnUndo;
@@ -229,6 +308,9 @@ namespace ProjectRuins.WorldGeneration
 
         private void Clear()
         {
+            NorthRoad?.Release();
+            NorthRoad = null;
+            northCap = null;
             vegetation?.Dispose();
             vegetation = null;
             streetImpacts = null;

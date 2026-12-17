@@ -31,6 +31,7 @@ Shader "Project Ruins/Street Surface"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local _SEDAN
+            #pragma multi_compile_local _ _REGION_SPACE
             #pragma multi_compile_fragment _ LOD_FADE_CROSSFADE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -49,6 +50,7 @@ Shader "Project Ruins/Street Surface"
                 float _Detail;
                 float _Moisture;
                 float4 _StreetImpact;
+                float4x4 _WorldToRegion;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
             TEXTURE2D(_GroundContact);
@@ -80,13 +82,17 @@ Shader "Project Ruins/Street Surface"
             {
                 Varyings o;
                 o.world = TransformObjectToWorld(vertex);
+                float2 impact = _StreetImpact.xy;
+                #if defined(_REGION_SPACE)
+                    impact = mul(float3(impact.x, 0, impact.y), (float3x3)_WorldToRegion).xz;
+                #endif
                 #if defined(_SEDAN)
                     float2 offset = o.world.xz - TransformObjectToWorld(float3(0,0,0)).xz;
-                    float exposure = saturate(.65 - dot(offset, _StreetImpact.xy) * .44);
+                    float exposure = saturate(.65 - dot(offset, impact) * .44);
                     o.world.y -= .52 * _StreetImpact.z * smoothstep(.72, 1.39, vertex.y) * exposure;
                 #else
                     if ((_Finish == 5 || _Finish == 8) && _StreetImpact.z == 0)
-                        o.world.xz += _StreetImpact.xy * (.32 * vertex.y * smoothstep(.25, 4, vertex.y));
+                        o.world.xz += impact * (.32 * vertex.y * smoothstep(.25, 4, vertex.y));
                 #endif
                 o.clip = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(normal);
@@ -138,9 +144,18 @@ Shader "Project Ruins/Street Surface"
                 lighting.shadowMask = 1;
                 lighting.preExposureMultiplier = GetPreExposureMultiplier();
 
+                // Keep lighting and shadow coordinates in world space, surface patterns in the host's frame.
+                float3 region = i.world;
+                half3 regionNormal = i.normal;
+                half3 regionView = lighting.viewDirectionWS;
+                #if defined(_REGION_SPACE)
+                    region = mul(_WorldToRegion, float4(i.world, 1)).xyz;
+                    regionNormal = mul((float3x3)_WorldToRegion, i.normal);
+                    regionView = mul((float3x3)_WorldToRegion, lighting.viewDirectionWS);
+                #endif
                 if (_Detail == 7)
                 {
-                    half3 block = DistantBlock(i.world, i.normal, i.uv);
+                    half3 block = DistantBlock(region, regionNormal, i.uv);
                     return half4(ClampExposed(lighting.preExposureMultiplier * BlendDistanceFog(block, i.clip)), 1);
                 }
 
@@ -150,7 +165,7 @@ Shader "Project Ruins/Street Surface"
                     half3 n = lighting.normalWS;
                     half transmission = .23 + .71 * abs(dot(n, sun.direction));
                     half3 ambient = EvaluateAmbientProbe(half3(0, 1, 0)) + half3(.15,.18,.09);
-                    half variation = .76 + .22 * n.x + .25 * saturate((i.world.y - 2) * .32);
+                    half variation = .76 + .22 * n.x + .25 * saturate((region.y - 2) * .32);
                     half3 leaf = _BaseColor.rgb * variation *
                         (ambient + sun.color * transmission * sun.shadowAttenuation * .59);
                     leaf = lerp(leaf, ambient * half3(.42,.35,.26), .43 * _StreetImpact.w);
@@ -163,25 +178,25 @@ Shader "Project Ruins/Street Surface"
                 s.smoothness = _Smoothness;
                 s.occlusion = 1;
                 s.normalTS = half3(0,0,1);
-                float2 facade = float2(abs(i.normal.x) > .5 ? i.world.z : i.world.x, i.world.y);
+                float2 facade = float2(abs(regionNormal.x) > .5 ? region.z : region.x, region.y);
                 if (_Finish < 1.5)
-                    Road(i.world.xz, s, lighting.normalWS);
+                    Road(region.xz, s, lighting.normalWS);
                 else if (_Finish < 2.5)
-                    Sidewalk(i.world.xz, s, lighting.normalWS);
+                    Sidewalk(region.xz, s, lighting.normalWS);
                 else if (_Finish < 3.5)
                 {
-                    float2 uv = abs(i.normal.y) > .5 ? i.world.xz : facade;
-                    Cladding(uv, i.world.y, abs(i.normal.y) > .5, s);
-                    s.occlusion = .63 + .37 * smoothstep(.12,1.1,i.world.y);
+                    float2 uv = abs(regionNormal.y) > .5 ? region.xz : facade;
+                    Cladding(uv, region.y, abs(regionNormal.y) > .5, s);
+                    s.occlusion = .63 + .37 * smoothstep(.12,1.1,region.y);
                 }
                 else if (_Finish < 4.5)
                 {
-                    Glazing(i.world, i.normal, lighting.viewDirectionWS, i.uv, facade, s);
+                    Glazing(region, regionNormal, regionView, i.uv, facade, s);
                 }
                 if (_Finish == 7)
                 {
-                    half grazing = 1 - saturate(dot(i.normal, lighting.viewDirectionWS));
-                    s.emission = StreetReflection(i.world, i.normal, lighting.viewDirectionWS) * (.22 + .29 * grazing);
+                    half grazing = 1 - saturate(dot(regionNormal, regionView));
+                    s.emission = StreetReflection(region, regionNormal, regionView) * (.22 + .29 * grazing);
                 }
                 if (_Finish == 9)
                 {
@@ -210,24 +225,32 @@ Shader "Project Ruins/Street Surface"
                     s.metallic = metal;
                     // The source is one atlas. Use dark upper panels as a glazing approximation.
                     half dark = 1 - smoothstep(.035, .14, Luminance(paint));
-                    half glass = dark * smoothstep(.69, .88, i.world.y);
+                    half glass = dark * smoothstep(.69, .88, region.y);
                     i.decay.y *= 1 - dark;
                     i.decay.x = lerp(i.decay.x, i.decay.z, glass);
                     half film = glass * i.decay.z;
-                    half grazing = 1 - saturate(dot(i.normal, lighting.viewDirectionWS));
-                    s.emission = StreetReflection(i.world, i.normal, lighting.viewDirectionWS)
+                    half grazing = 1 - saturate(dot(regionNormal, regionView));
+                    s.emission = StreetReflection(region, regionNormal, regionView)
                         * glass * (.16 + .33 * grazing * grazing) * (1 - .88 * film);
                     s.albedo = lerp(s.albedo, half3(.12,.112,.084), film * .55);
                     s.smoothness *= 1 - film * .8;
                 #endif
+                #if !defined(_SEDAN)
+                if (_Finish < 1.5 && i.uv.z > 0)
+                {
+                    float distanceToJoint = i.uv.y - abs(i.uv.x);
+                    float4 parent = LOAD_TEXTURE2D(_DecayMap, int2(round(i.uv.z), 0));
+                    i.decay = lerp(parent, i.decay, smoothstep(0, 3, distanceToJoint));
+                }
+                #endif
                 if (i.decay.x > 0)
-                    WeatherSurface(i.world, i.normal, facade, i.decay, s);
+                    WeatherSurface(region, regionNormal, facade, i.decay, s);
 
                 if (_StreetImpact.z > 0 || _StreetImpact.w > 0)
                 {
-                    float2 surface = abs(i.normal.y) > .5 ? i.world.xz : facade;
+                    float2 surface = abs(regionNormal.y) > .5 ? region.xz : facade;
                     half grit = CityNoise(surface * 13.4);
-                    half facing = saturate(.56 - dot(_StreetImpact.xy, i.normal.xz) * .5 + .45 * i.normal.y);
+                    half facing = saturate(.56 - dot(_StreetImpact.xy, regionNormal.xz) * .5 + .45 * regionNormal.y);
                     half damage = _StreetImpact.z * facing;
                     half dust = _StreetImpact.w * (.28 + .55 * grit) * facing;
                     half chip = smoothstep(.78, .92, grit) * saturate(damage * 2);
@@ -253,17 +276,17 @@ Shader "Project Ruins/Street Surface"
                 half3 color = UniversalFragmentPBR(lighting, s, false, true, false, false, true, false, false).rgb;
                 if (_Finish < 2.5)
                 {
-                    half contact = SAMPLE_TEXTURE2D(_GroundContact, sampler_GroundContact, i.world.xz / 88 + .5).r;
-                    float outside = max(abs(i.world.x), abs(i.world.z));
+                    half contact = SAMPLE_TEXTURE2D(_GroundContact, sampler_GroundContact, region.xz / 88 + .5).r;
+                    float outside = max(abs(region.x), abs(region.z));
                     color *= 1 - contact * (1 - smoothstep(43.6,44,outside));
                     color *= 1 - .24 * smoothstep(40,56,outside);
                 }
                 color = BlendDistanceFog(color, i.clip);
-                float edge = max(abs(i.world.x),abs(i.world.z));
+                float edge = max(abs(region.x),abs(region.z));
                 if (_Finish < 2.5 && edge > 64)
                 {
                     float distant = smoothstep(64,116,edge);
-                    color = lerp(color, DistantAvenue(i.world.xz), distant);
+                    color = lerp(color, DistantAvenue(region.xz), distant);
                 }
                 return half4(ClampExposed(lighting.preExposureMultiplier * color),1);
             }

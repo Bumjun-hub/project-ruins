@@ -1,0 +1,212 @@
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using ProjectRuins.Cinematics;
+using ProjectRuins.Editor;
+using ProjectRuins.Simulation;
+using ProjectRuins.UI;
+using ProjectRuins.WorldGeneration;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace ProjectRuins.Tests
+{
+    public sealed class CityLinkTests
+    {
+        [Test]
+        public void BothEndsAlignAfterRotationAndTranslation()
+        {
+            var plan = CityPlan.Intersection;
+            var north = plan[Heading.North];
+            Assert.AreEqual("EP01/E-corner", plan.Qualify("E-corner"));
+            Assert.AreEqual(54, CityPlan.TrialCentre);
+            Assert.AreEqual("EP01.N", plan.PortId(Heading.North));
+            Assert.AreEqual("NorthTrial.S", CityPlan.NorthTrial.PortId(Heading.South));
+            Assert.IsTrue(CityPlan.InsideTrial(10.5f, 44));
+            Assert.IsFalse(CityPlan.InsideTrial(0, 64.1f));
+            Assert.IsFalse(CityPlan.InsideTrial(12, 46));
+            for (int i = 0; i < 4; i++)
+            {
+                var end = plan[(Heading)i];
+                var road = IntersectionPlan.Generate(1707).Single(s => s.Id == end.RoadId);
+                Assert.AreEqual(road.X * 44 / 26, end.X);
+                Assert.AreEqual(road.Z * 44 / 26, end.Z);
+                Assert.AreEqual(road.Depth, end.Width);
+                Assert.AreEqual(4, end.Lanes);
+                Assert.AreEqual(0, end.Y);
+                Assert.AreEqual(.15f, end.Curb);
+                var other = CityPlan.NorthTrial[Heading.South].Placed(0, 0, CityPlan.TrialCentre, 0);
+                north.Placed(12, 3, -19, i).RequireMate(other.Placed(12, 3, -19, i));
+            }
+            foreach (var seed in new[] { 1707, 1716 })
+            {
+                Assert.AreEqual(seed, plan.SeedFor(seed));
+                int derived = CityPlan.NorthTrial.SeedFor(seed);
+                CityPlan.Validate(CityPlan.NorthTrial, plan);
+                Assert.AreNotEqual(seed, derived);
+                Assert.AreEqual(derived, CityPlan.NorthTrial.SeedFor(seed));
+            }
+        }
+
+        [Test]
+        public void InvalidSeamsAndDuplicateIdsAreRejected()
+        {
+            var plan = CityPlan.Intersection;
+            var north = plan[Heading.North];
+            Assert.Throws<System.ArgumentException>(() => CityPlan.Validate(plan, new RegionPlan("EP01", 2, north)));
+            Assert.Throws<System.ArgumentException>(() => new RegionPlan("test", 1, north, north));
+            foreach (var other in new[]
+            {
+                north, new RoadPort("a", Heading.South, .1f, 44),
+                new RoadPort("a", Heading.South, 0, 44, y: .1f),
+                new RoadPort("a", Heading.South, 0, 44, width: 14),
+                new RoadPort("a", Heading.South, 0, 44, lanes: 2),
+                new RoadPort("a", Heading.South, 0, 44, walkWidth: 2),
+                new RoadPort("a", Heading.South, 0, 44, curb: .2f),
+                new RoadPort("a", Heading.South, 0, 44, grade: .04f)
+            }) Assert.Throws<System.ArgumentException>(() => north.RequireMate(other));
+        }
+
+        [UnityTest]
+        public IEnumerator CrossingUsesOneClockAndRestoresTheBackdrop()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            var clock = world.Clock;
+            var eye = Camera.main;
+            var director = new CinematicCamera(world, eye);
+            foreach (var seed in new[] { 1707, 1716 })
+            {
+                world.Generate(seed);
+                world.SetClimate(DecayEnvironment.Baseline);
+                clock.Seek(50);
+                yield return null;
+                var parent = world.PilotShop.transform.parent;
+                var cap = parent.Find("N-road - backdrop");
+                var ids = world.GetComponentsInChildren<WorldSite>().Select(v => v.Id).ToArray();
+                var times = ids.Where(id => world.Building(id)).Select(id => world.Building(id).Structure.CollapseYear).ToArray();
+                int count = world.ActivePlants;
+                var fixedPose = new Pose(eye.transform.position, eye.transform.rotation);
+                world.ObserveNorth(new Vector3(0, 2, 31));
+                Assert.IsNull(world.NorthRoad);
+                world.ObserveNorth(new Vector3(0, 2, 32));
+                Assert.AreEqual(fixedPose, new Pose(eye.transform.position, eye.transform.rotation));
+                director.SelectNorth();
+                var region = world.NorthRoad;
+                var mesh = region.Root.Find("approach").GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsFalse(cap.gameObject.activeSelf);
+                Assert.AreEqual(20, mesh.bounds.size.x, .001f);
+                Assert.AreEqual(16, mesh.bounds.size.z, .001f);
+                var capSlot = cap.GetComponent<MeshFilter>().sharedMesh.uv2[0].x;
+                var uv = new System.Collections.Generic.List<Vector3>();
+                mesh.GetUVs(0, uv);
+                Assert.AreEqual(mesh.vertexCount, uv.Count);
+                Assert.IsTrue(uv.All(p => p.z == capSlot && p.y == 10));
+                Assert.AreEqual(6, region.Root.GetComponents<BoxCollider>().Length);
+                Assert.IsTrue(parent.Find("S-road - backdrop").gameObject.activeSelf);
+                Assert.AreEqual(1, world.GetComponentsInChildren<IntersectionHud>().Length);
+                Assert.AreEqual(1, world.GetComponentsInChildren<UIDocument>().Length);
+                Assert.AreEqual(count, world.ActivePlants);
+                CollectionAssert.AreEqual(ids, world.GetComponentsInChildren<WorldSite>().Select(v => v.Id));
+                CollectionAssert.AreEqual(times, ids.Where(id => world.Building(id)).Select(id => world.Building(id).Structure.CollapseYear));
+
+                director.Move(Vector3.forward, Vector2.zero, 16);
+                for (int i = 0; i < 3; i++)
+                {
+                    director.Move(Vector3.back, Vector2.zero, 10);
+                    Assert.AreEqual(39, eye.transform.position.z, .001f);
+                    director.Move(Vector3.forward, Vector2.zero, 10);
+                    Assert.AreEqual(49, eye.transform.position.z, .001f);
+                    Assert.AreSame(region, world.NorthRoad);
+                }
+                var model = new DecayModel(region.Seed, "approach", DecayMaterial.Asphalt);
+                void CheckSurface()
+                {
+                    var value = model.Evaluate(clock.Year, world.Climate);
+                    Assert.AreEqual(value, world.NorthRoad.State);
+                    var pavement = world.NorthRoad.Root.Find("approach").GetComponent<MeshRenderer>().sharedMaterial;
+                    var map = (Texture2D)pavement.GetTexture("_DecayMap");
+                    Assert.AreEqual((float)value.Wear, map.GetPixel(map.width - 1, 0).r);
+                    Assert.AreEqual((float)ClimateModel.Moisture(world.Climate), pavement.GetFloat("_Moisture"));
+                }
+                foreach (var year in new[] { 0, 100, 1000, 0, 50 }) { clock.Seek(year); CheckSurface(); }
+                clock.SetRate(-5);
+                clock.Play();
+                yield return null;
+                clock.Pause();
+                Assert.AreEqual(50 - 5d * Time.unscaledDeltaTime, clock.Year, .0001);
+                world.SetClimate(ClimateModel.Preset(ClimatePreset.Tropical));
+                CheckSurface();
+                director.Move(Vector3.back, Vector2.zero, 26);
+                Assert.IsNull(world.NorthRoad);
+                Assert.IsTrue(cap.gameObject.activeSelf);
+                yield return null;
+                Assert.IsTrue(region.Root == null && mesh == null);
+                world.SetClimate(ClimateModel.Preset(ClimatePreset.Arid));
+                clock.Seek(29);
+                director.Move(Vector3.forward, Vector2.zero, 30);
+                CheckSurface();
+                director.Select(NavigationMode.Fixed);
+                Assert.IsNull(world.NorthRoad);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RotatedRegionHasOneContinuousRoadAndLocalCamera()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            var root = world.transform;
+            root.SetPositionAndRotation(new Vector3(103, 3, -72), Quaternion.Euler(0, 90, 0));
+            var director = new CinematicCamera(world, Camera.main);
+            director.SelectNorth();
+            director.Move(Vector3.forward, Vector2.zero, 21);
+            yield return null;
+            var local = root.InverseTransformPoint(Camera.main.transform.position);
+            Assert.Less(Vector3.Distance(local, new Vector3(2, 1.68f, 54)), .001f);
+            var strip = world.NorthRoad.Root.Find("approach");
+            Assert.IsTrue(strip.GetComponent<MeshRenderer>().sharedMaterial.IsKeywordEnabled("_REGION_SPACE"));
+            var verts = strip.GetComponent<MeshFilter>().sharedMesh.vertices
+                .Select(v => root.InverseTransformPoint(strip.TransformPoint(v))).ToArray();
+            Assert.AreEqual(44, verts.Min(v => v.z), .001f);
+            Assert.AreEqual(64, verts.Max(v => v.z), .001f);
+            foreach (float stripe in new[] { .14f, 4, 7.66f })
+                Assert.IsTrue(verts.Any(v => Mathf.Abs(v.z - 44) < .001f &&
+                    Mathf.Abs(Mathf.Abs(v.x) - stripe) < .07f && v.y > .01f));
+            Physics.SyncTransforms();
+            foreach (float z in new[] { 43.98f, 44.02f, 63.9f })
+            foreach (float x in new[] { -9.5f, 0, 9.5f })
+            {
+                var hits = Physics.RaycastAll(root.TransformPoint(x, 2, z), Vector3.down, 3);
+                Assert.AreEqual(1, hits.Length);
+                Assert.AreEqual(x == 0 ? 2 : 1.85f, hits[0].distance, .001f);
+            }
+            var shot = new TimelapseShot(ShotPath.Approach, ShotYears.Century, 1);
+            director.Begin(shot, false);
+            director.Tick(.01);
+            Assert.Less(Vector3.Distance(Camera.main.transform.position, root.TransformPoint(-3, 2.4f, -29)), .001f);
+            Assert.IsNull(world.NorthRoad);
+            director.Stop();
+            Assert.NotNull(world.NorthRoad);
+            world.Generate(1707);
+            yield return null;
+            Assert.AreEqual(6, world.NorthRoad.Root.GetComponents<BoxCollider>().Length);
+            Assert.AreEqual(1, root.GetComponentsInChildren<Transform>().Count(t => t.name == CityPlan.NorthTrial.Id));
+        }
+
+        [UnityTearDown]
+        public IEnumerator Exit()
+        {
+            if (Application.isPlaying) yield return new ExitPlayMode();
+        }
+    }
+}

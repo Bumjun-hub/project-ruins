@@ -16,7 +16,7 @@ namespace ProjectRuins.UI
         private static readonly int[] Rates = { 1, 5, 10, 25, 100 };
         private static readonly int[] Years = { 0, 1, 10, 25, 50, 100, 250, 500, 1000 };
         private static readonly string[] Climates = { "온대", "건조", "고온다습", "한랭", "강풍 해안" };
-        private static readonly string[] Views = { "교차로", "가로수", "모퉁이 상가", "횡단보도", "자유 이동", "드론" };
+        private static readonly string[] Views = { "교차로", "가로수", "모퉁이 상가", "횡단보도", "자유 이동", "드론", "북쪽 연결 시험" };
         private static readonly string[] Percent = MakePercent();
         private static string[] MakePercent()
         {
@@ -102,6 +102,7 @@ namespace ProjectRuins.UI
         {
             if (clock == null) return;
             director?.Stop();
+            if (world) world.CloseNorth();
             toggleUi?.Dispose();
             cancel?.Dispose();
             world.StateChanged -= Refresh;
@@ -219,14 +220,20 @@ namespace ProjectRuins.UI
         private void SelectView(int index)
         {
             if (!sceneCamera) return;
-            director.Select(index == 4 ? NavigationMode.Free : index == 5 ? NavigationMode.Drone : NavigationMode.Fixed);
+            if (index == 6) director.SelectNorth();
+            else director.Select(index == 4 ? NavigationMode.Free : index == 5 ? NavigationMode.Drone : NavigationMode.Fixed);
             var t = sceneCamera.transform;
+            void Aim(Vector3 eye, Vector3 target)
+            {
+                t.position = world.transform.TransformPoint(eye);
+                t.LookAt(world.transform.TransformPoint(target));
+            }
             switch (index)
             {
                 case 0: t.SetPositionAndRotation(original.position, original.rotation); break;
-                case 1: t.position = new Vector3(10, 2.1f, 6.4f); t.LookAt(new Vector3(19, 4, 12.7f)); break;
-                case 2: t.position = new Vector3(13, 14, 1); t.LookAt(new Vector3(23, 6, 22)); break;
-                case 3: t.position = new Vector3(13.9f, 1.62f, 6.37f); t.LookAt(new Vector3(6, 1.1f, 7.05f)); break;
+                case 1: Aim(new Vector3(10, 2.1f, 6.4f), new Vector3(19, 4, 12.7f)); break;
+                case 2: Aim(new Vector3(13, 14, 1), new Vector3(23, 6, 22)); break;
+                case 3: Aim(new Vector3(13.9f, 1.62f, 6.37f), new Vector3(6, 1.1f, 7.05f)); break;
             }
             for (int i = 0; i < Views.Length; i++) views[i].EnableInClassList("active", i == index);
             cameraMenu.text = "시점  ·  " + Views[index];
@@ -327,6 +334,13 @@ namespace ProjectRuins.UI
             if (!director.Running)
             {
                 director.Navigate(Time.unscaledDeltaTime);
+                if (director.NorthTrial && sceneCamera)
+                {
+                    var p = world.transform.InverseTransformPoint(sceneCamera.transform.position);
+                    string status = world.NorthRoad != null && CityPlan.InsideTrial(p.x, p.z) ? "북쪽  ·  임시 도로" :
+                        world.NorthRoad != null ? "EP.01  ·  북쪽 연결" : "EP.01  ·  연결 해제";
+                    if (cameraMenu.text != status) cameraMenu.text = status;
+                }
                 return;
             }
             try

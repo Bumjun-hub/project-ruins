@@ -42,6 +42,23 @@ namespace ProjectRuins.Tests
         }
 
         [UnityTest]
+        public IEnumerator TrialViewOpensAndClosesFromTheExistingCameraMenu()
+        {
+            var original = Camera.main.transform.position;
+            Press("camera");
+            Press("view6");
+            yield return null;
+            Assert.NotNull(world.NorthRoad);
+            Assert.AreEqual(33, Camera.main.transform.position.z);
+            Assert.AreEqual(1, world.GetComponentsInChildren<UIDocument>().Length);
+            Press("camera");
+            Press("view0");
+            yield return null;
+            Assert.IsNull(world.NorthRoad);
+            Assert.AreEqual(original, Camera.main.transform.position);
+        }
+
+        [UnityTest]
         public IEnumerator TransportComparisonAndViews()
         {
             var clock = world.Clock;

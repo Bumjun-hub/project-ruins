@@ -9,22 +9,28 @@ namespace ProjectRuins.WorldGeneration
     internal static class StreetHorizon
     {
         private const float Edge = IntersectionPlan.Radius;
-        private const float End = 124;
+        internal const float End = 124;
 
-        public static void Build(Transform parent, Site site, int slot, Material[] palette, List<Mesh> owned)
+        public static void Avenue(BlockMesh m, float start, float end)
+        {
+            float mid = (start + end) * .5f;
+            m.Box(Asphalt, mid, -.1f, 0, end - start, .2f, 16);
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                m.Box(CenterLine, mid, .009f, sign * .14f, end - start, .018f, .1f);
+                m.Box(Stripe, mid, .009f, sign * 7.66f, end - start, .018f, .11f);
+                for (float x = start + 1.3f; x < end - 1; x += 5)
+                    m.Box(Stripe, x, .009f, sign * 4, 2.6f, .018f, .13f);
+            }
+        }
+
+        public static GameObject Build(Transform parent, Site site, int slot, Material[] palette, List<Mesh> owned)
         {
             var m = new BlockMesh();
             const float mid = (Edge + End) / 2;
             if (site.Kind == SiteKind.Road)
             {
-                m.Box(Asphalt, mid, -.1f, 0, End - Edge, .2f, 16);
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    m.Box(CenterLine, mid, .009f, sign * .14f, End - Edge, .018f, .1f);
-                    m.Box(Stripe, mid, .009f, sign * 7.66f, End - Edge, .018f, .11f);
-                    for (float x = Edge + 1.3f; x < End - 1; x += 5)
-                        m.Box(Stripe, x, .009f, sign * 4, 2.6f, .018f, .13f);
-                }
+                Avenue(m, Edge, End);
             }
             else
             {
@@ -53,6 +59,7 @@ namespace ProjectRuins.WorldGeneration
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterials = materials;
+            return go;
         }
 
         private static void Blocks(BlockMesh m, int variant)
