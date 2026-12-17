@@ -60,9 +60,17 @@ Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porce
 
 실제 결과는 옆창이 열린 해치백에 가깝고 재질은 하나다. 등록 이름은 Sedan으로 유지한다. Blender에서 바닥 중심 피벗, +Z 전방, 폭 1.86m × 높이 1.48m × 길이 4.50m로 맞췄다. 근거리 20,245개와 원거리 4,655개 삼각형을 사용한다.
 
+## EP01-CAR-02 반입 기록
+
+2026-12-17 사용자 승인으로 Tripo Studio 계정에서 각진 5도어 SUV 한 대를 생성하고 FBX로 한 번 내보냈다. HD H3.5 일반 메시 상한 2,000,000, Standard 2K, 조명 제거, PBR을 사용했다. 생성 작업 ID는 `01a28203-88ea-72b2-88d7-fe00ddd96ba6`, 모델 ID는 `01a28205-2a85-7598-96b2-a8e6eef7bf0b`다. 계정에 대한 사용자 진술만 기록했다. 외부 배포 전에 모델 공개 상태와 생성 시점의 사용 권한을 확인한다.
+
+> One original unbranded boxy five-door compact SUV for a realistic modern East Asian city. Tall flat roof with slim black roof rails, upright rear hatch, squared wheel arches, dark lower cladding, short overhangs, rectangular headlamps, vertical red tail lights. Neutral pearl silver paint, all windows fully closed with continuous dark tinted glass, black rubber tires, alloy wheels, two side mirrors. Four straight wheels touching the ground. Separate visible paint, glass, rubber and lamp surfaces. Width 1.89 m including mirrors, height 1.74 m, length 4.55 m. Ground-center pivot, Y up, front +Z. Clean intact factory condition, realistic 2K PBR, even neutral light. No logos, text, plate numbers, people, scenery, ground plane, baked shadows, rust or vegetation.
+
+Blender에서 삼각형 1,940,180개를 근거리용 28,000개, 원거리용 5,450개로 줄였다. 바닥 중앙 피벗, +Z 전방, 폭 1.89m × 높이 1.74m × 길이 4.55m로 맞췄다. 두 단계는 2K 컬러·노멀·금속성·거칠기 맵을 공유한다. 충돌체는 추가하지 않았다. 차량은 월드에서 움직이지 않고 색상과 부식 정도만 바뀐다.
+
 ## Tripo MCP 생성 기본값
 
-2026-12-17 사용자가 지정한 H3.5 설정을 적용한다. 생성 전 제작 목록과 실제 프롬프트를 공유한다. 공개 범위는 별도로 확인한다. [공식 요금표의 라이선스 항목](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits)에서 유료 플랜의 상업적 이용과 소유권에 비공개 조건을 명시하므로 공유 전용 상태로 임의 생성하지 않는다. 이번 EP01-CAR-01 한 건에 대한 크레딧 사용 허가는 이후 생성이나 재시도에 적용되지 않는다.
+2026-12-17 사용자가 지정한 H3.5 설정을 적용한다. 생성 전 제작 목록과 실제 프롬프트를 공유한다. 공개 범위는 별도로 확인한다. [공식 요금표의 라이선스 항목](https://www.tripo3d.ai/product-doc/studio/getting-started/pricing-credits)에서 유료 플랜의 상업적 이용과 소유권에 비공개 조건을 명시하므로 공유 전용 상태로 임의 생성하지 않는다. EP01-CAR-01과 EP01-CAR-02 각각에 대한 크레딧 사용 허가는 이후 생성이나 재시도에 적용되지 않는다.
 
 | 설정 | 값 |
 | --- | --- |

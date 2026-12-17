@@ -51,12 +51,13 @@ namespace ProjectRuins.Tests
             }
         }
 
-        [Test]
-        public void ImportedCarHasBothLevelsAndCompletePbrMaps()
+        [TestCase("Sedan")]
+        [TestCase("SUV")]
+        public void ImportedCarHasBothLevelsAndCompletePbrMaps(string model)
         {
-            var card = AssetDatabase.LoadAssetAtPath<AssetRecord>($"{AssetCatalog.Records}/Sedan.asset");
+            var card = AssetDatabase.LoadAssetAtPath<AssetRecord>($"{AssetCatalog.Records}/{model}.asset");
             Assert.AreEqual(TripoTarget.Car, card.tripoTarget);
-            Assert.AreEqual(Resources.Load<GameObject>("EP01/Sedan"), card.model);
+            Assert.AreEqual(Resources.Load<GameObject>("EP01/" + model), card.model);
             var report = AssetValidation.Check(card);
             Assert.IsEmpty(report.Errors, string.Join(", ", report.Errors));
             var levels = card.model.GetComponent<LODGroup>().GetLODs();
@@ -87,14 +88,19 @@ namespace ProjectRuins.Tests
             var cars = world.GetComponentsInChildren<WorldSite>().Where(v => v.Placement.Kind == SiteKind.Car).ToArray();
             Assert.AreEqual(8, cars.Length);
             Assert.IsTrue(cars.All(v => v.Production));
-            var paint = cars.First().GetComponent<MeshRenderer>().sharedMaterial;
+            var paints = cars.GroupBy(v => v.GetComponent<MeshRenderer>().sharedMaterial).ToArray();
+            Assert.AreEqual(2, paints.Length);
+            Assert.IsTrue(paints.All(group => group.Count() == 4));
+            Assert.AreEqual(2, paints.Select(group => group.Key.GetTexture("_BaseMap")).Distinct().Count());
+            foreach (var approach in cars.GroupBy(v => v.Id[0]))
+                Assert.AreEqual(2, approach.Select(v => v.GetComponent<MeshRenderer>().sharedMaterial).Distinct().Count());
             foreach (var car in cars)
             {
                 var direction = Quaternion.Euler(0, car.Placement.Turn * 90, 0) * Vector3.right;
                 Assert.Greater(Vector3.Dot(direction, car.transform.localRotation * Vector3.forward), .999f);
                 var renderers = car.GetComponentsInChildren<MeshRenderer>();
                 Assert.AreEqual(2, renderers.Length);
-                Assert.IsTrue(renderers.All(r => r.sharedMaterial == paint));
+                Assert.IsTrue(renderers.All(r => r.sharedMaterial == renderers[0].sharedMaterial));
             }
             foreach (var view in views.Concat(cars))
             {
@@ -116,7 +122,7 @@ namespace ProjectRuins.Tests
                 }
             }
             var map = (Texture2D)views.First().GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_DecayMap");
-            Assert.AreEqual(map, paint.GetTexture("_DecayMap"));
+            Assert.IsTrue(paints.All(group => group.Key.GetTexture("_DecayMap") == map));
             world.Clock.Seek(50);
             var pixels = map.GetPixels();
             foreach (var stop in views.Where(v => v.Placement.Kind == SiteKind.Shelter))

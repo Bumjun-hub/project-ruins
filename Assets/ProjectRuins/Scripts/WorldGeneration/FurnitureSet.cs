@@ -10,10 +10,12 @@ namespace ProjectRuins.WorldGeneration
     {
         private readonly Dictionary<SiteKind, GameObject> prefabs = new();
 
-        public FurnitureSet(GameObject car)
+        private readonly GameObject hatchback, suv;
+
+        public FurnitureSet()
         {
-            if (Valid(car, true)) prefabs.Add(SiteKind.Car, car);
-            else Debug.LogWarning("[Ruins] Missing or invalid sedan. Using test geometry.");
+            hatchback = LoadVehicle("Sedan");
+            suv = LoadVehicle("SUV");
             foreach (var kind in new[] { SiteKind.Signal, SiteKind.Lamp, SiteKind.Bench, SiteKind.Shelter, SiteKind.Bin })
             {
                 var prefab = Resources.Load<GameObject>("EP01/" + kind);
@@ -22,6 +24,14 @@ namespace ProjectRuins.WorldGeneration
                 else
                     Debug.LogWarning($"[Ruins] Missing or invalid EP01/{kind}. Using test geometry.");
             }
+        }
+
+        private static GameObject LoadVehicle(string name)
+        {
+            var prefab = Resources.Load<GameObject>("EP01/" + name);
+            if (Valid(prefab, true)) return prefab;
+            Debug.LogWarning($"[Ruins] Missing or invalid EP01/{name}. Using fallback.");
+            return null;
         }
 
         private static bool Valid(GameObject prefab, bool vehicle = false)
@@ -51,7 +61,17 @@ namespace ProjectRuins.WorldGeneration
 
         public GameObject Spawn(Site site, Transform parent)
         {
-            if (!prefabs.TryGetValue(site.Kind, out var prefab)) return null;
+            GameObject prefab;
+            if (site.Kind == SiteKind.Car)
+            {
+                // Alternate inner and outer lanes so each approach has both silhouettes.
+                bool inner = site.Id.EndsWith("-inner-car", StringComparison.Ordinal);
+                bool useSuv = inner == (site.Turn % 2 == 0);
+                prefab = useSuv ? suv : hatchback;
+                if (!prefab) prefab = useSuv ? hatchback : suv;
+                if (!prefab) return null;
+            }
+            else if (!prefabs.TryGetValue(site.Kind, out prefab)) return null;
             var go = Object.Instantiate(prefab, parent, false);
             go.name = site.Id;
             go.hideFlags = go.transform.GetChild(0).gameObject.hideFlags = HideFlags.DontSave;

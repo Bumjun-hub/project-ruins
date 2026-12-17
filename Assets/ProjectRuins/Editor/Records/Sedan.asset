@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectRuins.Editor::ProjectRuins.Editor.AssetRecord
   model: {fileID: 1675520295231117429, guid: 12881d228bcfbc8489546dad8da814ca, type: 3}
   usage: 1
-  purpose: EP01-CAR-01 / Last Intersection / 8 stationary vehicles
+  purpose: EP01-CAR-01 / Last Intersection / 4 stationary vehicles
   source: Tripo Studio MCP / Nexus-v2.0-20260801 / 01a281ed-b595-751e-9390-7e931cfde10d / Blender 5.2.2
   rights: "2026-12-17 \uC0AC\uC6A9\uC790 \uC9C4\uC220\uB85C \uC601\uC0C1 \uBC0F Windows \uBC30\uD3EC \uD5C8\uC6A9 \uD655\uC778. \uC99D\uBE59 \uBBF8\uCCA8\uBD80. \uC678\uBD80 \uBC30\uD3EC \uC804 \uC0DD\uC131 \uB2F9\uC2DC \uC57D\uAD00\uACFC \uACC4\uC815 \uAD8C\uD55C \uC7AC\uD655\uC778."
   expectedSize: {x: 1.86, y: 1.48, z: 4.5}
