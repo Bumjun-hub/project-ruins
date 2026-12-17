@@ -56,6 +56,7 @@ namespace ProjectRuins.WorldGeneration
         private Color[] surfaceValues;
         private Transform generated;
         private Material[] palette;
+        private Material impactMaterial;
         private readonly Dictionary<Material, Material> vehiclePaints = new();
         private readonly List<Mesh> meshes = new List<Mesh>();
 
@@ -140,6 +141,8 @@ namespace ProjectRuins.WorldGeneration
             palette = BlockMesh.CreatePalette(prototype, streetShader);
             foreach (var material in palette)
                 if (material.shader == streetShader) material.SetTexture("_DecayMap", decayMap);
+            var dust = Resources.Load<Shader>("RuinsImpact");
+            if (dust) impactMaterial = new Material(dust) { hideFlags = HideFlags.DontSave };
             var furniture = new FurnitureSet();
             generated = Child("EP.01", transform).transform;
             var trees = new Dictionary<string, Transform>();
@@ -186,7 +189,7 @@ namespace ProjectRuins.WorldGeneration
                 if (site.Floors > 0 || site.Kind == SiteKind.Tree) view.PrepareDetail(slot, palette, meshes);
                 if (site.Floors > 0)
                 {
-                    view.PrepareBuilding(slot, palette, meshes);
+                    view.PrepareBuilding(slot, palette, meshes, impactMaterial);
                     buildings.Add(site.Id, view);
                 }
             }
@@ -229,6 +232,8 @@ namespace ProjectRuins.WorldGeneration
             if (palette != null)
                 foreach (var material in palette) Release(material);
             palette = null;
+            if (impactMaterial) Release(impactMaterial);
+            impactMaterial = null;
             foreach (var paint in vehiclePaints.Values) Release(paint);
             vehiclePaints.Clear();
             if (decayMap) Release(decayMap);

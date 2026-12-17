@@ -57,7 +57,7 @@ namespace ProjectRuins.WorldGeneration
             distantRenderer.sharedMaterials = shape.materials;
         }
 
-        internal void PrepareBuilding(int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
+        internal void PrepareBuilding(int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned, Material impactMaterial)
         {
             filter = GetComponent<MeshFilter>();
             meshRenderer = GetComponent<MeshRenderer>();
@@ -76,7 +76,7 @@ namespace ProjectRuins.WorldGeneration
                 if (moving != null)
                 {
                     collapse = moving;
-                    collapse.Build(Placement, StreetGeometry.Wall(Placement.Variant), slot, palette, owned);
+                    collapse.Build(Placement, StreetGeometry.Wall(Placement.Variant), slot, palette, owned, impactMaterial);
                 }
             }
         }

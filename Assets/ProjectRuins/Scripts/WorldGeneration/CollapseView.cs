@@ -9,12 +9,15 @@ namespace ProjectRuins.WorldGeneration
         private sealed class Cell
         {
             public Transform Slab, SideWall, EndWall, Debris;
-            public Vector3 Pivot, SideFoot, EndFoot;
-            public int Distance, Level, Count;
-            public double Delay;
-            public float Side, End, Twist, Layer;
+            public Vector3 Pivot, SideFoot, EndFoot, Rest;
+            public Cell Below;
+            public CollapseSequence.Fall Fall;
+            public float Side, End, Twist, Layer, Travel;
         }
 
+        private static readonly int Elapsed = Shader.PropertyToID("_Elapsed");
+        private readonly MaterialPropertyBlock properties = new();
+        private MeshRenderer impacts;
         private readonly List<Cell> cells = new();
         private readonly Dictionary<(int bay, int floor, int face, int row), BlockMesh> walls = new();
         private readonly BlockMesh[,] roof;
@@ -57,7 +60,7 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        public void Build(Site site, Paint wall, int slot, Material[] palette, List<Mesh> owned)
+        public void Build(Site site, Paint wall, int slot, Material[] palette, List<Mesh> owned, Material impactMaterial)
         {
             Transform Make(string name, GameObject parent, BlockMesh part, Vector3 pivot)
             {
@@ -77,6 +80,8 @@ namespace ProjectRuins.WorldGeneration
                 return child.transform;
             }
 
+            var bursts = new ImpactMesh();
+            Cell previous = null;
             int bays = StructurePlan.Bays(site);
             float width = (site.Width - 1.4f) / bays;
             float length = depth / rows;
@@ -95,8 +100,9 @@ namespace ProjectRuins.WorldGeneration
                     string id = $"Bay {bay} - Row {row} - Floor {floor + 1}";
                     var cell = new Cell
                     {
-                        Level = floor - first, Count = site.Floors - first, Distance = distance,
-                        Delay = CollapseSequence.Delay(site, bay, row),
+                        Below = floor == first ? null : previous,
+                        Fall = new CollapseSequence.Fall(distance, floor - first, site.Floors - first,
+                            CollapseSequence.Delay(site, bay, row)),
                         Layer = CollapseSequence.LayerHeight(site, bay, row),
                         Side = left ? -1 : 1, End = row == 0 ? -1 : 1,
                         Twist = (variant % 21 - 10) * .1f,
@@ -136,11 +142,32 @@ namespace ProjectRuins.WorldGeneration
                     var pile = new BlockMesh();
                     RuinGeometry.Landing(pile, wall, width, length, variant, top, cell.Layer);
                     cell.Debris = Make(id, rubble, pile, Vector3.zero);
-                    cell.Debris.localPosition = new Vector3(x, first * 3.2f + .84f + cell.Level * cell.Layer, z);
+                    int level = floor - first;
+                    cell.Rest = new Vector3(x, first * 3.2f + .84f + level * cell.Layer, z);
+                    cell.Debris.localPosition = cell.Rest;
+                    cell.Travel = cell.Pivot.y - (cell.Rest.y + cell.Layer);
+                    Vector3 normal = Vector3.right * cell.Side;
+                    if (cell.EndWall) normal = (normal + Vector3.forward * cell.End).normalized;
+                    var edge = cell.Pivot + normal * (width * .48f);
+                    var contact = cell.Rest + normal * (width * .45f) + Vector3.up * cell.Layer;
+                    bursts.Add(cell.Fall, edge, contact, normal, variant, level);
                     cells.Add(cell);
+                    previous = cell;
                 }
             }
             walls.Clear();
+            if (impactMaterial)
+            {
+                var go = new GameObject("Slab impacts") { hideFlags = HideFlags.DontSave };
+                go.transform.SetParent(group.transform.parent, false);
+                Mesh burstMesh = bursts.Finish();
+                owned.Add(burstMesh);
+                go.AddComponent<MeshFilter>().sharedMesh = burstMesh;
+                impacts = go.AddComponent<MeshRenderer>();
+                impacts.sharedMaterial = impactMaterial;
+                impacts.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                impacts.enabled = false;
+            }
         }
 
         public void Evaluate(double elapsed, DamageStage stage)
@@ -150,37 +177,70 @@ namespace ProjectRuins.WorldGeneration
             if (!active && !group.activeSelf && rubble.activeSelf == partial) return;
             if (rubble.activeSelf != partial) rubble.SetActive(partial);
             if (group.activeSelf != active) group.SetActive(active);
+            if (impacts)
+            {
+                impacts.enabled = active;
+                if (active)
+                {
+                    properties.SetFloat(Elapsed, (float)elapsed);
+                    impacts.SetPropertyBlock(properties);
+                }
+            }
             if (!partial) return;
             foreach (var cell in cells)
             {
-                double time = elapsed - cell.Delay;
-                float t = (float)CollapseSequence.Progress(time, cell.Distance, cell.Level, cell.Count);
-                bool landed = t >= 1;
+                bool landed = elapsed >= cell.Fall.Impact;
                 Show(cell.Debris, landed);
                 Show(cell.Slab, !landed);
                 Show(cell.SideWall, !landed);
                 if (cell.EndWall) Show(cell.EndWall, !landed);
 
-                // The foot follows the slab below. As clearance closes, rotate rigid panels
-                // inward instead of scaling the windows and balcony rails flat.
-                float below = cell.Level == 0 ? 0 :
-                    (float)CollapseSequence.Progress(time, cell.Distance, cell.Level - 1, cell.Count);
-                float spacing = 3.2f - cell.Layer;
-                float drop = ((cell.Level + 1) * spacing - .24f) * t;
-                float baseDrop = cell.Level == 0 ? 0 : (cell.Level * spacing - .24f) * below;
-                float clearance = Mathf.Clamp01(1 - (drop - baseDrop) / 3.2f);
-                float fold = Mathf.Acos(clearance) * Mathf.Rad2Deg;
+                if (landed)
+                {
+                    // A short kick, then settle. Never lift the entire rubble pile together.
+                    float phase = Mathf.Clamp01((float)(elapsed - cell.Fall.Impact) / .36f);
+                    float kick = phase * (1 - phase) * (1 - phase);
+                    cell.Debris.localPosition = cell.Rest + Vector3.up * (.64f * kick);
+                    cell.Debris.localRotation = Quaternion.Euler(14 * kick * cell.Twist, 0, -11 * kick * cell.Side);
+                }
+                else cell.Debris.SetLocalPositionAndRotation(cell.Rest, Quaternion.identity);
+
+                float t = (float)cell.Fall.Displacement(elapsed);
+                float strain = Mathf.SmoothStep(0, 1, (float)(elapsed - cell.Fall.Release + .29) / .29f);
+                float sag = strain * (1 - t);
                 float swing = Mathf.Sin(t * Mathf.PI);
-                var tilt = Quaternion.Euler((6 + 19 * cell.Twist) * swing, cell.Twist * 13 * swing,
-                    -cell.Side * (11 - 12 * cell.Twist) * swing);
+                float lean = swing + .095f * sag;
+                var tilt = Quaternion.Euler((6 + 19 * cell.Twist) * lean, cell.Twist * 13 * swing,
+                    -cell.Side * (11 - 12 * cell.Twist) * lean);
                 var slip = new Vector3(cell.Side * .29f, 0, cell.Twist * .31f) * swing;
-                cell.Slab.SetLocalPositionAndRotation(cell.Pivot + slip - Vector3.up * drop, tilt);
-                cell.SideWall.SetLocalPositionAndRotation(cell.SideFoot - Vector3.up * baseDrop,
-                    Quaternion.Euler(0, 0, cell.Side * fold));
-                if (cell.EndWall)
-                    cell.EndWall.SetLocalPositionAndRotation(cell.EndFoot - Vector3.up * baseDrop,
-                        Quaternion.Euler(-cell.End * fold, 0, 0));
+                var seat = cell.Pivot + slip - Vector3.up * (cell.Travel * t + .075f * sag);
+                cell.Slab.SetLocalPositionAndRotation(seat, tilt);
+
+                Hinge(cell, cell.SideWall, cell.SideFoot, Vector3.forward * cell.Side, elapsed);
+                if (cell.EndWall) Hinge(cell, cell.EndWall, cell.EndFoot, Vector3.left * cell.End, elapsed);
             }
+        }
+
+        private static void Hinge(Cell cell, Transform wall, Vector3 foot, Vector3 axis, double elapsed)
+        {
+            // The two edges of a tilted slab close at different times. Take the actual
+            // clear height at this face, using the lower storey already sampled this tick.
+            Vector3 rim = foot - (cell.Pivot - 3.2f * Vector3.up);
+            Vector3 support = foot;
+            var below = cell.Below;
+            if (below != null)
+                support = elapsed < below.Fall.Impact
+                    ? below.Slab.localPosition + below.Slab.localRotation * rim
+                    : below.Rest + Vector3.up * below.Layer + rim;
+            Vector3 ceiling = cell.Slab.localPosition + cell.Slab.localRotation * rim;
+            float clearance = Mathf.Clamp01((ceiling.y - support.y) / 3.2f);
+            float fold = Mathf.Acos(clearance) * Mathf.Rad2Deg * Mathf.SmoothStep(0, 1, (1 - clearance) * 6);
+            // Once the joints shear, the foot slips towards the void and the face twists.
+            float shear = 1 - Mathf.SmoothStep(0, 1, clearance);
+            float twist = cell.Twist * shear;
+            support += axis * (.24f * twist) + Vector3.Cross(axis, Vector3.up) * (.18f * shear);
+            wall.SetLocalPositionAndRotation(support, Quaternion.AngleAxis(16 * twist, Vector3.up) *
+                Quaternion.AngleAxis(fold, axis));
         }
 
         private static void Show(Transform part, bool visible)

@@ -30,6 +30,33 @@ namespace ProjectRuins.Tests
         }
 
         [Test]
+        public void ImpactTimingResistsEachFloorAndLeavesTimeToSettle()
+        {
+            var fall = new CollapseSequence.Fall(2, 5, 6, 1.22);
+            Assert.AreEqual(0, fall.Displacement(fall.Release));
+            Assert.AreEqual(1, fall.Displacement(fall.Impact));
+            Assert.Less(fall.Impact + .36, CollapseSequence.Duration);
+            double last = 0;
+            for (int i = 1; i <= 300; i++)
+            {
+                double progress = fall.Displacement(CollapseSequence.Duration * i / 300);
+                Assert.That(progress, Is.InRange(last, 1d));
+                last = progress;
+            }
+            double contact = fall.Release + (fall.Impact - fall.Release) * Math.Sqrt(.5);
+            Assert.AreEqual(.5, fall.Displacement(contact), 1e-6);
+            Assert.Less(fall.Displacement(contact + .001) - .5, .5 - fall.Displacement(contact - .001));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CollapseSequence.Fall(1, 0, 2, double.NaN));
+        }
+
+        [Test]
+        public void ImpactShaderIsAvailableToThePlayer()
+        {
+            var shader = Resources.Load<Shader>("RuinsImpact");
+            Assert.IsTrue(shader && shader.isSupported && !UnityEditor.ShaderUtil.ShaderHasError(shader));
+        }
+
+        [Test]
         public void EveryRowLandsBottomFirstWithinTheShot()
         {
             foreach (var site in IntersectionPlan.Generate(1716).Where(s => s.Floors > 0))
@@ -139,11 +166,13 @@ namespace ProjectRuins.Tests
                 var group = view.transform.Find("Collapse");
                 var piles = view.transform.Find("Landings");
                 var pieces = group.GetComponentsInChildren<MeshFilter>(true);
+                var impact = view.transform.Find("Slab impacts").GetComponent<MeshRenderer>();
+                var props = new MaterialPropertyBlock();
                 var root = view.GetComponent<MeshFilter>();
                 double start = view.Structure.CollapseYear;
                 void Seek(double offset) => world.Clock.Seek(start + offset);
                 Seek(-.01);
-                Assert.IsFalse(group.gameObject.activeSelf || piles.gameObject.activeSelf);
+                Assert.IsFalse(group.gameObject.activeSelf || piles.gameObject.activeSelf || impact.enabled);
                 var slot = root.sharedMesh.uv2[0];
                 var before = root.sharedMesh;
                 // A missing or duplicated pane at the transition changes this count.
@@ -191,7 +220,25 @@ namespace ProjectRuins.Tests
                 Assert.IsTrue(pieces.All(p => p.sharedMesh.uv2.All(uv => uv == slot)));
                 Assert.AreEqual(levels * (2 * rows + 2), pieces.Length);
                 Assert.AreEqual(levels * rows, piles.childCount);
+                var events = new System.Collections.Generic.List<Vector4>();
+                impact.GetComponent<MeshFilter>().sharedMesh.GetUVs(1, events);
+                Assert.IsTrue(events.Count > 0 && events.All(e => e.x > 0 && e.x < CollapseSequence.Duration
+                    && e.y > 0 && e.z > 0));
+                var outerBay = (site.Variant & 1) == 0 ? 0 : bays - 1;
+                var fall = new CollapseSequence.Fall(0, 0, site.Floors - 1, CollapseSequence.Delay(site, outerBay, 0));
+                var firstLanding = piles.Find($"Bay {outerBay} - Row 0 - Floor 2");
+                var rest = firstLanding.localPosition;
+                Seek(fall.Impact - .01);
+                Assert.IsFalse(firstLanding.gameObject.activeInHierarchy);
+                Seek(fall.Impact + .12);
+                Assert.IsTrue(firstLanding.gameObject.activeInHierarchy);
+                Assert.Greater(firstLanding.localPosition.y, rest.y);
+                Seek(fall.Impact + .4);
+                Assert.AreEqual(rest, firstLanding.localPosition);
                 Seek(2);
+                impact.GetPropertyBlock(props);
+                Assert.AreEqual(2, props.GetFloat("_Elapsed"));
+                Assert.IsTrue(impact.enabled);
                 var transforms = pieces.Select(p => p.transform).Concat(piles.Cast<Transform>()).ToArray();
                 var pose = transforms.Select(p => (p.localPosition, p.localRotation, p.localScale, p.gameObject.activeSelf)).ToArray();
                 Assert.IsTrue(transforms.All(p => p.localScale == Vector3.one));
@@ -204,11 +251,13 @@ namespace ProjectRuins.Tests
                 Assert.IsTrue(piles.Cast<Transform>().Any(p => p.gameObject.activeInHierarchy));
                 Assert.IsTrue(pieces.Any(p => p.gameObject.activeInHierarchy));
                 Seek(CollapseSequence.Duration);
-                Assert.IsFalse(group.gameObject.activeSelf);
+                Assert.IsFalse(group.gameObject.activeSelf || impact.enabled);
                 Assert.IsTrue(piles.Cast<Transform>().All(p => p.gameObject.activeInHierarchy && p.localScale == Vector3.one));
                 world.Clock.Seek(view.Structure.RuinYear);
                 Assert.IsFalse(piles.gameObject.activeSelf);
                 Seek(2);
+                impact.GetPropertyBlock(props);
+                Assert.AreEqual(2, props.GetFloat("_Elapsed"));
                 Assert.AreEqual(pose, transforms.Select(p => (p.localPosition, p.localRotation, p.localScale, p.gameObject.activeSelf)).ToArray());
                 Seek(-.01);
                 Assert.AreSame(before, root.sharedMesh);

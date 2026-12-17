@@ -6,7 +6,7 @@ namespace ProjectRuins.Simulation
     public static class CollapseSequence
     {
         public const string Pilot = "E-corner";
-        public const int Version = 2;
+        public const int Version = 3;
         public const double Duration = 8;
 
         public static int Rows(Site site)
@@ -41,17 +41,39 @@ namespace ProjectRuins.Simulation
             return Duration * (.087 * wave + .066 * jitter);
         }
 
-        public static double Progress(double sinceCollapse, int distance, int level, int count)
+        // Model time is in world years. Fracture, contact and settling can be sampled in any order.
+        public readonly struct Fall
         {
-            if (!double.IsFinite(sinceCollapse)) throw new ArgumentOutOfRangeException(nameof(sinceCollapse));
-            if (distance < 0 || distance > 2) throw new ArgumentOutOfRangeException(nameof(distance));
-            if (count < 1 || level < 0 || level >= count) throw new ArgumentOutOfRangeException(nameof(level));
+            public readonly double Release, Impact;
+            private readonly int storeys;
 
-            // A brief loss of support precedes the accelerating drop. Higher slabs lag slightly.
-            double start = .06 + .20 * distance + .037 * level / count;
-            double travel = .345 * Math.Sqrt((level + 1d) / count);
-            double t = Math.Clamp((sinceCollapse / Duration - start) / travel, 0, 1);
-            return t * t;
+            public Fall(int distance, int level, int count, double delay)
+            {
+                if (distance < 0 || distance > 2) throw new ArgumentOutOfRangeException(nameof(distance));
+                if (count < 1 || level < 0 || level >= count) throw new ArgumentOutOfRangeException(nameof(level));
+                if (!double.IsFinite(delay) || delay < 0 || delay > Duration * .16)
+                    throw new ArgumentOutOfRangeException(nameof(delay));
+
+                storeys = level + 1;
+                Release = delay + Duration * (.06 + .19 * distance + .027 * level / count);
+                Impact = Release + Duration * .32 * Math.Sqrt(storeys / (double)count);
+            }
+
+            public double Displacement(double elapsed)
+            {
+                if (!double.IsFinite(elapsed)) throw new ArgumentOutOfRangeException(nameof(elapsed));
+                if (elapsed <= Release) return 0;
+                if (elapsed >= Impact) return 1;
+                double t = (elapsed - Release) / (Impact - Release);
+                // Lose speed at each floor crossing, then accelerate through the next opening.
+                double travel = t * t * storeys;
+                double crossed = Math.Floor(travel);
+                double fraction = travel - crossed;
+                return (crossed + fraction * (.61 + .39 * fraction)) / storeys;
+            }
         }
+
+        public static double Progress(double sinceCollapse, int distance, int level, int count) =>
+            new Fall(distance, level, count, 0).Displacement(sinceCollapse);
     }
 }
