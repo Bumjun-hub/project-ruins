@@ -168,10 +168,10 @@ namespace ProjectRuins.WorldGeneration
                 int bays = Mathf.FloorToInt(span / 2.85f);
                 float step = span / bays;
                 Quaternion rot = Quaternion.Euler(0, 90 * face, 0);
-                void Panel(Paint paint, float x, float y, float width, float tall, float depth, float outwards, float tilt = 0)
+                void Panel(Paint paint, float x, float y, float width, float tall, float depth, float outwards)
                 {
                     Vector3 p = rot * new Vector3(x, y, -edge - outwards);
-                    m.Box(paint, p.x, y, p.z, width, tall, depth, face * 90, tilt);
+                    m.Box(paint, p.x, y, p.z, width, tall, depth, face * 90);
                 }
 
                 Panel(Slate, 0, 1.82f, span, 3.64f, .09f, .035f);
@@ -180,39 +180,44 @@ namespace ProjectRuins.WorldGeneration
                 for (int bay = 0; bay < bays; bay++)
                 {
                     float x = (bay + .5f) * step - span / 2;
-                    bool door = bay == entrance;
                     float width = step - .28f;
-                    float sill = door ? .035f : .34f;
-                    Paint glazing = door ? EntryGlass : shop ? ShopGlass : Pane;
                     bool broken = stage >= DamageStage.BrokenGlass &&
                         (bay + face + v % 5) % 5 < (int)stage;
-                    if (broken)
-                        RuinGeometry.Opening(m, rot, edge, x, (2.78f + sill) * .5f, width, 2.78f - sill, false);
-                    else Panel(glazing, x, (2.78f + sill) * .5f, width, 2.78f - sill, .09f, .11f);
-                    Panel(Stone, x, sill * .5f, width, sill, .19f, .116f);
-                    Panel(Shadow, x, 2.32f, width, .072f, .067f, .175f);
-                    Panel(Shadow, x, 1.42f, .063f, 2.68f, .061f, .17f);
-                    for (int side = -1; side <= 1; side += 2)
+                    if (shop)
                     {
-                        Panel(Stone, x + side * (width * .5f + .07f), 1.39f, .138f, 2.78f, .165f, .139f);
-                        if (!door || broken) continue;
-                        Panel(Slate, x + side * .95f, 1.16f, .054f, 2.31f, .082f, .189f);
-                        Panel(Cloud, x + side * .146f, 1.08f, .031f, .71f, .053f, .223f);
-                        Panel(Cloud, x + side * .146f, .76f, .033f, .034f, .079f, .18f);
-                        Panel(Cloud, x + side * .146f, 1.40f, .033f, .034f, .079f, .18f);
+                        // Phase 05 frontage. The opening replaces only the original pane on damage.
+                        if (broken) RuinGeometry.Opening(m, rot, edge, x, 1.46f, width, 2.65f, false);
+                        else Panel(Pane, x, 1.46f, width, 2.65f, .09f, .11f);
+                        Panel(Cloud, x, 2.52f, width, .32f, .06f, .17f);
+                        Panel(Shadow, x, 1.42f, .08f, 2.68f, .06f, .17f);
                     }
-                    if (door && !broken)
+                    else
                     {
-                        Panel(Cloud, x - .57f, 1.51f, .34f, .23f, .016f, .161f);
-                        Panel(accent, x - .57f, 1.56f, .34f, .068f, .016f, .171f);
-                        Panel(Shadow, x - .57f, 1.46f, .206f, .016f, .016f, .171f);
-                        Panel(Slate, x, .118f, 1.92f, .16f, .036f, .176f);
-                        Panel(Shadow, x, .014f, 2.01f, .025f, .433f, .431f);
-                    }
-                    else if (shop && !broken)
-                    {
-                        Panel(Shadow, x, .34f, width, .048f, .19f, .161f);
-                        Panel(Cloud, x, 1.07f, width, .024f, .012f, .157f);
+                        bool door = bay == entrance;
+                        float sill = door ? .035f : .34f;
+                        if (broken)
+                            RuinGeometry.Opening(m, rot, edge, x, (2.78f + sill) * .5f, width, 2.78f - sill, false);
+                        else Panel(door ? EntryGlass : Pane, x, (2.78f + sill) * .5f, width, 2.78f - sill, .09f, .11f);
+                        Panel(Stone, x, sill * .5f, width, sill, .19f, .116f);
+                        Panel(Shadow, x, 2.32f, width, .072f, .067f, .175f);
+                        Panel(Shadow, x, 1.42f, .063f, 2.68f, .061f, .17f);
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            Panel(Stone, x + side * (width * .5f + .07f), 1.39f, .138f, 2.78f, .165f, .139f);
+                            if (!door || broken) continue;
+                            Panel(Slate, x + side * .95f, 1.16f, .054f, 2.31f, .082f, .189f);
+                            Panel(Cloud, x + side * .146f, 1.08f, .031f, .71f, .053f, .223f);
+                            Panel(Cloud, x + side * .146f, .76f, .033f, .034f, .079f, .18f);
+                            Panel(Cloud, x + side * .146f, 1.40f, .033f, .034f, .079f, .18f);
+                        }
+                        if (door && !broken)
+                        {
+                            Panel(Cloud, x - .57f, 1.51f, .34f, .23f, .016f, .161f);
+                            Panel(accent, x - .57f, 1.56f, .34f, .068f, .016f, .171f);
+                            Panel(Shadow, x - .57f, 1.46f, .206f, .016f, .016f, .171f);
+                            Panel(Slate, x, .118f, 1.92f, .16f, .036f, .176f);
+                            Panel(Shadow, x, .014f, 2.01f, .025f, .433f, .431f);
+                        }
                     }
                     int last = StructurePlan.Bays(site) - 1;
                     int column = face switch { 0 => bay, 1 => 0, 2 => last - bay, _ => last };
@@ -220,7 +225,7 @@ namespace ProjectRuins.WorldGeneration
                     // Mount the riser on a pier, cut off at the surviving roof line.
                     float pier = x - step * .5f + .14f;
                     bool pipe = bay == 1 + (v / 17 + face) % (bays - 1);
-                    if (pipe && top > 1)
+                    if (!shop && pipe && top > 1)
                     {
                         Vector3 bottom = rot * new Vector3(pier, 3.82f, -edge - .135f);
                         Vector3 finish = bottom + Vector3.up * (top * 3.2f - 3.29f);
@@ -246,13 +251,14 @@ namespace ProjectRuins.WorldGeneration
                         else Panel(pane, x, y, step * .68f, 1.86f, .08f, .03f);
                         Panel(Ivory, x, y - .94f, step * .74f, .13f, .24f, .09f);
                         Panel(Slate, x, y, .075f, 1.86f, .04f, .09f);
+                        if (shop) continue;
                         float rim = step * .345f;
                         Panel(Slate, x - rim, y, .062f, 1.91f, .14f, .072f);
                         Panel(Slate, x + rim, y, .062f, 1.91f, .14f, .072f);
                         Panel(Stone, x, y + .956f, step * .723f, .098f, .21f, .093f);
                         if (((v >> (bay + face)) + floor) % 3 == 1)
                             Panel(Slate, x, y + .45f, step * .68f, .051f, .052f, .093f);
-                        if (!shop && bay % 2 == 0)
+                        if (bay % 2 == 0)
                         {
                             Panel(Concrete, x, y - 1.24f, step * .88f, .21f, .65f, .32f);
                             Panel(Stone, x, y - 1, step * .88f, .35f, .10f, .60f);
@@ -282,49 +288,8 @@ namespace ProjectRuins.WorldGeneration
                 if (collapsed) continue;
                 if (shop)
                 {
-                    Panel(accent, 0, 3.12f, span - .1f, .64f, .48f, .32f);
-                    Panel(Shadow, 0, 3.46f, span, .055f, .61f, .36f);
-                    Panel(Shadow, 0, 2.8f, span, .045f, .61f, .36f);
-                    for (int k = 1; k < bays; k++)
-                        Panel(Shadow, k * step - span / 2, 3.12f, .014f, .6f, .01f, .561f);
-                    // Raised geometric lettering above the entrance. Each stroke stays in the trim submesh.
-                    float shopX = (entrance + .5f) * step - span / 2;
-                    void Stroke(float dx, float dy, float length, float angle)
-                        => Panel(Ivory, shopX + dx, 3.12f + dy, length, .046f, .044f, .58f, angle);
-                    void Ring(float x)
-                    {
-                        for (int i = 0; i < 12; i++)
-                        {
-                            float angle = i * 30;
-                            Stroke(x + .18f * Mathf.Cos(angle * Mathf.Deg2Rad),
-                                .18f * Mathf.Sin(angle * Mathf.Deg2Rad), .104f, angle + 90);
-                        }
-                    }
-                    void N(float x)
-                    {
-                        Stroke(x - .143f, 0, .38f, 90);
-                        Stroke(x + .143f, 0, .38f, 90);
-                        Stroke(x, 0, .44f, -51);
-                    }
-                    Ring(-.252f);
-                    if (accent == Rust)
-                    {
-                        N(-.76f);
-                        Stroke(.18f, 0, .399f, -69);
-                        Stroke(.322f, 0, .399f, 69);
-                        Stroke(.63f, 0, .40f, 68);
-                        Stroke(.78f, 0, .40f, -68);
-                        Stroke(.705f, -.047f, .168f, 0);
-                    }
-                    else
-                    {
-                        Stroke(-.94f, 0, .38f, 90);
-                        Stroke(-.58f, 0, .38f, 90);
-                        Stroke(-.85f, .052f, .30f, -55);
-                        Stroke(-.67f, .052f, .30f, 55);
-                        N(.247f);
-                        Ring(.75f);
-                    }
+                    Panel(v % 2 == 0 ? Teal : Rust, 0, 3.12f, span - .1f, .64f, .62f, .36f);
+                    Panel(Ivory, -span * .25f, 3.12f, span * .23f, .14f, .035f, .68f);
                 }
                 else Panel(Shadow, 0, 3.08f, step, .23f, .77f, .3f);
             }

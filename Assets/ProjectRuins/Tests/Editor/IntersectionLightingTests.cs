@@ -169,7 +169,7 @@ namespace ProjectRuins.Tests
         }
 
         [UnityTest]
-        public IEnumerator StreetDetailsStayWithinRoadAndUseDistinctShopGlass()
+        public IEnumerator RoadDetailsStayInBoundsAndAllFourShopsUseOriginalFacades()
         {
             yield return new EnterPlayMode();
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
@@ -204,12 +204,27 @@ namespace ProjectRuins.Tests
                 foreach (var shop in shops)
                 {
                     var mats = shop.GetComponent<MeshRenderer>().sharedMaterials;
-                    var display = mats.Single(m => m.name == "ShopGlass");
-                    Assert.That(display.GetFloat("_Detail"), Is.EqualTo(5));
-                    Assert.That(mats.Single(m => m.name == "EntryGlass").GetFloat("_Detail"), Is.EqualTo(6));
-                    Assert.That(mats.Any(m => m.HasProperty("_Finish") && m.GetFloat("_Finish") == 4 &&
-                        m.GetFloat("_Detail") == 0), Is.True);
-                    Assert.That(mats.Any(m => m.name == "Stone" && m.GetFloat("_Detail") == 2), Is.True);
+                    Assert.That(shop.Placement.Floors, Is.InRange(3, 5));
+                    Assert.IsFalse(mats.Any(m => m.name is "ShopGlass" or "EntryGlass"));
+                    Assert.AreEqual(0, mats.Single(m => m.name == "Pane").GetFloat("_Detail"));
+                    var mesh = shop.GetComponent<MeshFilter>().sharedMesh;
+                    var vertices = mesh.vertices;
+                    // One blank band per face and a single horizontal ivory insert, no raised type.
+                    var band = System.Array.FindIndex(mats, m =>
+                        m.name == (shop.Placement.Variant % 2 == 0 ? "Teal" : "Rust"));
+                    Assert.GreaterOrEqual(band, 0);
+                    Assert.AreEqual(4 * 36, mesh.GetIndexCount(band));
+                    int ivory = System.Array.FindIndex(mats, m => m.name == "Ivory");
+                    int inserts = mesh.GetIndices(ivory).Count(index => Mathf.Abs(vertices[index].y - 3.12f) < .08f);
+                    Assert.AreEqual(4 * 36, inserts);
+                    int cloud = System.Array.FindIndex(mats, m => m.name == "Cloud");
+                    Assert.AreEqual(4 * 5 * 36, mesh.GetIndexCount(cloud));
+                }
+                foreach (var apartment in sites.Where(x => x.Placement.Kind == SiteKind.Apartment))
+                {
+                    var mats = apartment.GetComponent<MeshRenderer>().sharedMaterials;
+                    Assert.AreEqual(6, mats.Single(m => m.name == "EntryGlass").GetFloat("_Detail"));
+                    Assert.AreEqual(2, mats.Single(m => m.name == "Stone").GetFloat("_Detail"));
                 }
             }
         }
