@@ -51,6 +51,10 @@
 #views { right: 510px; width: 282px; padding: 12px; }
 #views .hint { margin: 9px 4px; -unity-text-align: middle-center; }
 #film { width: 487px; }
+#collapseTarget { margin-top: 10px; }
+#directions, #types { flex-grow: 1; }
+#types { margin-left: 16px; }
+#collapseTarget Button { padding: 0 8px; }
 #film .field { color: #b1bfbe; font-size: 16px; margin-top: 15px; margin-bottom: 5px; }
 #film Button { flex-grow: 1; background-color: #283333; }
 #film Button:hover { background-color: #40504e; }

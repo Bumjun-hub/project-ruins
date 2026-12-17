@@ -150,7 +150,12 @@ namespace ProjectRuins.WorldGeneration
                 RuinGeometry.Foundation(m, site, wall);
                 return;
             }
-            if (collapsed) RuinGeometry.Shell(m, site, wall);
+            if (collapsed)
+            {
+                RuinGeometry.Shell(m, site, wall);
+                // Preserve the glass, fixtures and fascia present just before the first fracture.
+                stage = DamageStage.ExposedFacade;
+            }
             else
             {
                 // Closed wall cells keep a cut face when neighbouring floors are removed.
@@ -165,31 +170,54 @@ namespace ProjectRuins.WorldGeneration
                     var pivot = Pivot(site, column, floor);
                     m.Box(wall, pivot.x, pivot.y, 0, cell, 3.2f, d - 1.4f);
                 }
-                m.Section(-2, 0);
-                m.Box(Ivory, 0, height, 0, w - .86f, .42f, d - .86f);
-                m.Box(Slate, 0, height + .22f, 0, w - 1.5f, .08f, d - 1.5f);
-                m.Section(-2, 1);
-                m.Box(Concrete, w * .14f, height + 1.37f, 2, 4.3f, 2.26f, 4.7f);
-                m.Box(Ivory, w * .14f, height + 2.5f, 2, 4.55f, .22f, 5);
+            }
+
+            // Cut roof plates and equipment at the same seams as the occupied floors.
+            // Each slice rides its own top floor or stays on the surviving shell.
+            void RoofBox(Paint paint, float x, float y, float z, float width, float tall, float depth)
+            {
+                if (!collapsed)
+                {
+                    m.Box(paint, x, y, z, width, tall, depth);
+                    return;
+                }
+                int count = StructurePlan.Bays(site);
+                float span = w - 1.4f;
+                for (int bay = 0; bay < count; bay++)
+                {
+                    float left = x - width * .5f, right = x + width * .5f;
+                    if (bay > 0) left = Mathf.Max(left, bay * span / count - span * .5f);
+                    if (bay + 1 < count) right = Mathf.Min(right, (bay + 1) * span / count - span * .5f);
+                    if (right - left < .0001f) continue;
+                    var target = StructurePlan.RemainingFloors(site, bay) == floors ? m : collapse.Part(bay, floors - 1);
+                    target.Box(paint, (left + right) * .5f, y, z, right - left, tall, depth);
+                }
+            }
+
+            if (!collapsed) m.Section(-2, 0);
+            RoofBox(Ivory, 0, height, 0, w - .86f, .42f, d - .86f);
+            RoofBox(Slate, 0, height + .22f, 0, w - 1.5f, .08f, d - 1.5f);
+            if (!collapsed) m.Section(-2, 1);
+            RoofBox(Concrete, w * .14f, height + 1.37f, 2, 4.3f, 2.26f, 4.7f);
+            RoofBox(Ivory, w * .14f, height + 2.5f, 2, 4.55f, .22f, 5);
+            if (!distant)
+            {
+                // Service door, head flashing and return-air louvres on the stair enclosure.
+                float x = w * .14f;
+                RoofBox(Slate, x - 1, height + 1.32f, -.41f, 1.08f, 2.12f, .08f);
+                RoofBox(Stone, x - 1, height + 2.39f, -.48f, 1.22f, .065f, .27f);
+                RoofBox(Shadow, x + .84f, height + 1.53f, -.41f, 1.19f, .89f, .08f);
+                for (int fin = -4; fin <= 4; fin++)
+                    RoofBox(Slate, x + .84f, height + 1.53f + fin * .092f, -.48f, 1.15f, .035f, .11f);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                if (!collapsed) m.Section(-2, i + 2);
+                RoofBox(Concrete, i * 2 - 2, height + .66f, -3, 1.5f, .8f, 1.9f);
+                RoofBox(Shadow, i * 2 - 2, height + 1.08f, -3, 1.12f, .08f, 1.3f);
                 if (!distant)
-                {
-                    // Service door, head flashing and return-air louvres on the stair enclosure.
-                    float x = w * .14f;
-                    m.Box(Slate, x - 1, height + 1.32f, -.41f, 1.08f, 2.12f, .08f);
-                    m.Box(Stone, x - 1, height + 2.39f, -.48f, 1.22f, .065f, .27f);
-                    m.Box(Shadow, x + .84f, height + 1.53f, -.41f, 1.19f, .89f, .08f);
-                    for (int fin = -4; fin <= 4; fin++)
-                        m.Box(Slate, x + .84f, height + 1.53f + fin * .092f, -.48f, 1.15f, .035f, .11f);
-                }
-                for (int i = 0; i < 3; i++)
-                {
-                    m.Section(-2, i + 2);
-                    m.Box(Concrete, i * 2 - 2, height + .66f, -3, 1.5f, .8f, 1.9f);
-                    m.Box(Shadow, i * 2 - 2, height + 1.08f, -3, 1.12f, .08f, 1.3f);
-                    if (!distant)
-                        for (int bar = -4; bar <= 4; bar++)
-                            m.Box(Slate, i * 2 - 2 + bar * .12f, height + 1.13f, -3, .03f, .028f, 1.34f);
-                }
+                    for (int bar = -4; bar <= 4; bar++)
+                        RoofBox(Slate, i * 2 - 2 + bar * .12f, height + 1.13f, -3, .03f, .028f, 1.34f);
             }
 
             var shell = m;
@@ -259,27 +287,32 @@ namespace ProjectRuins.WorldGeneration
                     // Mount the riser on a pier, cut off at the surviving roof line.
                     float pier = x - step * .5f + .14f;
                     bool pipe = bay == 1 + (v / 17 + face) % (bays - 1);
-                    if (!shop && pipe && top > 1)
+                    if (!shop && pipe)
                     {
                         if (!collapsed) m.Section(-3, face);
                         Vector3 bottom = rot * new Vector3(pier, 3.82f, -edge - .135f);
-                        Vector3 finish = bottom + Vector3.up * (top * 3.2f - 3.29f);
-                        m.Tube(Slate, bottom, finish, .065f, .065f, 8);
-                        m.Tube(Slate, finish, finish + rot * Vector3.forward * .17f, .065f, .065f);
-                        for (int level = 1; !distant && level < top; level++)
-                            Panel(Stone, pier, level * 3.2f + 1.18f, .176f, .081f, .226f, .112f);
+                        for (int level = 1; level < floors; level++)
+                        {
+                            m = level < top ? shell : collapse.Part(column, level);
+                            var finish = new Vector3(bottom.x, (level + 1) * 3.2f + .6f, bottom.z);
+                            if (level == floors - 1) finish += Vector3.up * .53f;
+                            m.Tube(Slate, bottom, finish, .065f, .065f, 8);
+                            if (level == floors - 1)
+                                m.Tube(Slate, finish, finish + rot * Vector3.forward * .17f, .065f, .065f);
+                            if (!distant) Panel(Stone, pier, level * 3.2f + 1.18f, .176f, .081f, .226f, .112f);
+                            bottom = finish;
+                        }
                     }
-                    for (int floor = 1; floor < (collapse == null ? top : floors); floor++)
+                    for (int floor = 1; floor < floors; floor++)
                     {
                         // Route the original windows, frames and equipment to their moving floor.
                         m = floor < top ? shell : collapse.Part(column, floor);
                         if (!collapsed) m.Section(column, floor);
-                        var damageStage = floor < top ? stage : DamageStage.ExposedFacade;
                         float y = 2.25f + floor * 3.2f;
                         Paint pane = ((v >> (floor + bay)) & 3) == 0 ? SkyPane : Pane;
                         int damage = (v % 7 + floor * 3 + bay * 5 + face) % 7;
-                        bool stripped = damageStage >= DamageStage.ExposedFacade && damage < (int)damageStage - 1;
-                        if (damageStage >= DamageStage.BrokenGlass && damage < (int)damageStage * 2)
+                        bool stripped = stage >= DamageStage.ExposedFacade && damage < (int)stage - 1;
+                        if (stage >= DamageStage.BrokenGlass && damage < (int)stage * 2)
                         {
                             RuinGeometry.Opening(m, rot, edge, x, y, step * .68f, 1.86f, stripped);
                             if (stripped) continue;
@@ -330,7 +363,6 @@ namespace ProjectRuins.WorldGeneration
                     m = shell;
                     if (!collapsed) m.Section(-1, 0);
                 }
-                if (collapsed) continue;
                 if (shop)
                 {
                     Panel(v % 2 == 0 ? Teal : Rust, 0, 3.12f, span - .1f, .64f, .62f, .36f);

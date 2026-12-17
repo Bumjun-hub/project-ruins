@@ -34,6 +34,7 @@ namespace ProjectRuins.UI
         private VisualElement film;
         private Button cinema;
         private Label filmStatus;
+        private int directionIndex, typeIndex;
         private int pathIndex, rangeIndex, seconds = 10;
         private bool exporting;
         private UIDocument document;
@@ -241,21 +242,27 @@ namespace ProjectRuins.UI
             cinema.clicked += () => ToggleMenu(film);
             var normal = new[] { "0 → 1000년", "0 → 100년", "1000 → 0년" };
             var collapse = new[] { "붕괴", "붕괴 후 복원", "역재생" };
-            void UpdateRangeTitle() => film.Q<Label>("rangeTitle").text = pathIndex == (int)ShotPath.Collapse
-                ? "동쪽 상가  ·  붕괴 시작부터 8년간" : "경과 연도";
-            UpdateRangeTitle();
-            Choices("paths", new[] { "거리 진입", "공중 선회", "구도 고정", "상가 붕괴" }, pathIndex, i =>
+            void UpdateRangeTitle()
             {
-                bool wasPilot = pathIndex == (int)ShotPath.Collapse;
+                bool falling = pathIndex == (int)ShotPath.Collapse;
+                film.Q("collapseTarget").style.display = falling ? DisplayStyle.Flex : DisplayStyle.None;
+                film.Q<Label>("rangeTitle").text = falling ? "붕괴 시작부터 8년간" : "경과 연도";
+            }
+            Choices("directions", new[] { "동", "남", "서", "북" }, directionIndex, i => directionIndex = i);
+            Choices("types", new[] { "상가", "아파트" }, typeIndex, i => typeIndex = i);
+            UpdateRangeTitle();
+            Choices("paths", new[] { "거리 진입", "공중 선회", "구도 고정", "건물 붕괴" }, pathIndex, i =>
+            {
+                bool wasCollapse = pathIndex == (int)ShotPath.Collapse;
                 pathIndex = i;
-                bool pilot = i == (int)ShotPath.Collapse;
-                if (pilot == wasPilot) return;
+                bool isCollapse = i == (int)ShotPath.Collapse;
+                if (isCollapse == wasCollapse) return;
                 UpdateRangeTitle();
                 rangeIndex = 0;
                 for (int j = 0; j < 3; j++)
                 {
                     var button = film.Q<Button>("ranges" + j);
-                    button.text = (pilot ? collapse : normal)[j];
+                    button.text = (isCollapse ? collapse : normal)[j];
                     button.EnableInClassList("active", j == 0);
                 }
             });
@@ -293,10 +300,14 @@ namespace ProjectRuins.UI
             if (director == null || director.Running || comparing) return;
             try
             {
-                var shot = pathIndex == (int)ShotPath.Collapse
-                    ? new TimelapseShot(world.PilotShop.Placement, world.PilotShop.Structure,
-                        ShotYears.Fall + rangeIndex, seconds)
-                    : new TimelapseShot((ShotPath)pathIndex, (ShotYears)rangeIndex, seconds);
+                TimelapseShot shot;
+                if (pathIndex == (int)ShotPath.Collapse)
+                {
+                    string id = "ESWN"[directionIndex] + (typeIndex == 0 ? "-corner" : "-residence");
+                    var target = world.Building(id);
+                    shot = new TimelapseShot(target.Placement, target.Structure, ShotYears.Fall + rangeIndex, seconds);
+                }
+                else shot = new TimelapseShot((ShotPath)pathIndex, (ShotYears)rangeIndex, seconds);
                 director.Begin(shot, export);
                 exporting = export;
                 CloseMenus();

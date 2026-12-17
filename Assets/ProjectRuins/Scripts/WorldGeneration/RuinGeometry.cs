@@ -78,16 +78,23 @@ namespace ProjectRuins.WorldGeneration
                         }
                     }
                 }
-                if (floors == site.Floors) continue;
-                for (int i = 0; i < 4; i++)
-                {
-                    float z = (i - 1.5f) * (depth - 1) / 3;
-                    float height = .56f + (site.Variant % 11 + i * 3 + bay) % 7 * .36f;
-                    mesh.Box(Concrete, x, h + .24f + height / 2, z, .35f, height, .38f);
-                    mesh.Box(Rust, x + .06f, h + .49f + height, z, .04f, .55f, .04f, 0, 9);
-                }
-                Debris(mesh, site, x, h + .24f, step, depth, bay, false);
             }
+        }
+
+        // Local Y zero rests on the surviving slab. Each bay reveals its own pile on impact.
+        public static void Landing(BlockMesh mesh, Site site, int bay)
+        {
+            int bays = StructurePlan.Bays(site);
+            float step = (site.Width - 1.4f) / bays;
+            float depth = site.Depth - 1.4f;
+            for (int i = 0; i < 4; i++)
+            {
+                float z = (i - 1.5f) * (depth - 1) / 3;
+                float height = .56f + (site.Variant % 11 + i * 3 + bay) % 7 * .36f;
+                mesh.Box(Concrete, 0, height / 2, z, .35f, height, .38f);
+                mesh.Box(Rust, .06f, .25f + height, z, .04f, .55f, .04f, 0, 9);
+            }
+            Debris(mesh, site, 0, 0, step, depth, bay, false);
         }
 
         public static void Foundation(BlockMesh mesh, Site site, Paint wall)

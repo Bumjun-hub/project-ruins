@@ -35,15 +35,21 @@ namespace ProjectRuins.Tests
         [TestCase(-1)]
         public void FilmReversesEverySample(int seed)
         {
-            var shop = IntersectionPlan.Generate(seed).Single(s => s.Id == CollapseSequence.Pilot);
+            foreach (var building in IntersectionPlan.Generate(seed).Where(s => s.Floors > 0))
             foreach (ClimatePreset preset in Enum.GetValues(typeof(ClimatePreset)))
             {
-                var plan = new StructurePlan(seed, shop, ClimateModel.Preset(preset));
-                TimelapseShot Make(ShotYears years) => new TimelapseShot(shop, plan, years, 10);
+                var plan = new StructurePlan(seed, building, ClimateModel.Preset(preset));
+                TimelapseShot Make(ShotYears years) => new TimelapseShot(building, plan, years, 10);
                 var fall = Make(ShotYears.Fall);
                 var back = Make(ShotYears.Restore);
                 var both = Make(ShotYears.Return);
-                Assert.AreEqual(plan.CollapseYear, fall.Sample(0, Pose.identity).year);
+                var begin = fall.Sample(0, Pose.identity);
+                Assert.AreEqual(plan.CollapseYear, begin.year);
+                var front = Quaternion.Inverse(Quaternion.Euler(0, building.Turn * 90, 0)) *
+                    (begin.pose.position - new Vector3(building.X, 0, building.Z));
+                Assert.Greater(Mathf.Abs(front.z), building.Depth * .5f);
+                Assert.AreEqual(building.Id, fall.BuildingId);
+                Assert.AreEqual(begin.pose, fall.Sample(299, Pose.identity).pose);
                 Assert.AreEqual(plan.CollapseYear + CollapseSequence.Duration, both.Sample(149, Pose.identity).year);
                 for (int i = 0; i < 300; i++)
                 {
@@ -64,7 +70,7 @@ namespace ProjectRuins.Tests
             var shop = world.PilotShop;
             double start = shop.Structure.CollapseYear;
             var pieces = shop.GetComponentsInChildren<MeshFilter>(true)
-                .Where(f => f.transform.parent.name == "Collapse / v1").ToArray();
+                .Where(f => f.transform.parent.name == "Collapse").ToArray();
             var site = shop.Placement;
             int count = Enumerable.Range(0, StructurePlan.Bays(site))
                 .Sum(b => site.Floors - StructurePlan.RemainingFloors(site, b));
@@ -94,6 +100,85 @@ namespace ProjectRuins.Tests
         }
 
         [UnityTest]
+        public IEnumerator EachBuildingCarriesItsFacadeAndLandsInsideItsOwnBays()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = UnityEngine.Object.FindAnyObjectByType<IntersectionWorld>();
+            var buildings = world.GetComponentsInChildren<WorldSite>().Where(v => v.Structure != null).ToArray();
+            Assert.AreEqual(8, buildings.Length);
+            foreach (var view in buildings)
+            {
+                var site = view.Placement;
+                Assert.AreSame(view, world.Building(site.Id));
+                var group = view.transform.Find("Collapse");
+                var piles = view.transform.Find("Landings");
+                var pieces = group.GetComponentsInChildren<MeshFilter>(true);
+                var root = view.GetComponent<MeshFilter>();
+                double start = view.Structure.CollapseYear;
+                void Seek(double offset) => world.Clock.Seek(start + offset);
+                Seek(-.01);
+                Assert.IsFalse(group.gameObject.activeSelf || piles.gameObject.activeSelf);
+                var slot = root.sharedMesh.uv2[0];
+                var before = root.sharedMesh;
+                // A missing or duplicated pane at the transition changes this count.
+                int Glass(MeshFilter filter)
+                {
+                    var mats = filter.GetComponent<MeshRenderer>().sharedMaterials;
+                    int total = 0;
+                    for (int i = 0; i < mats.Length; i++)
+                        if (mats[i].name is "Pane" or "SkyPane" or "EntryGlass" or "Glass")
+                            total += (int)filter.sharedMesh.GetIndexCount(i);
+                    return total;
+                }
+                int glass = Glass(root);
+                Seek(0);
+                Assert.AreEqual(glass, Glass(root) + pieces.Sum(Glass), site.Id);
+                Assert.IsTrue(pieces.All(p => p.gameObject.activeInHierarchy));
+                Assert.AreEqual(0, piles.GetComponentsInChildren<MeshFilter>().Length);
+                int bays = StructurePlan.Bays(site);
+                int expected = 0, landings = 0;
+                for (int bay = 0; bay < bays; bay++)
+                {
+                    int first = StructurePlan.RemainingFloors(site, bay);
+                    if (first == site.Floors) continue;
+                    expected += site.Floors - first;
+                    landings++;
+                    var landing = piles.Find($"Landing {bay}");
+                    var bounds = landing.GetComponent<MeshFilter>().sharedMesh.bounds;
+                    float width = (site.Width - 1.4f) / bays;
+                    Assert.That(landing.localPosition.x, Is.EqualTo((bay + .5f - bays * .5f) * width).Within(.001f));
+                    Assert.That(landing.localPosition.y + bounds.min.y, Is.EqualTo(first * 3.2f + .84f).Within(.001f));
+                    Assert.LessOrEqual(Mathf.Abs(bounds.center.x) + bounds.extents.x, width / 2);
+                    Assert.LessOrEqual(Mathf.Abs(bounds.center.z) + bounds.extents.z, (site.Depth - 1.4f) / 2);
+                    for (int floor = first; floor < site.Floors; floor++)
+                    {
+                        var part = group.Find($"Bay {bay} - Floor {floor + 1}");
+                        Assert.That(part.localPosition.y, Is.EqualTo(2.2f + floor * 3.2f).Within(.001f));
+                        Assert.IsTrue(part.GetComponent<MeshFilter>().sharedMesh.uv2.All(uv => uv == slot));
+                    }
+                }
+                Assert.AreEqual(expected, pieces.Length);
+                Assert.AreEqual(landings, piles.childCount);
+                Seek(2);
+                var transforms = pieces.Select(p => p.transform).Concat(piles.Cast<Transform>()).ToArray();
+                var pose = transforms.Select(p => (p.localPosition, p.localRotation, p.localScale, p.gameObject.activeSelf)).ToArray();
+                Assert.IsTrue(pieces.Any(p => p.transform.localScale.x < 1));
+                Seek(CollapseSequence.Duration);
+                Assert.IsFalse(group.gameObject.activeSelf);
+                Assert.IsTrue(piles.Cast<Transform>().All(p => p.gameObject.activeInHierarchy && p.localScale == Vector3.one));
+                world.Clock.Seek(view.Structure.RuinYear);
+                Assert.IsFalse(piles.gameObject.activeSelf);
+                Seek(2);
+                Assert.AreEqual(pose, transforms.Select(p => (p.localPosition, p.localRotation, p.localScale, p.gameObject.activeSelf)).ToArray());
+                Seek(-.01);
+                Assert.AreSame(before, root.sharedMesh);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator HudSelectsTheShotForTheCurrentClimate()
         {
             yield return new EnterPlayMode();
@@ -118,11 +203,15 @@ namespace ProjectRuins.Tests
             Assert.AreEqual("0 → 1000년", root.Q<Button>("ranges0").text);
             Press("paths3");
             Assert.IsTrue(root.Q<Button>("ranges0").ClassListContains("active"));
+            Press("directions2");
+            Press("types1");
+            var target = world.Building("W-residence");
+            Assert.IsTrue(root.Q<Button>("types1").ClassListContains("active"));
             Press("watch");
             yield return null;
             Assert.AreEqual(DisplayStyle.None, root.Q("hud").style.display.value);
-            Assert.That(world.Clock.Year, Is.InRange(world.PilotShop.Structure.CollapseYear,
-                world.PilotShop.Structure.CollapseYear + CollapseSequence.Duration));
+            Assert.That(world.Clock.Year, Is.InRange(target.Structure.CollapseYear,
+                target.Structure.CollapseYear + CollapseSequence.Duration));
         }
 
         [UnityTearDown]

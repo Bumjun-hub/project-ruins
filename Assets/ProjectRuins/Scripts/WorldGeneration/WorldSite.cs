@@ -50,7 +50,7 @@ namespace ProjectRuins.WorldGeneration
 
         private void SetDistant(DamageStage stage)
         {
-            // The pilot and final rubble share the exact damaged shell at both distances.
+            // The partial shell and final rubble share the exact damaged shell at both distances.
             int index = (int)stage;
             var shape = index < distantStages.Length ? distantStages[index] : stages[index];
             distantFilter.sharedMesh = shape.mesh;
@@ -68,13 +68,16 @@ namespace ProjectRuins.WorldGeneration
             for (int i = 1; i < stages.Length; i++)
             {
                 var builder = new BlockMesh();
-                bool pilot = Id == CollapseSequence.Pilot && i == (int)DamageStage.PartialCollapse;
-                if (pilot) collapse = new CollapseView(this);
-                StreetGeometry.Building(builder, Placement, (DamageStage)i, pilot ? collapse : null);
+                var moving = i == (int)DamageStage.PartialCollapse ? new CollapseView(this) : null;
+                StreetGeometry.Building(builder, Placement, (DamageStage)i, moving);
                 var mesh = builder.Finish(Id + "/" + (DamageStage)i, palette, slot, out var materials);
                 owned.Add(mesh);
                 stages[i] = (mesh, materials);
-                if (pilot) collapse.Build(Placement, StreetGeometry.Wall(Placement.Variant), slot, palette, owned);
+                if (moving != null)
+                {
+                    collapse = moving;
+                    collapse.Build(Placement, StreetGeometry.Wall(Placement.Variant), slot, palette, owned);
+                }
             }
         }
 
@@ -85,8 +88,8 @@ namespace ProjectRuins.WorldGeneration
 
         private void ApplyStructure(double year)
         {
-            collapse?.Evaluate(year - Structure.CollapseYear);
             var next = Structure.Evaluate(year);
+            collapse.Evaluate(year - Structure.CollapseYear, next);
             if (next == Stage) return;
             var shape = stages[(int)next];
             filter.sharedMesh = shape.mesh;

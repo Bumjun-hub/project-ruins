@@ -15,6 +15,7 @@ namespace ProjectRuins.Cinematics
         public readonly ShotPath Path;
         public readonly ShotYears Years;
         public readonly int Seconds;
+        public readonly string BuildingId;
         private readonly double collapseYear;
         private readonly Pose closeUp;
         public int FrameCount => Seconds * Fps;
@@ -24,6 +25,7 @@ namespace ProjectRuins.Cinematics
             if (path < ShotPath.Approach || path > ShotPath.Hold) throw new ArgumentOutOfRangeException(nameof(path));
             if (years < ShotYears.Millennium || years > ShotYears.Rewind) throw new ArgumentOutOfRangeException(nameof(years));
             if (seconds < 1 || seconds > 60) throw new ArgumentOutOfRangeException(nameof(seconds));
+            BuildingId = null;
             collapseYear = 0;
             closeUp = default;
             Path = path;
@@ -34,18 +36,25 @@ namespace ProjectRuins.Cinematics
         public TimelapseShot(Site site, StructurePlan plan, ShotYears years, int seconds)
             : this(ShotPath.Hold, ShotYears.Century, seconds)
         {
-            if (site.Id != CollapseSequence.Pilot || plan == null) throw new ArgumentException("Missing pilot shop.");
+            if (site.Floors == 0 || plan == null) throw new ArgumentException("Missing building or structure plan.");
             if (years < ShotYears.Fall || years > ShotYears.Restore) throw new ArgumentOutOfRangeException(nameof(years));
+            BuildingId = site.Id;
             Path = ShotPath.Collapse;
             Years = years;
             collapseYear = plan.CollapseYear;
             float side = (site.Variant & 1) == 0 ? -1 : 1;
-            var target = new Vector3(site.X + side * 3, site.FacadeHeight * .55f, site.Z - 4);
-            // The eastern street tree sits directly in front of a right-hand break.
-            var eye = side > 0
-                ? new Vector3(site.X + 1, Math.Max(16, site.FacadeHeight), site.Z - 23)
-                : new Vector3(site.X - 11, site.FacadeHeight * 1.04f, site.Z - 26);
-            closeUp = new Pose(eye, Quaternion.LookRotation(target - eye));
+            // Look back towards the intersection when framing the outer residential plots.
+            var turn = Quaternion.Euler(0, 90 * site.Turn, 0);
+            var origin = new Vector3(site.X, 0, site.Z);
+            bool apartment = site.Kind == SiteKind.Apartment;
+            var target = apartment
+                ? new Vector3(-2, site.FacadeHeight * .55f, 3)
+                : new Vector3(side * 3, site.FacadeHeight * .55f, -4);
+            var eye = apartment
+                ? new Vector3(side > 0 ? 29 : -2, site.FacadeHeight * 1.23f, side > 0 ? 29 : 37)
+                : side > 0 ? new Vector3(1, Math.Max(16, site.FacadeHeight), -23)
+                : new Vector3(-11, site.FacadeHeight * 1.04f, -26);
+            closeUp = new Pose(origin + turn * eye, turn * Quaternion.LookRotation(target - eye));
         }
 
         public (double year, Pose pose) Sample(int frame, Pose anchor)

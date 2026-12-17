@@ -14,16 +14,20 @@ namespace ProjectRuins.WorldGeneration
             public float Side;
         }
 
+        private readonly List<(Transform root, int distance, int count)> landings = new();
         private readonly List<Piece> pieces = new();
         private readonly BlockMesh[,] parts;
-        private readonly GameObject group;
+        private readonly GameObject group, rubble;
 
         public CollapseView(WorldSite view)
         {
             var site = view.Placement;
-            group = new GameObject("Collapse / v1") { hideFlags = HideFlags.DontSave };
+            group = new GameObject("Collapse") { hideFlags = HideFlags.DontSave };
             group.transform.SetParent(view.transform, false);
             group.SetActive(false);
+            rubble = new GameObject("Landings") { hideFlags = HideFlags.DontSave };
+            rubble.transform.SetParent(view.transform, false);
+            rubble.SetActive(false);
             parts = new BlockMesh[StructurePlan.Bays(site), site.Floors];
         }
 
@@ -39,6 +43,19 @@ namespace ProjectRuins.WorldGeneration
             {
                 int first = StructurePlan.RemainingFloors(site, bay);
                 float x = (bay + .5f - bays * .5f) * width;
+                if (first == site.Floors) continue;
+                int distance = left ? bay : bays - 1 - bay;
+                var pile = new BlockMesh();
+                RuinGeometry.Landing(pile, site, bay);
+                var landing = new GameObject($"Landing {bay}") { hideFlags = HideFlags.DontSave };
+                landing.transform.SetParent(rubble.transform, false);
+                landing.transform.localPosition = new Vector3(x, first * 3.2f + .84f, 0);
+                var debris = pile.Finish(landing.name, palette, slot, out var materials);
+                owned.Add(debris);
+                landing.AddComponent<MeshFilter>().sharedMesh = debris;
+                landing.AddComponent<MeshRenderer>().sharedMaterials = materials;
+                landings.Add((landing.transform, distance, site.Floors - first));
+
                 for (int floor = first; floor < site.Floors; floor++)
                 {
                     float bottom = .6f + floor * 3.2f;
@@ -56,10 +73,8 @@ namespace ProjectRuins.WorldGeneration
                         for (int k = -2; k <= 2; k++)
                             part.Box(Paint.Concrete, x + side * (width / 2 - .13f), bottom + 1.69f,
                                 k * (depth - .8f) / 4, .25f, 3.02f, .31f);
-                    if (floor == site.Floors - 1)
-                        part.Box(Paint.Ivory, x, bottom + 3.2f, 0, width, .42f, depth + .54f);
 
-                    var child = new GameObject($"Bay {bay} / Floor {floor + 1}") { hideFlags = HideFlags.DontSave };
+                    var child = new GameObject($"Bay {bay} - Floor {floor + 1}") { hideFlags = HideFlags.DontSave };
                     child.transform.SetParent(group.transform, false);
                     var mesh = part.Finish(child.name, palette, slot, out var mats);
                     owned.Add(mesh);
@@ -73,16 +88,30 @@ namespace ProjectRuins.WorldGeneration
                     {
                         Root = child.transform, Pivot = pivot, Side = side,
                         Level = floor - first, Count = site.Floors - first,
-                        Distance = left ? bay : bays - 1 - bay
+                        Distance = distance
                     });
                     parts[bay, floor] = null;
                 }
             }
         }
 
-        public void Evaluate(double elapsed)
+        public void Evaluate(double elapsed, DamageStage stage)
         {
-            bool active = elapsed >= 0 && elapsed < CollapseSequence.Duration;
+            bool partial = stage == DamageStage.PartialCollapse;
+            bool active = partial && elapsed < CollapseSequence.Duration;
+            bool updatePiles = partial && (!rubble.activeSelf || active || group.activeSelf);
+            if (rubble.activeSelf != partial) rubble.SetActive(partial);
+            if (updatePiles)
+            {
+                foreach (var (root, distance, count) in landings)
+                {
+                    float impact = (float)CollapseSequence.Progress(elapsed, distance, 0, count);
+                    float last = (float)CollapseSequence.Progress(elapsed, distance, count - 1, count);
+                    float height = Mathf.SmoothStep(0, 1, (impact - .64f) / .36f) * (.55f + .45f * last);
+                    if (root.gameObject.activeSelf != (height > 0)) root.gameObject.SetActive(height > 0);
+                    root.localScale = new Vector3(1, height, 1);
+                }
+            }
             if (group.activeSelf != active) group.SetActive(active);
             if (!active) return;
             foreach (var piece in pieces)
@@ -90,11 +119,16 @@ namespace ProjectRuins.WorldGeneration
                 float t = (float)CollapseSequence.Progress(elapsed, piece.Distance, piece.Level, piece.Count);
                 var go = piece.Root.gameObject;
                 if (go.activeSelf != (t < 1)) go.SetActive(t < 1);
-                float swing = Mathf.Sin(t * Mathf.PI);
-                var offset = new Vector3(piece.Side * .34f * swing, -3.2f * (piece.Level + 1) * t, .13f * swing);
+                // Compress the last storey of travel against the slab instead of clipping through it.
+                float remaining = (1 - t) * (piece.Level + 1);
+                float scale = Mathf.Clamp01(remaining);
+                float swing = Mathf.Sin(t * Mathf.PI) * scale;
+                float drop = 3.2f * (piece.Level + 1) * t - 1.6f * (1 - scale);
+                var offset = new Vector3(piece.Side * .12f * swing, -drop + .24f * t, 0);
+                piece.Root.localScale = new Vector3(1 - .09f * swing, scale, 1);
                 piece.Root.SetLocalPositionAndRotation(piece.Pivot + offset,
-                    Quaternion.Euler((piece.Level % 2 == 0 ? 3 : -3) * swing, piece.Side * swing,
-                        -piece.Side * (10 + 3 * piece.Level) * swing));
+                    Quaternion.Euler((piece.Level % 2 == 0 ? 1.4f : -1.4f) * swing, 0,
+                        -piece.Side * (6 + piece.Level) * swing));
             }
         }
     }

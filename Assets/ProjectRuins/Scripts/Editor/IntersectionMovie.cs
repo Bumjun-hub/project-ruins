@@ -34,7 +34,7 @@ namespace ProjectRuins.Editor
             {
                 log = new StreamWriter(Path.Combine(directory, "frames.csv"));
                 var c = world.Climate;
-                log.WriteLine(FormattableString.Invariant($"# EP01 v{TimelapseShot.Version},seed={world.Seed},heat={c.Heat:R},humidity={c.Humidity:R},rain={c.Rain:R},wind={c.Wind:R},path={shot.Path},years={shot.Years},seconds={shot.Seconds},fps={TimelapseShot.Fps}"));
+                log.WriteLine(FormattableString.Invariant($"# EP01 v{TimelapseShot.Version},seed={world.Seed},heat={c.Heat:R},humidity={c.Humidity:R},rain={c.Rain:R},wind={c.Wind:R},path={shot.Path},building={shot.BuildingId},years={shot.Years},seconds={shot.Seconds},fps={TimelapseShot.Fps}"));
                 log.WriteLine("frame,year,x,y,z,qx,qy,qz,qw,fov,rgbaHash");
                 target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
                 pixels = new Texture2D(Width, Height, TextureFormat.RGBA32, false);

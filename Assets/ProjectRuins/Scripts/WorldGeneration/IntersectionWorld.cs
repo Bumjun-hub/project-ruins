@@ -22,7 +22,9 @@ namespace ProjectRuins.WorldGeneration
         public int MetalCount { get; private set; }
         public double AverageWear { get; private set; }
         public double AverageCorrosion { get; private set; }
-        public WorldSite PilotShop { get; private set; }
+        private readonly Dictionary<string, WorldSite> buildings = new();
+        public WorldSite PilotShop => Building(CollapseSequence.Pilot);
+        public WorldSite Building(string id) => buildings.TryGetValue(id, out var site) ? site : null;
         public int BuildingCount { get; private set; }
         public int CollapsedCount { get; private set; }
 
@@ -141,7 +143,6 @@ namespace ProjectRuins.WorldGeneration
             var furniture = new FurnitureSet();
             generated = Child("EP.01", transform).transform;
             var trees = new Dictionary<string, Transform>();
-            var buildings = new Dictionary<string, WorldSite>();
             foreach (var site in sites)
             {
                 var go = furniture.Spawn(site, generated);
@@ -187,7 +188,6 @@ namespace ProjectRuins.WorldGeneration
                 {
                     view.PrepareBuilding(slot, palette, meshes);
                     buildings.Add(site.Id, view);
-                    if (site.Id == CollapseSequence.Pilot) PilotShop = view;
                 }
             }
             BuildingCount = buildings.Count;
@@ -217,7 +217,7 @@ namespace ProjectRuins.WorldGeneration
             vegetation?.Dispose();
             vegetation = null;
             surfaces.Clear();
-            PilotShop = null;
+            buildings.Clear();
             if (generated)
             {
                 generated.gameObject.SetActive(false);
