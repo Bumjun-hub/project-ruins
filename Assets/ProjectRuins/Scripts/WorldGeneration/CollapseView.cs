@@ -42,7 +42,7 @@ namespace ProjectRuins.WorldGeneration
                 for (int floor = first; floor < site.Floors; floor++)
                 {
                     float bottom = .6f + floor * 3.2f;
-                    var pivot = new Vector3(x, bottom + 1.6f, 0);
+                    var pivot = StreetGeometry.Pivot(site, bay, floor);
                     var part = Part(bay, floor);
                     // Keep the outer elevation but expose dark rooms and floor edges at the split.
                     float side = left ? -1 : 1;

@@ -128,8 +128,14 @@ namespace ProjectRuins.WorldGeneration
             0 => Brick, 1 => Limestone, 2 => Sand, _ => Concrete
         };
 
+        internal static Vector3 Pivot(Site site, int bay, int floor)
+        {
+            int count = StructurePlan.Bays(site);
+            return new Vector3((bay + .5f - count * .5f) * ((site.Width - 1.4f) / count), 2.2f + floor * 3.2f, 0);
+        }
+
         public static void Building(BlockMesh m, Site site, DamageStage stage = DamageStage.Intact,
-            CollapseView collapse = null)
+            CollapseView collapse = null, bool distant = false)
         {
             bool shop = site.Kind == SiteKind.Shop;
             int v = site.Variant;
@@ -147,15 +153,42 @@ namespace ProjectRuins.WorldGeneration
             if (collapsed) RuinGeometry.Shell(m, site, wall);
             else
             {
-                m.Box(wall, 0, height / 2, 0, w - 1.4f, height, d - 1.4f);
+                // Closed wall cells keep a cut face when neighbouring floors are removed.
+                int columns = StructurePlan.Bays(site);
+                float cell = (w - 1.4f) / columns;
+                m.Section(-1, 0);
+                m.Box(wall, 0, 1.9f, 0, w - 1.4f, 3.8f, d - 1.4f);
+                for (int column = 0; column < columns; column++)
+                for (int floor = 1; floor < floors; floor++)
+                {
+                    m.Section(column, floor);
+                    var pivot = Pivot(site, column, floor);
+                    m.Box(wall, pivot.x, pivot.y, 0, cell, 3.2f, d - 1.4f);
+                }
+                m.Section(-2, 0);
                 m.Box(Ivory, 0, height, 0, w - .86f, .42f, d - .86f);
                 m.Box(Slate, 0, height + .22f, 0, w - 1.5f, .08f, d - 1.5f);
+                m.Section(-2, 1);
                 m.Box(Concrete, w * .14f, height + 1.37f, 2, 4.3f, 2.26f, 4.7f);
                 m.Box(Ivory, w * .14f, height + 2.5f, 2, 4.55f, .22f, 5);
+                if (!distant)
+                {
+                    // Service door, head flashing and return-air louvres on the stair enclosure.
+                    float x = w * .14f;
+                    m.Box(Slate, x - 1, height + 1.32f, -.41f, 1.08f, 2.12f, .08f);
+                    m.Box(Stone, x - 1, height + 2.39f, -.48f, 1.22f, .065f, .27f);
+                    m.Box(Shadow, x + .84f, height + 1.53f, -.41f, 1.19f, .89f, .08f);
+                    for (int fin = -4; fin <= 4; fin++)
+                        m.Box(Slate, x + .84f, height + 1.53f + fin * .092f, -.48f, 1.15f, .035f, .11f);
+                }
                 for (int i = 0; i < 3; i++)
                 {
+                    m.Section(-2, i + 2);
                     m.Box(Concrete, i * 2 - 2, height + .66f, -3, 1.5f, .8f, 1.9f);
                     m.Box(Shadow, i * 2 - 2, height + 1.08f, -3, 1.12f, .08f, 1.3f);
+                    if (!distant)
+                        for (int bar = -4; bar <= 4; bar++)
+                            m.Box(Slate, i * 2 - 2 + bar * .12f, height + 1.13f, -3, .03f, .028f, 1.34f);
                 }
             }
 
@@ -174,6 +207,7 @@ namespace ProjectRuins.WorldGeneration
                     m.Box(paint, p.x, y, p.z, width, tall, depth, face * 90);
                 }
 
+                if (!collapsed) m.Section(-1, 0);
                 Panel(Slate, 0, 1.82f, span, 3.64f, .09f, .035f);
                 Panel(Ivory, 0, 3.69f, span + .22f, .27f, .39f, .08f);
                 int entrance = 1 + (v / 11 + face) % (bays - 2);
@@ -204,13 +238,13 @@ namespace ProjectRuins.WorldGeneration
                         for (int side = -1; side <= 1; side += 2)
                         {
                             Panel(Stone, x + side * (width * .5f + .07f), 1.39f, .138f, 2.78f, .165f, .139f);
-                            if (!door || broken) continue;
+                            if (!door || broken || distant) continue;
                             Panel(Slate, x + side * .95f, 1.16f, .054f, 2.31f, .082f, .189f);
                             Panel(Cloud, x + side * .146f, 1.08f, .031f, .71f, .053f, .223f);
                             Panel(Cloud, x + side * .146f, .76f, .033f, .034f, .079f, .18f);
                             Panel(Cloud, x + side * .146f, 1.40f, .033f, .034f, .079f, .18f);
                         }
-                        if (door && !broken)
+                        if (door && !broken && !distant)
                         {
                             Panel(Cloud, x - .57f, 1.51f, .34f, .23f, .016f, .161f);
                             Panel(accent, x - .57f, 1.56f, .34f, .068f, .016f, .171f);
@@ -227,17 +261,19 @@ namespace ProjectRuins.WorldGeneration
                     bool pipe = bay == 1 + (v / 17 + face) % (bays - 1);
                     if (!shop && pipe && top > 1)
                     {
+                        if (!collapsed) m.Section(-3, face);
                         Vector3 bottom = rot * new Vector3(pier, 3.82f, -edge - .135f);
                         Vector3 finish = bottom + Vector3.up * (top * 3.2f - 3.29f);
                         m.Tube(Slate, bottom, finish, .065f, .065f, 8);
                         m.Tube(Slate, finish, finish + rot * Vector3.forward * .17f, .065f, .065f);
-                        for (int level = 1; level < top; level++)
+                        for (int level = 1; !distant && level < top; level++)
                             Panel(Stone, pier, level * 3.2f + 1.18f, .176f, .081f, .226f, .112f);
                     }
                     for (int floor = 1; floor < (collapse == null ? top : floors); floor++)
                     {
                         // Route the original windows, frames and equipment to their moving floor.
                         m = floor < top ? shell : collapse.Part(column, floor);
+                        if (!collapsed) m.Section(column, floor);
                         var damageStage = floor < top ? stage : DamageStage.ExposedFacade;
                         float y = 2.25f + floor * 3.2f;
                         Paint pane = ((v >> (floor + bay)) & 3) == 0 ? SkyPane : Pane;
@@ -250,8 +286,16 @@ namespace ProjectRuins.WorldGeneration
                         }
                         else Panel(pane, x, y, step * .68f, 1.86f, .08f, .03f);
                         Panel(Ivory, x, y - .94f, step * .74f, .13f, .24f, .09f);
-                        Panel(Slate, x, y, .075f, 1.86f, .04f, .09f);
+                        if (!distant) Panel(Slate, x, y, .075f, 1.86f, .04f, .09f);
                         if (shop) continue;
+                        if (distant)
+                        {
+                            if (bay % 2 == 0)
+                                Panel(Stone, x, y - 1.08f, step * .88f, .49f, .65f, .32f);
+                            else if ((v / 13 + bay * 3 + floor * 7 + face) % 5 < 2)
+                                Panel(Stone, x + ((bay + face) % 2 == 0 ? .43f : -.43f), y - 1.34f, .91f, .55f, .4f, .22f);
+                            continue;
+                        }
                         float rim = step * .345f;
                         Panel(Slate, x - rim, y, .062f, 1.91f, .14f, .072f);
                         Panel(Slate, x + rim, y, .062f, 1.91f, .14f, .072f);
@@ -284,6 +328,7 @@ namespace ProjectRuins.WorldGeneration
                         }
                     }
                     m = shell;
+                    if (!collapsed) m.Section(-1, 0);
                 }
                 if (collapsed) continue;
                 if (shop)

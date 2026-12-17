@@ -82,8 +82,9 @@ namespace ProjectRuins.Tests
                 new LoadSceneParameters(LoadSceneMode.Single));
             yield return null;
             var world = Object.FindAnyObjectByType<IntersectionWorld>();
-            var views = world.GetComponentsInChildren<WorldSite>().Where(v => v.Production && v.Placement.Kind != SiteKind.Car).ToArray();
+            var views = world.GetComponentsInChildren<WorldSite>().Where(v => v.Placement.Kind is SiteKind.Bench or SiteKind.Lamp or SiteKind.Bin or SiteKind.Signal or SiteKind.Shelter).ToArray();
             Assert.AreEqual(32, views.Length);
+            Assert.IsTrue(views.All(v => v.Production));
             var slots = new System.Collections.Generic.HashSet<int>();
             var cars = world.GetComponentsInChildren<WorldSite>().Where(v => v.Placement.Kind == SiteKind.Car).ToArray();
             Assert.AreEqual(8, cars.Length);

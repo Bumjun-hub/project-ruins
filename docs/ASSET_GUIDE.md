@@ -52,6 +52,16 @@ Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porce
 - 재질별 슬롯과 UV0를 유지하고 노후화 조회용 UV1을 확보한다. 각 LOD에 같은 구획 ID와 피벗을 사용한다. 한쪽이 내려앉을 때 외벽이 중복되거나 부착물만 공중에 남지 않는지 확인한다. 단계별 충돌용 형상은 시각 메시와 구분한다.
 - 이 기준은 향후 통합 사양이다. 외부 모델의 생성·반입은 승인과 권리 확인 후 진행한다.
 
+## Phase 11.2 자체 제작 건물과 가로수
+
+| 구분 | 수량과 규격 | 제작 원본 |
+| --- | --- | --- |
+| 상가 | 4동, 부지 16 × 17m, 3~5층, 전면 5구획 | [StreetGeometry](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetGeometry.cs) |
+| 아파트 | 4동, 부지 11 × 23m, 5~7층, 전면 3구획 | 같은 건물 생성기의 아파트 창호·난간·배관 |
+| 초기 가로수 | 32그루, 성장 전 3.6 × 3.6m, 직립형·둥근형·꽃병형 | [StreetTree](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetTree.cs) |
+
+프로젝트에서 직접 작성한 메시 생성 코드와 기존 재질을 사용한다. 외부 모델·텍스처 사용이나 추가 생성 비용은 없다. 고정 프리팹 등록 대신 배치 ID와 Seed로 재생성하며, 각 오브젝트의 LOD Group에서 두 단계를 비교한다. 나중에 자라는 어린 나무는 별도 식생 시스템이 관리한다.
+
 ## EP01-CAR-01 반입 기록
 
 2026-12-17에 Tripo Studio 사용자 계정에서 Smart Mesh Nexus-v2.0-20260801로 생성했다. 삼각형 목표 20,000, 대칭, Standard 2K, PBR을 켰고 조명 제거는 지정하지 않았다. 생성 작업 ID는 `01a281ed-b595-751e-9390-7e931cfde10d`, 모델 ID는 `01a281f2-02bd-75cf-8402-8780eb20539f`다. 영상·Windows 사용 가능 여부는 사용자 진술을 기록했다. 외부 배포 전에 생성 당시 권한 증빙을 확인한다.

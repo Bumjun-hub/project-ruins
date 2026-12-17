@@ -64,7 +64,7 @@ namespace ProjectRuins.Tests
             var shop = world.PilotShop;
             double start = shop.Structure.CollapseYear;
             var pieces = shop.GetComponentsInChildren<MeshFilter>(true)
-                .Where(f => f.gameObject != shop.gameObject).ToArray();
+                .Where(f => f.transform.parent.name == "Collapse / v1").ToArray();
             var site = shop.Placement;
             int count = Enumerable.Range(0, StructurePlan.Bays(site))
                 .Sum(b => site.Floors - StructurePlan.RemainingFloors(site, b));

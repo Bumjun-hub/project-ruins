@@ -2,7 +2,7 @@
 
 **The World After Us.** 사람이 사라진 현대 도시가 시간과 기후에 따라 달라지는 과정을 관찰하는 Windows PC 환경 시뮬레이션.
 
-현재 **Phase 11.2**에서 교차로에 해치백과 SUV를 배치했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
+현재 **Phase 11.2**에서 해치백과 SUV를 배치하고 건물과 가로수에 거리별 모델을 적용했다. 첫 교차로에서 Seed별 배치를 비교하고, Time Lab에서 시간을 탐색하고, Asset Lab에서 모델 규격을 검사할 수 있다. 세 씬은 독립적이다.
 
 EP.01~07은 독립적으로 플레이하고 촬영할 수 있는 지역으로 만들고, EP.08에서 하나의 도시로 연결할 계획이다. 현재는 EP.01을 개발 중이다. [에피소드 로드맵](docs/ROADMAP.md)과 [도시 배치 및 연결 설계](docs/CITY_PLAN.md)를 참고한다.
 
@@ -14,7 +14,7 @@ EP.01~07은 독립적으로 플레이하고 촬영할 수 있는 지역으로 �
 4. **Reset to 1707**로 기본 배치를 복원한다. 다른 배치를 유지하려면 편집 모드에서 Seed를 변경하고 씬을 저장한다. 생성된 자식의 개별 편집은 재생성할 때 사라진다.
 5. **EP.01** 아래의 항목을 선택하면 Inspector에서 ID, 종류, 위치, 배치 크기와 회전을 볼 수 있다.
 
-88 × 88m 안에 상가 4동, 아파트 4동, 차 8대, 신호등 4개, 가로등 16개, 정류장 2곳, 독립 벤치 6개, 쓰레기통 4개, 초기 가로수 32그루가 있다. 도로·횡단보도·인도와 주요 소품의 자리는 고정된다. 건물 위치와 층수, 차량·나무 위치, 색상은 Seed에 따라 달라진다. 신호등·가로등·정류장·벤치·쓰레기통 32곳은 자체 제작 프리팹을 사용한다. 차량은 해치백 4대와 SUV 4대다. 동서 도로의 안쪽과 남북 도로의 바깥쪽에 SUV가 있고 나머지는 해치백이다. 차량은 움직이지 않는다. 상가 네 동은 Phase 05의 3~5층 외형과 글자 없는 색 띠를 사용한다. 건물과 식생은 테스트 형상이다.
+88 × 88m 안에 상가 4동, 아파트 4동, 차 8대, 신호등 4개, 가로등 16개, 정류장 2곳, 독립 벤치 6개, 쓰레기통 4개, 초기 가로수 32그루가 있다. 도로·횡단보도·인도와 주요 소품의 자리는 고정된다. 건물 위치와 층수, 차량·나무 위치, 색상은 Seed에 따라 달라진다. 신호등·가로등·정류장·벤치·쓰레기통 32곳은 자체 제작 프리팹을 사용한다. 차량은 해치백 4대와 SUV 4대다. 동서 도로의 안쪽과 남북 도로의 바깥쪽에 SUV가 있고 나머지는 해치백이다. 차량은 움직이지 않는다. 상가 네 동은 Phase 05의 3~5층 외형과 글자 없는 색 띠를 사용한다. 건물 8동과 초기 가로수 32그루는 Seed에 맞춰 직접 생성한다. **시점 → 가로수**에서 잎과 뿌리 보호판을, **드론**에서 옥상 설비를 살펴볼 수 있다.
 
 ### 거리 시설물 확인
 
@@ -71,7 +71,7 @@ Play 중 **타임랩스 → 상가 붕괴 → 붕괴 후 복원 → 10초 → �
 2. Inspector의 **Glass → Facade → Collapse → Ruins** 버튼으로 그 건물의 유리 파손, 외벽 손상, 부분 붕괴, 폐허 시점으로 이동한다. 연도는 월드 전체에 적용된다. **0**을 누르면 복원된다.
 3. 기본 온대, Seed 1713에서는 이 상가의 58년, 60년, 63년, 66년을 비교한다. 위층이 차례로 기울어 떨어지고 바닥판과 기둥, 잔해가 보인다. 벽을 잃은 덩굴도 잘린다. 100년에는 8동 모두 부분 붕괴, 1000년에는 모두 폐허가 된다.
 
-전환 시점은 Seed와 건물 ID, 유형, 층수를 활용하는 창작 규칙이다. 미리 만든 단계별 메시와 MeshCollider를 함께 교체한다. 유리와 외벽은 내부를 어둡게 표현한 테스트 형상이며 건물 내부로 들어갈 수 없다. 기후에 따라 Inspector에 표시되는 건물별 손상 연도도 바뀐다.
+전환 시점은 Seed와 건물 ID, 유형, 층수를 활용하는 창작 규칙이다. 미리 만든 단계별 메시와 MeshCollider를 함께 교체한다. 깨진 유리와 외벽 뒤는 어둡게 표현하며 건물 내부로 들어갈 수 없다. 기후에 따라 Inspector에 표시되는 건물별 손상 연도도 바뀐다.
 
 ### 월드 기후와 환경 변화
 
@@ -116,7 +116,7 @@ Play 중 **타임랩스 → 상가 붕괴 → 붕괴 후 복원 → 10초 → �
 - [SimulationClock](Assets/ProjectRuins/Scripts/Simulation/SimulationClock.cs)은 순수 C# 시계다. [SimulationDriver](Assets/ProjectRuins/Scripts/Core/SimulationDriver.cs)가 Unity의 실제 경과 시간을 공급한다.
 - [TimeLabControls](Assets/ProjectRuins/Scripts/UI/TimeLabControls.cs)와 [UI 리소스](Assets/ProjectRuins/UI)는 UI Toolkit을 사용한다. [TimelineProbe](Assets/ProjectRuins/Scripts/Environment/TimelineProbe.cs)는 이벤트로 받은 절대 연도에서 형상을 계산한다.
 - [Editor 도구](Assets/ProjectRuins/Scripts/Editor/TimeLabScene.cs)가 Primitive, 공유 URP Lit 재질, 카메라, 조명과 UI 참조를 구성한다. 원본 SampleScene과 Build Settings는 유지한다.
-- [IntersectionPlan](Assets/ProjectRuins/Scripts/Simulation/IntersectionPlan.cs)이 순수 C#으로 배치를 계산하고 [IntersectionWorld](Assets/ProjectRuins/Scripts/WorldGeneration/IntersectionWorld.cs)가 제작 프리팹과 테스트 형상을 배치한다.
+- [IntersectionPlan](Assets/ProjectRuins/Scripts/Simulation/IntersectionPlan.cs)이 순수 C#으로 배치를 계산하고 [IntersectionWorld](Assets/ProjectRuins/Scripts/WorldGeneration/IntersectionWorld.cs)가 제작 프리팹과 절차적으로 생성한 모델을 배치한다.
 - [자동화 테스트](Assets/ProjectRuins/Tests/Editor)는 Unity Test Runner의 **EditMode → ProjectRuins.Tests**에서 실행한다. Time Lab과 교차로 통합 테스트는 일시적으로 Play 모드에 진입한다. CLI 실행법과 검증 범위는 [테스트 계획](docs/TEST_PLAN.md)에 있다.
 
 ## 환경 확인 기록

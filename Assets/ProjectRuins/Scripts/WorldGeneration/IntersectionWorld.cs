@@ -182,6 +182,7 @@ namespace ProjectRuins.WorldGeneration
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = go.AddComponent<MeshRenderer>();
                 renderer.sharedMaterials = materials;
+                if (site.Floors > 0 || site.Kind == SiteKind.Tree) view.PrepareDetail(slot, palette, meshes);
                 if (site.Floors > 0)
                 {
                     view.PrepareBuilding(slot, palette, meshes);

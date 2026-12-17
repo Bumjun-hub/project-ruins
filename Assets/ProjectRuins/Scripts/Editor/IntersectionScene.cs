@@ -218,7 +218,10 @@ namespace ProjectRuins.Editor
                 EditorGUILayout.LabelField("Wear", state.Wear.ToString("P2"));
                 EditorGUILayout.LabelField("Corrosion", state.Corrosion.ToString("P2"));
             }
-            EditorGUILayout.HelpBox(((WorldSite)target).Production
+            bool production = ((WorldSite)target).Production;
+            EditorGUILayout.HelpBox(production && (site.Floors > 0 || site.Kind == SiteKind.Tree)
+                ? "Seed로 제작한 모델이야. 가까이와 멀리서 보이는 메시가 자동으로 전환돼."
+                : production
                 ? "제작용 프리팹이야. 원본은 Prefabs/Production에서 확인해."
                 : "자동 생성된 테스트 형상이야. 개별 수정은 재생성할 때 사라져.", MessageType.Info);
         }

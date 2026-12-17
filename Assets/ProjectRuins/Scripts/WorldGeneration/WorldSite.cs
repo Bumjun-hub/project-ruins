@@ -12,10 +12,50 @@ namespace ProjectRuins.WorldGeneration
         public StructurePlan Structure { get; private set; }
         public DamageStage Stage { get; private set; }
         private (Mesh mesh, Material[] materials)[] stages;
+        private (Mesh mesh, Material[] materials)[] distantStages;
+        private MeshFilter distantFilter;
+        private MeshRenderer distantRenderer;
         private CollapseView collapse;
         private MeshFilter filter;
         private MeshRenderer meshRenderer;
         private MeshCollider collision;
+
+        internal void PrepareDetail(int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
+        {
+            bool tree = Placement.Kind == SiteKind.Tree;
+            distantStages = new (Mesh, Material[])[tree ? 1 : (int)DamageStage.PartialCollapse];
+            for (int i = 0; i < distantStages.Length; i++)
+            {
+                var builder = new BlockMesh();
+                if (tree) StreetTree.Build(builder, Placement.Variant, distant: true);
+                else StreetGeometry.Building(builder, Placement, (DamageStage)i, distant: true);
+                var mesh = builder.Finish(Id + "/LOD1/" + (DamageStage)i, palette, slot, out var materials);
+                owned.Add(mesh);
+                distantStages[i] = (mesh, materials);
+            }
+            var far = new GameObject("LOD1") { hideFlags = HideFlags.DontSave };
+            far.transform.SetParent(transform, false);
+            distantFilter = far.AddComponent<MeshFilter>();
+            distantRenderer = far.AddComponent<MeshRenderer>();
+            SetDistant(DamageStage.Intact);
+            var group = gameObject.AddComponent<LODGroup>();
+            group.SetLODs(new[]
+            {
+                new LOD(tree ? .14f : .29f, new Renderer[] { GetComponent<MeshRenderer>() }),
+                new LOD(0, new Renderer[] { distantRenderer })
+            });
+            group.RecalculateBounds();
+            Production = true;
+        }
+
+        private void SetDistant(DamageStage stage)
+        {
+            // The pilot and final rubble share the exact damaged shell at both distances.
+            int index = (int)stage;
+            var shape = index < distantStages.Length ? distantStages[index] : stages[index];
+            distantFilter.sharedMesh = shape.mesh;
+            distantRenderer.sharedMaterials = shape.materials;
+        }
 
         internal void PrepareBuilding(int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
         {
@@ -52,6 +92,7 @@ namespace ProjectRuins.WorldGeneration
             filter.sharedMesh = shape.mesh;
             meshRenderer.sharedMaterials = shape.materials;
             collision.sharedMesh = shape.mesh;
+            SetDistant(next);
             Stage = next;
         }
 

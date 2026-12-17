@@ -19,7 +19,17 @@ namespace ProjectRuins.WorldGeneration
     internal sealed class BlockMesh
     {
         private readonly List<Vector3> vertices = new List<Vector3>();
-        private readonly List<int> windowFaces = new List<int>();
+        private readonly List<(int start, float variation)> windowFaces = new();
+        private List<Vector2> sections;
+        private Vector2 section;
+
+        // Mark a run of complete primitives. Keep the building batched until a piece needs to move.
+        public void Section(int bay, int floor)
+        {
+            sections ??= new List<Vector2>();
+            while (sections.Count < vertices.Count) sections.Add(section);
+            section = new Vector2(bay, floor);
+        }
         private readonly Dictionary<Paint, List<int>> indices = new Dictionary<Paint, List<int>>();
 
         private static StreetFinish? FinishFor(Paint paint) => paint switch
@@ -180,7 +190,8 @@ namespace ProjectRuins.WorldGeneration
             void Face(Vector3 p, Vector3 u, Vector3 v)
             {
                 int start = vertices.Count;
-                if (paint is Paint.Pane or Paint.SkyPane or Paint.ShopGlass or Paint.EntryGlass) windowFaces.Add(start);
+                if (paint is Paint.Pane or Paint.SkyPane or Paint.ShopGlass or Paint.EntryGlass) windowFaces.Add((start,
+                    Mathf.Repeat(Vector3.Dot(center, new Vector3(.713f, .457f, .331f)), 1)));
                 vertices.Add(p - u - v);
                 vertices.Add(p + u - v);
                 vertices.Add(p + u + v);
@@ -208,15 +219,20 @@ namespace ProjectRuins.WorldGeneration
             var lookup = new Vector2[vertices.Count];
             System.Array.Fill(lookup, new Vector2(slot, 0));
             mesh.SetUVs(1, lookup);
+            if (sections != null)
+            {
+                while (sections.Count < vertices.Count) sections.Add(section);
+                mesh.SetUVs(2, sections);
+            }
             if (windowFaces.Count > 0)
             {
                 // Box faces can rotate 90 degrees. Keep the upper edge of each blind at V=1.
                 var uv = new Vector3[vertices.Count];
-                foreach (int start in windowFaces)
+                foreach (var (start, variation) in windowFaces)
                 {
                     bool vertical = vertices[start + 1].y > vertices[start].y;
                     // A single value per pane keeps the blinds stable across the two triangles.
-                    float variation = Mathf.Repeat(start * .0257514f, 1);
+                    // Use the pane centre so removing detail at LOD1 never changes a blind.
                     var layer = new Vector3(0, 0, variation);
                     uv[start] = layer;
                     uv[start + 1] = layer + (vertical ? Vector3.up : Vector3.right);
