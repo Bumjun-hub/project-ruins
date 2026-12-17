@@ -122,6 +122,53 @@ void Cladding(float2 uv, float height, bool horizontal, inout SurfaceData s)
 }
 
 // Opaque proxy glazing. Project a recessed room and the opposite street in different planes.
+// Parallax comes from the mesh. All blocks share a single material and a floor rhythm in metres.
+half3 DistantBlock(float3 world, float3 n, float3 uv)
+{
+    float2 p = float2(abs(n.x) > .5 ? world.z : world.x, world.y);
+    float2 grid = float2(uv.x * uv.z, world.y / 3.2);
+    float2 pane = abs(frac(grid) - .5);
+    float2 blur = clamp(fwidth(grid) * .55, .002, .18);
+    float2 extent = world.y < 3 ? float2(.44,.385) : float2(.325,.29);
+    float2 opening = 1 - smoothstep(extent - blur, extent + blur, pane);
+    float2 frame = 1 - smoothstep(extent + .022 - blur, extent + .022 + blur, pane);
+    float2 id = floor((abs(world.xz) - 12.5) / 19);
+    float type = CityHash(id + sign(world.xz) * 3.7);
+    half3 stone = lerp(half3(.22,.235,.24), half3(.34,.274,.21), type);
+    float sun = saturate(dot(n,_MainLightPosition.xyz));
+    half3 light = half3(.42,.49,.58) + half3(1.35,.94,.59) * sun;
+    float lit = CityHash(floor(grid) + type);
+    half3 glass = lerp(half3(.041,.058,.069), half3(.16,.21,.27), lit * smoothstep(0,19,world.y));
+    float blind = smoothstep(.91 - .49 * lit, .94 - .49 * lit, frac(grid.y)) * step(.54,lit);
+    float mullion = 1 - smoothstep(.008,.017 + blur.x,pane.x);
+    glass *= 1 - .5 * mullion - .37 * step(0.72 - blur.y,frac(grid.y)) + .53 * blind;
+    float reveal = smoothstep(.02,.15,frac(grid.y)) * (1 - smoothstep(.84,1,frac(grid.y)));
+    stone *= (.83 + .17 * reveal + .07 * CityNoise(p * .87)) * (1 - .64 * frame.x * frame.y);
+    half3 face = lerp(stone * light, glass, opening.x * opening.y);
+    face *= .54 + .46 * smoothstep(.1,4,world.y);
+    // The far band converges to the same aerial perspective in every camera.
+    return lerp(face, half3(.255,.29,.325), .065 + .84 * smoothstep(42,114,distance(world,_WorldSpaceCameraPos)));
+}
+
+// Reflect a common street and sky in panes, vehicle glazing and bus shelters.
+half3 StreetReflection(float3 world, float3 normal, float3 view)
+{
+    float3 r = reflect(-view, normal);
+    float3 farPoint = world + r * (25 / max(.49, max(abs(r.x), abs(r.z))));
+    float2 facade = float2(abs(r.x) > abs(r.z) ? farPoint.z : farPoint.x, farPoint.y);
+    float2 bay = facade / float2(2.85,3.2);
+    float2 opening = abs(frac(bay) - .5);
+    float windows = 1 - smoothstep(.23,.31,max(opening.x, opening.y));
+    float roof = 10 + CityHash(float2(floor(facade.x / 15),9)) * 12;
+    float sky = smoothstep(roof - .54, roof + .54, facade.y);
+    half3 street = half3(.145,.16,.167) * (1 - windows * .54);
+    street *= .27 + .73 * smoothstep(-.6,3.8,facade.y);
+    float cloud = CityNoise(r.xz * 6 / (.32 + abs(r.y)));
+    half3 horizon = lerp(half3(.59,.57,.51),half3(.18,.32,.49),saturate(r.y * 1.35));
+    horizon += .13 * cloud + half3(.61,.38,.2) * pow(saturate(dot(r,_MainLightPosition.xyz)),32);
+    return lerp(street,horizon,sky);
+}
+
 void Glazing(float3 world, float3 n, float3 view, float3 pane, float2 facade, inout SurfaceData s)
 {
     float2 rim = min(pane.xy,1-pane.xy);
@@ -158,17 +205,8 @@ void Glazing(float3 world, float3 n, float3 view, float3 pane, float2 facade, in
         interior = lerp(interior,float3(.16,.137,.105) * (.65 + .2 * slat),blinds);
         interior += drape * float3(.043,.035,.026) * (1 + .3 * sin(pane.x * 45));
     }
-    float2 opposite = facade + float2(slope.x * (n.x - n.z), -slope.y) * 18;
-    float2 bay = opposite / float2(2.8,3.2);
-    float aa = max(fwidth(bay.x),fwidth(bay.y));
-    float2 opening = abs(frac(bay)-.5);
-    float windows = 1 - smoothstep(.25,.28 + min(aa,.19),max(opening.x,opening.y));
-    float roof = 10 + CityHash(float2(floor(opposite.x/15),9)) * 13;
-    float sky = smoothstep(roof-.35,roof+.35,opposite.y);
-    float3 street = float3(.096,.099,.094) * (1 - windows * .56 * saturate(1-aa));
-    street *= .39 + .61 * smoothstep(-.2,2.5,opposite.y);
-    street = lerp(street,float3(.154,.207,.262),sky);
-    float fresnel = .35 + .48 * pow(1-facing,3);
+    float3 street = StreetReflection(world, n, view);
+    float fresnel = .31 + .55 * pow(1-facing,3);
     float film = .86 + .14 * CityNoise(facade * float2(9,.77));
     s.albedo *= .23 * frame;
     s.emission = frame * film * lerp(interior,street,fresnel) * float3(.77,.92,1);

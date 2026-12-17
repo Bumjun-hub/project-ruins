@@ -65,8 +65,8 @@ Shader "Project Ruins/Morning Sky"
             {
                 float2 plane = _WorldSpaceCameraPos.xz + d.xz * max(.1, _WorldSpaceCameraPos.y) / max(.001, -d.y);
                 float along = max(abs(plane.x),abs(plane.y));
-                float fade = smoothstep(44, 129, along);
-                return lerp(sky, lerp(DistantAvenue(plane), haze * .94,fade), smoothstep(.02,.1,-d.y));
+                float fade = smoothstep(116, 154, along);
+                return lerp(sky, lerp(DistantAvenue(plane), haze * .84,fade), smoothstep(.001,.009,-d.y));
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -98,7 +98,7 @@ Shader "Project Ruins/Morning Sky"
                     sky = lerp(sky, haze * .69, .84 * Skyline(angle,d.y,18,31,.071));
                     float trees = CityNoise(d.xz * 50) * .022 + CityNoise(d.xz * 180) * .009;
                     sky = lerp(sky, haze * .84, smoothstep(.014,.07,trees-d.y));
-                    if (d.y < -.02) sky = Approach(sky,d,haze);
+                    if (d.y < 0) sky = Approach(sky,d,haze);
                 }
                 return half4(sky,1);
             }

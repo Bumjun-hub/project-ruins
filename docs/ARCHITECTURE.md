@@ -106,6 +106,13 @@ EP.01~07의 지역 데이터는 독립 실행과 EP.08 통합 실행에서 공�
 4. TimelapseShot은 촬영 시작 시 방향과 종류로 지정한 건물의 현재 구조 계획을 읽는다. 건물의 로컬 촬영 위치를 배치 방향에 따라 회전시키고 아파트는 더 먼 곳에서 촬영한다. 왕복의 양 끝 프레임을 대칭으로 표본화하고 중앙 두 프레임에 부분 붕괴가 끝난 모습을 담는다.
 5. [ImpactMesh](../Assets/ProjectRuins/Scripts/WorldGeneration/ImpactMesh.cs)는 지지가 끊기는 모서리와 잔해가 쌓이는 위치에 먼지와 작은 조각을 배치한다. 건물당 한 메시와 월드 공용 재질을 사용한다. [RuinsImpact](../Assets/ProjectRuins/Shaders/Resources/RuinsImpact.shader)는 월드 연도에서 계산한 경과 시간으로 먼지의 팽창과 소멸, 조각의 포물선 이동과 회전을 계산한다. 원래의 8년 구간 밖에서는 렌더러를 끈다.
 
+## Phase 11.5 원경과 표면
+
+- [StreetHorizon](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetHorizon.cs)은 네 방향의 도로와 보도 바깥에 배경 메시 8개를 생성한다. 원래 노면의 노후도 슬롯과 재질을 이어 쓰며 별도 WorldSite와 충돌체를 추가하지 않는다. 원경 건물은 외벽 폭에 맞춘 창 수를 UV0.z에 담고 셰이더에서 층과 창호를 그린다. 가로수는 기존 원거리 형상을 재사용한다. 월드 해제 시 원경 메시도 함께 정리한다.
+- [GroundContact](../Assets/ProjectRuins/Scripts/WorldGeneration/GroundContact.cs)는 고정된 물체의 위치를 1024² 단일 채널 텍스처에 기록한다. 차량 하부와 네 바퀴, 건물 기초, 정류장·가로수·등주 주변의 감쇠를 한 장에 합친다. 이동하는 벤치와 쓰레기통은 제외한다. 88m 구역의 원점과 축을 기준으로 노면에서 읽으며 생성 후 CPU 복사본을 해제한다.
+- [StreetDetail](../Assets/ProjectRuins/Shaders/StreetDetail.hlsl)의 반사 방향으로 가상의 맞은편 창과 하늘을 표본화한다. 실제 반대편 건물의 파손이나 움직이는 물체는 반사하지 않는다. 차량 유리는 기존 단일 아틀라스의 높이·명도 마스크를 사용한다.
+- 건물·가로수·차량·시설물의 두 LOD는 화면 상대 크기에 따라 URP 디더링으로 교차한다. 전환 폭은 0.14다. 시간 기반 전환을 끄고 셰이더의 색상 패스와 URP 기본 그림자·깊이 패스에서 같은 전환 규칙을 사용한다.
+
 ## Phase 11.4 거리의 충격 반응
 
 1. [StreetImpactPlan](../Assets/ProjectRuins/Scripts/Simulation/StreetImpactPlan.cs) v1은 무너지는 외벽의 방향과 층별 충격 시점에서 출발한다. 건물 배치 방향에 맞게 좌표를 돌리고 거리·방향에 따라 약해지는 충격 중 건물별로 가장 강한 것을 선택한다. 다른 건물의 초기 지상 면적을 통과하는 경로는 제외한다. 기후를 바꾸면 새 부분 붕괴 연도를 기준으로 경과 시간을 다시 계산한다.

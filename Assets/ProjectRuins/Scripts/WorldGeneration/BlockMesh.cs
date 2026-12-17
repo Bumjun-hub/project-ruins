@@ -12,7 +12,7 @@ namespace ProjectRuins.WorldGeneration
     {
         Asphalt, Concrete, Ivory, Sand, Brick, Slate, Glass, Shadow, Yellow,
         Rust, Teal, Red, Green, Bark, Leaf, Olive, Moss, Blue, Cloud,
-        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass, Interior, Frosted
+        Stripe, CenterLine, Paving, Limestone, Pane, SkyPane, BodySand, Timber, Tire, Curb, Grate, ShopGlass, Stone, EntryGlass, Interior, Frosted, District
     }
 
     // One mesh per logical site, one submesh per used colour. No primitive GameObjects per window.
@@ -37,7 +37,7 @@ namespace ProjectRuins.WorldGeneration
             Paint.Asphalt => StreetFinish.Asphalt,
             Paint.Stripe or Paint.CenterLine => StreetFinish.Paint,
             Paint.Paving => StreetFinish.Paving,
-            Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete or Paint.Curb or Paint.Stone or Paint.Interior => StreetFinish.Facade,
+            Paint.District or Paint.Brick or Paint.Sand or Paint.Limestone or Paint.Concrete or Paint.Curb or Paint.Stone or Paint.Interior => StreetFinish.Facade,
             Paint.Pane or Paint.SkyPane or Paint.ShopGlass or Paint.EntryGlass => StreetFinish.Window,
             Paint.Leaf or Paint.Olive or Paint.Moss => StreetFinish.Canopy,
             Paint.Rust or Paint.Teal or Paint.Blue or Paint.Slate or Paint.BodySand or
@@ -54,7 +54,7 @@ namespace ProjectRuins.WorldGeneration
                 "253844", "272829", "DEAA48", "AA5031", "21615D", "F14028", "55C795",
                 "674736", "5D7044", "878543", "415C40", "52677A", "9EB1B4",
                 "D4CCB5", "DBA13B", "A49E91", "D1C9BA", "354552", "526573",
-                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B", "161618", "78979E" };
+                "BFA78D", "935D47", "272829", "B9B5AC", "4E4D47", "283B42", "807C70", "23404B", "161618", "78979E", "A19D94" };
             var result = new Material[colors.Length];
             for (int i = 0; i < colors.Length; i++)
             {
@@ -74,6 +74,7 @@ namespace ProjectRuins.WorldGeneration
                         Paint.Curb => 4,
                         Paint.ShopGlass => 5,
                         Paint.EntryGlass => 6,
+                        Paint.District => 7,
                         _ => 0
                     });
                 }
@@ -177,6 +178,13 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
+        public void DistantTree(int variant, Vector3 position)
+        {
+            int start = vertices.Count;
+            StreetTree.Build(this, variant, distant: true);
+            for (int i = start; i < vertices.Count; i++) vertices[i] += position;
+        }
+
         public void Box(Paint paint, float x, float y, float z, float w, float h, float d,
             float yaw = 0, float tilt = 0)
         {
@@ -192,6 +200,9 @@ namespace ProjectRuins.WorldGeneration
                 int start = vertices.Count;
                 if (paint is Paint.Pane or Paint.SkyPane or Paint.ShopGlass or Paint.EntryGlass) windowFaces.Add((start,
                     Mathf.Repeat(Vector3.Dot(center, new Vector3(.713f, .457f, .331f)), 1)));
+                // Fit whole bays to each distant wall, leaving roof caps and parapets solid.
+                if (paint == Paint.District && h > 3.2f && (u.y != 0 || v.y != 0))
+                    windowFaces.Add((start, Mathf.Round((u.y != 0 ? d : w) / 2.85f)));
                 vertices.Add(p - u - v);
                 vertices.Add(p + u - v);
                 vertices.Add(p + u + v);

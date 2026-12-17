@@ -8,6 +8,7 @@ Shader "Project Ruins/Street Surface"
         [HideInInspector] _StreetImpact ("Street impact", Vector) = (0,0,0,0)
         [HideInInspector] _Moisture ("Climate moisture", Range(0,1)) = .5
         [HideInInspector] _Detail ("Construction", Float) = 0
+        [HideInInspector] _GroundContact ("Local occlusion", 2D) = "black" {}
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("Depth", Float) = 1
@@ -30,6 +31,7 @@ Shader "Project Ruins/Street Surface"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local _SEDAN
+            #pragma multi_compile_fragment _ LOD_FADE_CROSSFADE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
@@ -37,6 +39,7 @@ Shader "Project Ruins/Street Surface"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
             #include "CityNoise.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -48,6 +51,8 @@ Shader "Project Ruins/Street Surface"
                 float4 _StreetImpact;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
+            TEXTURE2D(_GroundContact);
+            SAMPLER(sampler_GroundContact);
             #if defined(_SEDAN)
                 TEXTURE2D(_BaseMap);
                 SAMPLER(sampler_BaseMap);
@@ -123,6 +128,7 @@ Shader "Project Ruins/Street Surface"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                LODFadeCrossFade(i.clip);
                 InputData lighting = (InputData)0;
                 lighting.positionWS = i.world;
                 lighting.normalWS = normalize(i.normal);
@@ -132,7 +138,12 @@ Shader "Project Ruins/Street Surface"
                 lighting.shadowMask = 1;
                 lighting.preExposureMultiplier = GetPreExposureMultiplier();
 
-                // A thin blade transmits light on both sides. Keep the same shadow map as the street.
+                if (_Detail == 7)
+                {
+                    half3 block = DistantBlock(i.world, i.normal, i.uv);
+                    return half4(ClampExposed(lighting.preExposureMultiplier * BlendDistanceFog(block, i.clip)), 1);
+                }
+
                 if (_Finish == 5)
                 {
                     Light sun = GetMainLight(lighting.shadowCoord);
@@ -167,6 +178,11 @@ Shader "Project Ruins/Street Surface"
                 {
                     Glazing(i.world, i.normal, lighting.viewDirectionWS, i.uv, facade, s);
                 }
+                if (_Finish == 7)
+                {
+                    half grazing = 1 - saturate(dot(i.normal, lighting.viewDirectionWS));
+                    s.emission = StreetReflection(i.world, i.normal, lighting.viewDirectionWS) * (.22 + .29 * grazing);
+                }
                 if (_Finish == 9)
                 {
                     float power = 1 - smoothstep(0,.006,i.decay.x);
@@ -198,6 +214,9 @@ Shader "Project Ruins/Street Surface"
                     i.decay.y *= 1 - dark;
                     i.decay.x = lerp(i.decay.x, i.decay.z, glass);
                     half film = glass * i.decay.z;
+                    half grazing = 1 - saturate(dot(i.normal, lighting.viewDirectionWS));
+                    s.emission = StreetReflection(i.world, i.normal, lighting.viewDirectionWS)
+                        * glass * (.16 + .33 * grazing * grazing) * (1 - .88 * film);
                     s.albedo = lerp(s.albedo, half3(.12,.112,.084), film * .55);
                     s.smoothness *= 1 - film * .8;
                 #endif
@@ -232,11 +251,18 @@ Shader "Project Ruins/Street Surface"
 
                 lighting.bakedGI = EvaluateAmbientProbe(lighting.normalWS);
                 half3 color = UniversalFragmentPBR(lighting, s, false, true, false, false, true, false, false).rgb;
+                if (_Finish < 2.5)
+                {
+                    half contact = SAMPLE_TEXTURE2D(_GroundContact, sampler_GroundContact, i.world.xz / 88 + .5).r;
+                    float outside = max(abs(i.world.x), abs(i.world.z));
+                    color *= 1 - contact * (1 - smoothstep(43.6,44,outside));
+                    color *= 1 - .24 * smoothstep(40,56,outside);
+                }
                 color = BlendDistanceFog(color, i.clip);
                 float edge = max(abs(i.world.x),abs(i.world.z));
-                if (_Finish < 2.5 && edge > 37)
+                if (_Finish < 2.5 && edge > 64)
                 {
-                    float distant = smoothstep(37,44,edge) * smoothstep(32,60,distance(i.world,_WorldSpaceCameraPos));
+                    float distant = smoothstep(64,116,edge);
                     color = lerp(color, DistantAvenue(i.world.xz), distant);
                 }
                 return half4(ClampExposed(lighting.preExposureMultiplier * color),1);

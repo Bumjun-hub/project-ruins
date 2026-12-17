@@ -37,6 +37,11 @@ namespace ProjectRuins.Tests
             Assert.That(bloom.intensity.value, Is.LessThan(.4f));
             Assert.That(profile.TryGet(out ColorAdjustments grade) && grade.IsActive(), Is.True);
             Assert.That(profile.TryGet(out Vignette vignette) && vignette.IsActive(), Is.True);
+            Assert.That(grade.postExposure.value, Is.EqualTo(.23f));
+            Assert.That(grade.contrast.value, Is.EqualTo(1));
+            Assert.That(grade.saturation.value, Is.EqualTo(-12));
+            Assert.That(bloom.intensity.value, Is.EqualTo(.1f));
+            Assert.That(vignette.intensity.value, Is.EqualTo(.12f));
         }
 
         [UnityTest]
@@ -227,6 +232,71 @@ namespace ProjectRuins.Tests
                     Assert.AreEqual(2, mats.Single(m => m.name == "Stone").GetFloat("_Detail"));
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator StreetEdgesContinueWithoutExpandingTheSimulation()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<IntersectionWorld>();
+            world.Generate(1707);
+            world.Clock.Seek(0);
+            yield return null;
+            var sites = world.GetComponentsInChildren<WorldSite>();
+            Assert.AreEqual(IntersectionPlan.Generate(1707).Count, sites.Length);
+            var centre = sites.Single(s => s.Id == "center");
+            var contact = (Texture2D)centre.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_GroundContact");
+            Assert.AreEqual(TextureFormat.R8, contact.format);
+            Assert.AreEqual(1024, contact.width);
+            Assert.IsFalse(contact.isReadable);
+            foreach (var site in sites)
+            {
+                var plan = site.Placement;
+                if (plan.Kind == SiteKind.Junction) continue;
+                if (plan.Surface)
+                {
+                    var strip = site.transform.parent.Find(site.Id + " - backdrop");
+                    Assert.IsNotNull(strip);
+                    Assert.IsNull(strip.GetComponent<Collider>());
+                    Assert.IsNull(strip.GetComponent<WorldSite>());
+                    var surface = strip.GetComponent<MeshRenderer>().sharedMaterials[0];
+                    Assert.AreSame(contact, surface.GetTexture("_GroundContact"));
+                    Assert.AreSame(site.GetComponent<MeshRenderer>().sharedMaterial, surface);
+                    Assert.AreEqual(site.transform.localRotation, strip.localRotation);
+                    if (plan.Kind == SiteKind.Road)
+                    {
+                        var bounds = strip.GetComponent<MeshFilter>().sharedMesh.bounds;
+                        Assert.AreEqual(IntersectionPlan.Radius, bounds.min.x, .001f);
+                        Assert.AreEqual(16, bounds.size.z, .001f);
+                    }
+                    continue;
+                }
+                var group = site.GetComponent<LODGroup>();
+                Assert.AreEqual(LODFadeMode.CrossFade, group.fadeMode, site.Id);
+                Assert.IsFalse(group.animateCrossFading);
+                var levels = group.GetLODs();
+                Assert.Greater(levels[0].fadeTransitionWidth, 0);
+                if (plan.Kind != SiteKind.Car && plan.Floors == 0) continue;
+                foreach (var level in levels)
+                {
+                    var bounds = level.renderers.Single().bounds;
+                    Assert.AreEqual(plan.Floors > 0 ? IntersectionPlan.CurbHeight : 0, bounds.min.y, .025f, site.Id);
+                    if (plan.Kind == SiteKind.Car)
+                    {
+                        Assert.That(bounds.size.y, Is.InRange(1.44f, 1.78f));
+                        Assert.That(Mathf.Max(bounds.size.x, bounds.size.z), Is.InRange(4.45f, 4.6f));
+                    }
+                }
+            }
+            world.Clock.Seek(1000);
+            world.Clock.Seek(0);
+            Assert.AreSame(contact, centre.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_GroundContact"));
+            world.Generate(1716);
+            yield return null;
+            Assert.IsTrue(contact == null);
         }
 
         [UnityTearDown]

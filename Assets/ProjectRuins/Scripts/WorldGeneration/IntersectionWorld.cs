@@ -54,6 +54,7 @@ namespace ProjectRuins.WorldGeneration
         }
         private readonly List<WorldSite> surfaces = new List<WorldSite>();
         private Texture2D decayMap;
+        private Texture2D groundContact;
         private Color[] surfaceValues;
         private Transform generated;
         private Material[] palette;
@@ -143,6 +144,10 @@ namespace ProjectRuins.WorldGeneration
             palette = BlockMesh.CreatePalette(prototype, streetShader);
             foreach (var material in palette)
                 if (material.shader == streetShader) material.SetTexture("_DecayMap", decayMap);
+            groundContact = GroundContact.Bake(sites);
+            if (streetShader)
+                foreach (var paint in new[] { Paint.Asphalt, Paint.Paving, Paint.Stripe, Paint.CenterLine })
+                    palette[(int)paint].SetTexture("_GroundContact", groundContact);
             var dust = Resources.Load<Shader>("RuinsImpact");
             if (dust) impactMaterial = new Material(dust) { hideFlags = HideFlags.DontSave };
             var furniture = new FurnitureSet();
@@ -167,6 +172,8 @@ namespace ProjectRuins.WorldGeneration
                     surfaces.Add(view);
                     slot = surfaces.Count;
                 }
+                if (site.Kind is SiteKind.Road or SiteKind.Pavement)
+                    StreetHorizon.Build(generated, site, slot, palette, meshes);
                 if (production)
                 {
                     Material paint = null;
@@ -244,6 +251,8 @@ namespace ProjectRuins.WorldGeneration
             vehiclePaints.Clear();
             if (decayMap) Release(decayMap);
             decayMap = null;
+            if (groundContact) Release(groundContact);
+            groundContact = null;
             surfaceValues = null;
         }
 

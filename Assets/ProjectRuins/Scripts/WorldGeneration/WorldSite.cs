@@ -44,8 +44,19 @@ namespace ProjectRuins.WorldGeneration
                 new LOD(tree ? .14f : .29f, new Renderer[] { GetComponent<MeshRenderer>() }),
                 new LOD(0, new Renderer[] { distantRenderer })
             });
+            BlendDetail(group);
             group.RecalculateBounds();
             Production = true;
+        }
+
+        // Distance-driven dithering keeps scrubbing and repeated movie samples independent of wall time.
+        internal static void BlendDetail(LODGroup group)
+        {
+            var levels = group.GetLODs();
+            levels[0].fadeTransitionWidth = .14f;
+            group.fadeMode = LODFadeMode.CrossFade;
+            group.animateCrossFading = false;
+            group.SetLODs(levels);
         }
 
         private void SetDistant(DamageStage stage)

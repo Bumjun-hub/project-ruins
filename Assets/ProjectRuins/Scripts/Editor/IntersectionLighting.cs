@@ -39,15 +39,15 @@ namespace ProjectRuins.Editor
             }
             Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
             var grade = Add<ColorAdjustments>();
-            grade.postExposure.Override(.16f);
-            grade.contrast.Override(6);
-            grade.saturation.Override(-9);
+            grade.postExposure.Override(.23f);
+            grade.contrast.Override(1);
+            grade.saturation.Override(-12);
             var bloom = Add<Bloom>();
             bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(.18f);
+            bloom.intensity.Override(.10f);
             bloom.scatter.Override(.62f);
             var vignette = Add<Vignette>();
-            vignette.intensity.Override(.19f);
+            vignette.intensity.Override(.12f);
             vignette.smoothness.Override(.48f);
             EditorUtility.SetDirty(profile);
             AssetDatabase.SaveAssetIfDirty(profile);

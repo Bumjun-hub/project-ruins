@@ -83,7 +83,9 @@ namespace ProjectRuins.WorldGeneration
             var site = view.Placement;
             // The plan's X-facing signals and -Z-facing seating use +Z-forward production models.
             view.transform.localRotation *= Quaternion.Euler(0, site.Kind is SiteKind.Signal or SiteKind.Car ? 90 : 180, 0);
-            foreach (var level in view.GetComponent<LODGroup>().GetLODs())
+            var group = view.GetComponent<LODGroup>();
+            WorldSite.BlendDetail(group);
+            foreach (var level in group.GetLODs())
             {
                 var renderer = level.renderers[0];
                 var filter = renderer.GetComponent<MeshFilter>();
