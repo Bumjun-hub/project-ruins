@@ -25,7 +25,8 @@ float Fractures(float2 p, float age, float grit, float patch)
     return mask * smoothstep(.73,1.07,patch + age * .49);
 }
 
-void WeatherSurface(float3 world, half3 normal, float2 facade, float4 decay, inout SurfaceData s)
+void WeatherSurface(float3 world, half3 normal, float2 facade, float4 decay, float joint,
+    inout SurfaceData s, inout half3 detailNormal)
 {
     bool horizontal = abs(normal.y) > .5;
     bool glazing = _Finish == 4 || _Finish == 7;
@@ -61,12 +62,23 @@ void WeatherSurface(float3 world, half3 normal, float2 facade, float4 decay, ino
 
     if (_Finish == 6)
     {
-        float corrosion = decay.y;
-        float pits = mid * .38 + grit * .32 + runoff * .30;
-        float rust = smoothstep(.78,1.08,pits + corrosion * .55 + .09 * foot) * saturate(corrosion * 4);
-        float3 oxide = lerp(float3(.066,.022,.009),float3(.43,.135,.034),grit * mid);
+        float4 scale = GrainMap(p / .84);
+        float flow = GrainMap(p * float2(2.47,.24)).a;
+        float seep = horizontal ? patch : .64 * flow + .36 * streaks;
+        float pits = .27 * mid + .19 * grit + .24 * seep + .30 * scale.a;
+        float exposure = pits + decay.y * .49 + .096 * foot + .042 * saturate(normal.y);
+        float chipped = smoothstep(.79,.9,exposure) * saturate(decay.y * 5);
+        float rust = smoothstep(.84,.94,exposure) * chipped;
+        float stain = smoothstep(.64,.88,exposure) * saturate(decay.y * 2) * seep;
+        float3 oxide = lerp(float3(.041,.012,.006),float3(.39,.093,.021),
+            saturate(.64 * scale.b + .82 * grit - .24));
+        s.albedo *= 1 - stain * float3(.12,.53,.72);
+        s.albedo = lerp(s.albedo, float3(.184,.159,.124), chipped);
         s.albedo = lerp(s.albedo, oxide, rust);
-        s.smoothness = lerp(s.smoothness,.08,rust);
+        s.metallic = lerp(s.metallic,.58,chipped) * (1 - rust);
+        s.smoothness = lerp(s.smoothness,.065 + .08 * scale.b,rust);
+        s.occlusion *= 1 - .32 * rust * (1 - scale.r);
+        detailNormal = ReliefNormal(detailNormal, GrainSlope(p / .84,scale.r,true) * (.62 * rust));
         return;
     }
 
@@ -80,28 +92,33 @@ void WeatherSurface(float3 world, half3 normal, float2 facade, float4 decay, ino
             // Traffic paint erodes first where small islands of asphalt break through.
             if (_Finish == 1)
             {
-                float worn = smoothstep(.55,.86,age * .85 + .65 * grit + .33 * mid);
-                s.albedo = lerp(s.albedo, float3(.067,.064,.049), worn * age);
+                float losePaint = GrainMap(p / 1.28).b;
+                float worn = smoothstep(.63,.91,age * .85 + .49 * grit + .33 * mid + .35 * (losePaint - .43));
+                s.albedo = lerp(s.albedo, float3(.067,.064,.049) * (.68 + .74 * losePaint), worn * age);
             }
             float curb = min(abs(world.x),abs(world.z));
-            trap = smoothstep(6.2,8,curb) + cracks * .58;
+            trap = smoothstep(6.2,8,curb) + cracks * .9;
         }
         else if (_Finish == 2)
         {
-            float2 joints = abs(frac(uv / float2(1.2,.8) + .5) - .5);
-            trap = .37 + .63 * (1 - smoothstep(.015,.11,min(joints.x,joints.y)));
+            trap = .16 + joint + .53 * cracks;
         }
+        else trap = .72 * foot + .52 * joint + .65 * cracks + .21 * runoff;
     }
     if (_Finish == 8)
         s.albedo *= lerp(1, .68 + .55 * CityNoise(uv * float2(1.8,28)), age);
 
     float water = _Moisture - .5;
-    float damp = smoothstep(.48,.82,patch + .16 * trap + water * .37) * age;
-    float moss = smoothstep(.78,1.07,patch + .24 * trap + .23 * age + water * .42) * age;
-    s.albedo *= 1 - .29 * damp;
-    s.albedo = lerp(s.albedo, float3(.084,.107,.028) * (.43 + grit), moss);
-    s.albedo *= 1 - .83 * cracks;
-    s.smoothness = lerp(s.smoothness,.49,damp * (1 - moss)) * (1 - .75 * cracks);
-    s.occlusion *= 1 - .62 * cracks;
+    float4 growth = GrainMap(p / 1.67);
+    float wet = patch + .29 * (growth.a - .5) + water * .47;
+    float damp = smoothstep(.47,.89,wet + .22 * trap) * sqrt(age);
+    float spores = wet + .31 * trap + .19 * age + .18 * (growth.b - .42);
+    float moss = smoothstep(.80,1.055,spores) * saturate(age * 2.1) * smoothstep(.09,.45,_Moisture);
+    s.albedo *= (1 - .37 * damp) * (1 - .83 * cracks);
+    float3 leaf = lerp(float3(.025,.033,.012),float3(.132,.16,.044),saturate(.66 * grit + .59 * growth.b));
+    s.albedo = lerp(s.albedo,leaf,moss);
+    s.smoothness = lerp(lerp(s.smoothness,.44,damp) * (1 - .75 * cracks),.095,moss);
+    s.occlusion *= 1 - .62 * cracks * (1 - .68 * moss);
+    detailNormal = ReliefNormal(detailNormal, GrainSlope(p / 1.67,growth.r,true) * (.57 * moss));
 }
 #endif

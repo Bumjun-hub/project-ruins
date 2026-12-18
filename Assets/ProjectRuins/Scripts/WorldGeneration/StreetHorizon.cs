@@ -17,10 +17,10 @@ namespace ProjectRuins.WorldGeneration
             m.Box(Asphalt, mid, -.1f, 0, end - start, .2f, 16);
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                m.Box(CenterLine, mid, .009f, sign * .14f, end - start, .018f, .1f);
-                m.Box(Stripe, mid, .009f, sign * 7.66f, end - start, .018f, .11f);
+                m.RoadMarking(CenterLine, mid, sign * .14f, end - start, .1f);
+                m.RoadMarking(Stripe, mid, sign * 7.66f, end - start, .11f);
                 for (float x = start + 1.3f; x < end - 1; x += 5)
-                    m.Box(Stripe, x, .009f, sign * 4, 2.6f, .018f, .13f);
+                    m.RoadMarking(Stripe, x, sign * 4, 2.6f, .13f);
             }
         }
 

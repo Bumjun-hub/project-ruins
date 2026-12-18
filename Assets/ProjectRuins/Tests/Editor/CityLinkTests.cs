@@ -180,8 +180,10 @@ namespace ProjectRuins.Tests
             Assert.AreEqual(44, verts.Min(v => v.z), .001f);
             Assert.AreEqual(64, verts.Max(v => v.z), .001f);
             foreach (float stripe in new[] { .14f, 4, 7.66f })
+            foreach (int side in new[] { -1, 1 })
                 Assert.IsTrue(verts.Any(v => Mathf.Abs(v.z - 44) < .001f &&
-                    Mathf.Abs(Mathf.Abs(v.x) - stripe) < .07f && v.y > .01f));
+                    Mathf.Abs(v.x - side * stripe) < .07f && Mathf.Abs(v.y - .003f) < .00001f),
+                    $"Missing 3 mm marking at x={side * stripe} on the north seam");
             Physics.SyncTransforms();
             foreach (float z in new[] { 43.98f, 44.02f, 63.9f })
             foreach (float x in new[] { -9.5f, 0, 9.5f })

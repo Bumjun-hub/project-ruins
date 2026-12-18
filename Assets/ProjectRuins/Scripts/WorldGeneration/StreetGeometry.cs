@@ -17,21 +17,21 @@ namespace ProjectRuins.WorldGeneration
                 case SiteKind.Road:
                     m.Box(Asphalt, 0, -.1f, 0, 36, .2f, 16);
                     for (int i = -7; i <= 7; i++)
-                        m.Box(Stripe, -16, .008f, i, 3, .016f, .53f);
-                    m.Box(Stripe, -13.8f, .008f, 4, .4f, .016f, 7.3f);
-                    m.Box(Stripe, -8, .008f, 6, 3.2f, .016f, .2f);
+                        m.RoadMarking(Stripe, -16, i, 3, .53f);
+                    m.RoadMarking(Stripe, -13.8f, 4, .4f, 7.3f);
+                    m.RoadMarking(Stripe, -8, 6, 3.2f, .2f);
                     for (int i = -1; i <= 1; i += 2)
-                        m.Box(Stripe, -9, .008f, 6 + i * .34f, 1.35f, .016f, .19f, i * -30);
+                        m.RoadMarking(Stripe, -9, 6 + i * .34f, 1.35f, .19f, i * -30);
                     for (int side = -1; side <= 1; side += 2)
                     {
                         // Clear the white edge stripe and leave a small joint along the kerb.
                         Drain(m, -13.7f, side);
                         Drain(m, 1.5f, side);
                         Drain(m, 14.1f, side);
-                        m.Box(CenterLine, 2, .009f, side * .14f, 32, .018f, .1f);
-                        m.Box(Stripe, 2, .009f, side * 7.66f, 32, .018f, .11f);
+                        m.RoadMarking(CenterLine, 2, side * .14f, 32, .1f);
+                        m.RoadMarking(Stripe, 2, side * 7.66f, 32, .11f);
                         for (int i = 0; i < 6; i++)
-                            m.Box(Stripe, -11 + 5 * i, .009f, side * 4, 2.6f, .018f, .13f);
+                            m.RoadMarking(Stripe, -11 + 5 * i, side * 4, 2.6f, .13f);
                     }
                     break;
                 case SiteKind.Pavement:

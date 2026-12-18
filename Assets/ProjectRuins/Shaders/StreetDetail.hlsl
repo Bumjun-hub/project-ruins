@@ -13,7 +13,69 @@ float RectDistance(float2 p, float2 halfSize)
     return min(max(q.x,q.y),0) + length(max(q,0));
 }
 
-void AsphaltWork(float2 p, float2 axis, float patch, float grain, float grit,
+// Surface coordinates are measured in region metres, including the rotated side streets.
+half4 GrainMap(float2 uv)
+{
+    return SAMPLE_TEXTURE2D(_SurfaceGrain,sampler_SurfaceGrain,uv);
+}
+
+half3 ReliefNormal(half3 n, half2 slope)
+{
+    half3 offset = abs(n.y) > .5 ? half3(slope.x,0,slope.y) :
+                   abs(n.x) > .5 ? half3(0,slope.y,slope.x) : half3(slope,0);
+    return normalize(n + offset - n * dot(n,offset));
+}
+
+// Forward differences of the filtered relief, with derivatives in the same plane.
+half2 GrainSlope(float2 uv, half centre, bool asphalt)
+{
+    float2 texel = _SurfaceGrain_TexelSize.xy;
+    half2 u = GrainMap(uv + float2(texel.x,0)).rg;
+    half2 v = GrainMap(uv + float2(0,texel.y)).rg;
+    return centre - (asphalt ? half2(u.r,v.r) : half2(u.g,v.g));
+}
+
+void Aggregate(float2 p, float relief, inout SurfaceData s, inout half3 normal)
+{
+    float2 uv = p / 1.28;
+    half4 chip = GrainMap(uv);
+    half4 binder = GrainMap(mul(float2x2(.8,.6,-.6,.8), p) / .73);
+    half exposed = smoothstep(.18,.79,chip.a + .36 * (binder.a - .5));
+    half mineral = lerp(binder.b,chip.b,.33 + .54 * exposed) - .43;
+    half trough = (1 - smoothstep(.21,.49,chip.r)) * exposed;
+    half coarse = .55 * mineral + .16 * (chip.r - .5) + .25 * (binder.a - .5);
+    s.albedo *= 1 + relief * (coarse + mineral * half3(.16,.11,.04) - .19 * trough);
+    s.smoothness = saturate(s.smoothness + relief * (.14 * mineral - .076 * trough + .095 * (binder.a - .5)));
+    s.occlusion *= 1 - .26 * trough * relief;
+    half2 slope = lerp(GrainSlope(uv,chip.g,false), GrainSlope(uv,chip.r,true), exposed);
+    normal = ReliefNormal(normal, slope * (.61 * relief));
+}
+
+void PaintedMetal(float2 p, inout SurfaceData s, inout half3 normal)
+{
+    float2 uv = p / .82;
+    half4 paint = GrainMap(uv);
+    half flow = GrainMap(p * float2(1.27,.146)).a;
+    half powder = .48 * (paint.g - .52) + .29 * (paint.a - .5) + .22 * (flow - .5);
+    s.albedo *= 1 + powder;
+    s.smoothness = saturate(.31 + powder * .43 - .11 * saturate(normal.y));
+    normal = ReliefNormal(normal,GrainSlope(uv,paint.g,false) * .23);
+}
+
+void Cement(float2 p, float strength, inout SurfaceData s, inout half3 normal)
+{
+    float2 uv = p / .96;
+    half4 mixGrain = GrainMap(uv);
+    half pores = 1 - smoothstep(.16,.43,mixGrain.g);
+    half cloud = GrainMap(p.yx / 3.47 + .31).a - .5;
+    half variation = (mixGrain.g - .52) * .89 + (mixGrain.a - .5) * .45 + cloud * .50;
+    s.albedo *= max(.22, 1 + strength * (variation - .52 * pores));
+    s.occlusion *= 1 - .57 * pores * strength;
+    s.smoothness = saturate(s.smoothness + strength * (.13 * variation - .14 * pores));
+    normal = ReliefNormal(normal, GrainSlope(uv,mixGrain.g,false) * (.8 * strength));
+}
+
+float AsphaltWork(float2 p, float2 axis, float patch, float grain, float grit,
     inout SurfaceData s, inout half3 normal)
 {
     float aa = max(.002, length(fwidth(p)) * .36);
@@ -55,7 +117,9 @@ void AsphaltWork(float2 p, float2 axis, float patch, float grain, float grit,
     float iron = (.071 + .037 * ridge + grit * .035) * (1 - .83 * saturate(bands + slots));
     s.albedo = lerp(s.albedo,iron * float3(.93,.83,.72),cover);
     s.smoothness = lerp(s.smoothness,.31,cover);
-    normal = normalize(normal + float3(delta.x,0,delta.y) * (cover * bands * .47));
+    float2 radial = abs(p.x) > abs(p.y) ? delta : delta.yx;
+    normal = normalize(normal + float3(radial.x,0,radial.y) * (cover * bands * .47));
+    return (1 - cover) * (1 - .78 * saturate(tar * close));
 }
 
 float2 JointDistance(float2 uv, float2 size)
@@ -63,7 +127,7 @@ float2 JointDistance(float2 uv, float2 size)
     return abs(frac(uv / size + .5) - .5) * size;
 }
 
-void Sidewalk(float2 p, inout SurfaceData s, inout half3 normal)
+float Sidewalk(float2 p, inout SurfaceData s, inout half3 normal)
 {
     float2 size = float2(1.2,.8);
     float2 d = JointDistance(p,size);
@@ -87,10 +151,14 @@ void Sidewalk(float2 p, inout SurfaceData s, inout half3 normal)
     s.albedo = lerp(s.albedo,float3(.63,.355,.051) * (.83 + relief + .2 * rough),pad);
     float2 dir = (abs(p.x) > abs(p.y) ? dots : dots.yx) * sign(p);
     normal = normalize(normal + float3(dir.x,0,dir.y) * pad * bump * (1 - smoothstep(.003,.018,aa)));
+    Cement(p,1 - .84 * pad,s,normal);
+    return (1 - smoothstep(.007,.085,min(d.x,d.y))) * close;
 }
 
-void Cladding(float2 uv, float height, bool horizontal, inout SurfaceData s)
+float Cladding(float2 uv, float height, inout SurfaceData s, inout half3 normal)
 {
+    bool horizontal = abs(normal.y) > .5;
+    float2 plane = uv;
     float aa = max(.001, length(fwidth(uv)) * .4);
     float grain = lerp(.5, CityNoise(uv * 23.7), 1 - smoothstep(.012,.055,aa));
     float tone = CityNoise(uv * .39);
@@ -106,7 +174,8 @@ void Cladding(float2 uv, float height, bool horizontal, inout SurfaceData s)
     else if (_Detail == 4) size = float2(1,1);
     float2 panel = floor(uv / size);
     float2 d = JointDistance(uv,size);
-    float joint = SoftBand(min(d.x,d.y),_Detail == 1 ? .004 : .009,aa) * close;
+    float gap = _Detail == 1 ? .004 : .009;
+    float joint = SoftBand(min(d.x,d.y),gap,aa) * close;
     float tileTone = CityHash(panel + 4.1) - .5;
     s.albedo *= .78 + tone * .22 + grain * .21 + tileTone * (_Detail == 1 ? .29 : .096);
     if (_Detail == 1)
@@ -119,6 +188,10 @@ void Cladding(float2 uv, float height, bool horizontal, inout SurfaceData s)
         s.albedo *= 1 - (.09 + streak * .19) * (1 - smoothstep(.12,1.4,height));
     }
     s.smoothness = .13 + grain * .06;
+    float2 bevel = (1 - smoothstep(gap * .5,gap + .011,d)) * sign(frac(uv / size) - .5);
+    normal = ReliefNormal(normal,bevel * .30 * (1 - smoothstep(.003,.016,aa)));
+    Cement(plane,1 - .63 * joint,s,normal);
+    return (1 - smoothstep(gap,gap * 6,min(d.x,d.y))) * close;
 }
 
 // Opaque proxy glazing. Project a recessed room and the opposite street in different planes.
@@ -232,7 +305,8 @@ half3 StreetReflection(float3 world, float3 normal, float3 view)
     return lerp(environment, wall, roofFade);
 }
 
-void Glazing(float3 world, float3 n, float3 view, float3 pane, float2 facade, inout SurfaceData s)
+void Glazing(float3 world, float3 n, float3 view, float3 pane, float2 facade, float age,
+    inout SurfaceData s, inout half3 normal)
 {
     float2 rim = min(pane.xy,1-pane.xy);
     float frame = smoothstep(.006,.027,min(rim.x,rim.y));
@@ -268,12 +342,23 @@ void Glazing(float3 world, float3 n, float3 view, float3 pane, float2 facade, in
         interior = lerp(interior,float3(.16,.137,.105) * (.65 + .2 * slat),blinds);
         interior += drape * float3(.043,.035,.026) * (1 + .3 * sin(pane.x * 45));
     }
-    float3 street = StreetReflection(world, n, view);
+    // Slightly bowed panes break up the reflected roofline. Dirt gathers at the seal
+    // and water carries narrow traces down from the top edge.
+    float2 uv = facade + seed * 7.1;
+    float grain = GrainMap(uv * .91).a;
+    float tracks = GrainMap(uv * float2(1.65,.085)).a;
+    float edge = 1 - smoothstep(.006,.054,min(rim.x,rim.y));
+    float sill = 1 - smoothstep(.02,.22,pane.y);
+    float film = saturate(.11 + 2.4 * sqrt(age));
+    float dirt = saturate(.48 * edge + .42 * sill + .65 * smoothstep(.55,.81,tracks + .21 * (grain-.5)));
+    float deposit = film * dirt;
+    half2 bow = (pane.xy - .5) * (.006 + seed * .019);
+    normal = ReliefNormal(n, bow + half2(tracks - .5,grain - .5) * (.004 + .021 * deposit));
+    float3 street = StreetReflection(world, normal, view);
     float fresnel = .31 + .59 * pow(1-facing,3);
-    float film = .86 + .14 * CityNoise(facade * float2(9,.77));
-    s.albedo *= .23 * frame;
-    s.emission = frame * film * lerp(interior,street,fresnel) * float3(.77,.92,1);
-    s.smoothness = .42 + .07 * seed;
-    s.metallic = .12;
+    s.albedo = frame * lerp(s.albedo * .20,float3(.21,.193,.158),deposit);
+    s.emission = frame * (1 - deposit * .78) * lerp(interior,street,fresnel) * float3(.77,.92,1);
+    s.smoothness = lerp(.63 + .09 * seed,.16,deposit);
+    s.metallic = 0;
 }
 #endif

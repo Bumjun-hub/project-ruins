@@ -10,6 +10,7 @@ Shader "Project Ruins/Street Surface"
         [HideInInspector] _Detail ("Construction", Float) = 0
         [HideInInspector] _GroundContact ("Local occlusion", 2D) = "black" {}
         [HideInInspector] _StreetLightMap ("Building silhouettes", 2D) = "black" {}
+        [HideInInspector] _SurfaceGrain ("Aggregate, pores, mineral and deposits", 2D) = "gray" {}
         [HideInInspector] _DecayMap ("Surface state", 2D) = "black" {}
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("Depth", Float) = 1
@@ -52,10 +53,13 @@ Shader "Project Ruins/Street Surface"
                 float _Detail;
                 float _Moisture;
                 float4 _StreetImpact;
+                float4 _SurfaceGrain_TexelSize;
                 float4x4 _WorldToRegion;
             CBUFFER_END
             TEXTURE2D(_DecayMap);
             TEXTURE2D(_StreetLightMap);
+            TEXTURE2D(_SurfaceGrain);
+            SAMPLER(sampler_SurfaceGrain);
             TEXTURE2D(_GroundContact);
             SAMPLER(sampler_GroundContact);
             #if defined(_SEDAN)
@@ -66,8 +70,8 @@ Shader "Project Ruins/Street Surface"
                 TEXTURE2D(_MetalMap);
             #endif
 
-            #include "SurfaceDecay.hlsl"
             #include "StreetDetail.hlsl"
+            #include "SurfaceDecay.hlsl"
 
             struct Varyings
             {
@@ -121,18 +125,20 @@ Shader "Project Ruins/Street Surface"
                 float grain = CityNoise(p * 19) - .5;
                 float grit = CityNoise(p * 47 + 8.3) - .5;
                 float fine = saturate(1.32 - length(fwidth(p)) * 9);
-                float variation = .76 + .50 * patch + (grain * .33 + grit * .39) * fine;
+                float variation = .81 + .38 * patch + (grain * .19 + grit * .21) * fine;
                 variation *= 1 - wheel * .22 - smoothstep(7.45,8,curb) * .27;
                 s.albedo *= variation;
-                s.smoothness = .188 + .184 * patch + .048 * wheel + grit * .045 * fine;
-                normal = normalize(normal + float3(grain,0,grit) * .074 * fine);
+                s.smoothness = .152 + .15 * patch + .068 * wheel + grit * .034 * fine;
+                float relief = 1;
                 if (_Finish > .5)
                 {
                     float coverage = smoothstep(.035,.31,patch + (grain * .41 + grit * .36) * fine);
                     s.albedo *= lerp(.14, .94, coverage);
                     s.smoothness *= .64;
+                    relief = lerp(1,.39,coverage);
                 }
-                else AsphaltWork(p, axis, patch, grain, grit, s, normal);
+                else relief = AsphaltWork(p, axis, patch, grain, grit, s, normal);
+                Aggregate(p, relief, s, normal);
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -182,20 +188,26 @@ Shader "Project Ruins/Street Surface"
                 s.occlusion = 1;
                 s.normalTS = half3(0,0,1);
                 float2 facade = float2(abs(regionNormal.x) > .5 ? region.z : region.x, region.y);
+                half3 detailNormal = regionNormal;
+                float joint = 0;
                 if (_Finish < 1.5)
-                    Road(region.xz, s, lighting.normalWS);
+                    Road(region.xz, s, detailNormal);
                 else if (_Finish < 2.5)
-                    Sidewalk(region.xz, s, lighting.normalWS);
+                    joint = Sidewalk(region.xz, s, detailNormal);
                 else if (_Finish < 3.5)
                 {
                     float2 uv = abs(regionNormal.y) > .5 ? region.xz : facade;
-                    Cladding(uv, region.y, abs(regionNormal.y) > .5, s);
                     s.occlusion = .63 + .37 * smoothstep(.12,1.1,region.y);
+                    joint = Cladding(uv, region.y, s, detailNormal);
                 }
                 else if (_Finish < 4.5)
                 {
-                    Glazing(region, regionNormal, regionView, i.uv, facade, s);
+                    Glazing(region, regionNormal, regionView, i.uv, facade, i.decay.z, s, detailNormal);
                 }
+                #if !defined(_SEDAN)
+                else if (_Finish == 6)
+                    PaintedMetal(abs(regionNormal.y) > .5 ? region.xz : facade,s,detailNormal);
+                #endif
                 if (_Finish == 7)
                 {
                     half grazing = 1 - saturate(dot(regionNormal, regionView));
@@ -247,7 +259,14 @@ Shader "Project Ruins/Street Surface"
                 }
                 #endif
                 if (i.decay.x > 0)
-                    WeatherSurface(region, regionNormal, facade, i.decay, s);
+                    WeatherSurface(region, regionNormal, facade, i.decay, joint, s, detailNormal);
+
+                #if !defined(_SEDAN)
+                    #if defined(_REGION_SPACE)
+                        detailNormal = mul(detailNormal, (float3x3)_WorldToRegion);
+                    #endif
+                    lighting.normalWS = normalize(detailNormal);
+                #endif
 
                 if (_StreetImpact.z > 0 || _StreetImpact.w > 0)
                 {

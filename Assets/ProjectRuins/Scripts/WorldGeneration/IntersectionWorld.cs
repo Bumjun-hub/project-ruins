@@ -292,9 +292,16 @@ namespace ProjectRuins.WorldGeneration
             if (streetShader)
             {
                 lightMap = new StreetLightMap(views);
+                var grain = Resources.Load<Texture2D>("RuinsSurface");
+                if (!grain) throw new InvalidOperationException("Missing RuinsSurface material data.");
+                void BindStreet(Material material)
+                {
+                    material.SetTexture("_StreetLightMap", lightMap.Map);
+                    material.SetTexture("_SurfaceGrain", grain);
+                }
                 foreach (var material in palette)
-                    if (material.shader == streetShader) material.SetTexture("_StreetLightMap", lightMap.Map);
-                foreach (var paint in vehiclePaints.Values) paint.SetTexture("_StreetLightMap", lightMap.Map);
+                    if (material.shader == streetShader) BindStreet(material);
+                foreach (var paint in vehiclePaints.Values) BindStreet(paint);
             }
             PlantCandidates = plants.Count - trees.Count;
             streetImpacts = new StreetImpactView(generated, sites, views, plants, palette, impactMaterial, meshes);

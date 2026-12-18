@@ -28,6 +28,30 @@ namespace ProjectRuins.Tests
         }
 
         [Test]
+        public void SurfaceGrainRepeatsAtBothTileEdgesAndKeepsLinearChannels()
+        {
+            var map = AssetDatabase.LoadAssetAtPath<Texture2D>(SurfaceGrain.Path);
+            Assert.AreSame(Resources.Load<Texture2D>("RuinsSurface"), map);
+            Assert.IsNotNull(map);
+            Assert.AreEqual(1024, map.width);
+            Assert.AreEqual(map.width, map.height);
+            Assert.AreEqual(11, map.mipmapCount);
+            Assert.AreEqual(TextureWrapMode.Repeat, map.wrapMode);
+            Assert.AreEqual(FilterMode.Trilinear, map.filterMode);
+            Assert.IsFalse(map.isReadable);
+            var settings = (TextureImporter)AssetImporter.GetAtPath(SurfaceGrain.Path);
+            Assert.IsFalse(settings.sRGBTexture);
+            Assert.IsFalse(settings.alphaIsTransparency);
+            Assert.AreEqual(TextureImporterCompression.Uncompressed, settings.textureCompression);
+            for (int i = 0; i <= 128; i++)
+            {
+                float t = i / 128f;
+                Assert.AreEqual(SurfaceGrain.Grain(0,t), SurfaceGrain.Grain(1,t));
+                Assert.AreEqual(SurfaceGrain.Grain(t,0), SurfaceGrain.Grain(t,1));
+            }
+        }
+
+        [Test]
         public void SavedProfileHasRestrainedMorningGrade()
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(IntersectionLighting.ProfilePath);
@@ -93,11 +117,16 @@ namespace ProjectRuins.Tests
             var renderers = sites.Select(x => x.GetComponent<MeshRenderer>()).ToArray();
             var original = renderers.Select(r => r.sharedMaterials).ToArray();
             var map = (Texture2D)original[0][0].GetTexture("_DecayMap");
+            var grain = Resources.Load<Texture2D>("RuinsSurface");
+            Assert.IsNotNull(grain);
             Assert.That(map.GetPixels().All(c => c == Color.clear), Is.True);
             var slots = renderers.Select(r => (int)r.GetComponent<MeshFilter>().sharedMesh.uv2[0].x).ToArray();
             Assert.That(slots.Distinct().Count(), Is.EqualTo(58));
             foreach (var m in original.SelectMany(a => a).Where(m => m.HasProperty("_Finish")))
+            {
                 Assert.That(m.GetTexture("_DecayMap"), Is.SameAs(map));
+                Assert.That(m.GetTexture("_SurfaceGrain"), Is.SameAs(grain), m.name);
+            }
             world.Clock.Seek(50);
             var middle = map.GetPixels();
             Assert.That(middle[0], Is.EqualTo(Color.clear));
@@ -162,6 +191,8 @@ namespace ProjectRuins.Tests
                 var expected = new DecayModel(seed, car.Id, DecayMaterial.PaintedSteel).Evaluate(10);
                 Assert.That(car.State, Is.EqualTo(expected));
                 var map = (Texture2D)car.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_DecayMap");
+                Assert.AreSame(Resources.Load<Texture2D>("RuinsSurface"),
+                    car.GetComponent<MeshRenderer>().sharedMaterial.GetTexture("_SurfaceGrain"));
                 int slot = (int)car.GetComponent<MeshFilter>().sharedMesh.uv2[0].x;
                 Assert.That(map.GetPixel(slot, 0).g, Is.EqualTo((float)expected.Corrosion));
             }
@@ -200,6 +231,12 @@ namespace ProjectRuins.Tests
                     var mesh = road.GetComponent<MeshFilter>().sharedMesh;
                     var vertices = mesh.vertices;
                     var points = mesh.GetIndices(grate).Select(i => vertices[i]).ToArray();
+                    foreach (var name in new[] { "Stripe", "CenterLine" })
+                    {
+                        int index = System.Array.FindIndex(mats, m => m.name == name);
+                        Assert.GreaterOrEqual(index, 0);
+                        Assert.AreEqual(.003f, mesh.GetIndices(index).Max(i => vertices[i].y), .00001f);
+                    }
                     Assert.That(points.All(p => Mathf.Abs(p.z) > 7.715f && Mathf.Abs(p.z) < 8 &&
                         Mathf.Abs(p.x) < 18 && p.y > 0 && p.y < IntersectionPlan.CurbHeight), Is.True);
                     foreach (int side in new[] { -1, 1 })

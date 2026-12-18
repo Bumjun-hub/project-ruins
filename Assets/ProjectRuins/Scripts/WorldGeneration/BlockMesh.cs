@@ -185,6 +185,13 @@ namespace ProjectRuins.WorldGeneration
             for (int i = start; i < vertices.Count; i++) vertices[i] += position;
         }
 
+        // A shallow lift separates paint from asphalt without a raised curb at the crossing.
+        public void RoadMarking(Paint paint, float x, float z, float width, float depth, float yaw = 0)
+        {
+            const float thickness = .003f;
+            Box(paint, x, thickness / 2, z, width, thickness, depth, yaw);
+        }
+
         public void Box(Paint paint, float x, float y, float z, float w, float h, float d,
             float yaw = 0, float tilt = 0)
         {

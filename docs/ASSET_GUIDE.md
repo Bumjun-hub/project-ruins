@@ -4,6 +4,13 @@
 
 Time Lab에서 쓰는 모델은 Unity Cube Primitive다. `Lab Stone`, `Lab Porcelain`, `Lab Graphite`, `Lab Copper`는 프로젝트에서 만든 URP Lit 테스트 머티리얼이다. 테스트 씬 밖에서 제작용 모델로 간주하지 않는다. EP.01의 제작용 시설물은 아래에서 별도 관리한다.
 
+## EP.01 자체 제작 표면 데이터
+
+2026-12-18 [SurfaceGrain.cs](../Assets/ProjectRuins/Scripts/Editor/SurfaceGrain.cs)의 고정 해시와 주기적 셀 거리, 다중 크기 노이즈로 [RuinsSurface.png](../Assets/ProjectRuins/Shaders/Resources/RuinsSurface.png)를 제작했다. 외부 이미지나 생성 서비스를 사용하지 않았다. 프로젝트 영상과 실행 파일에 사용할 수 있다.
+
+- 1024×1024 선형 RGBA 데이터다. R은 아스팔트 골재 높이, G는 시멘트 기공을 포함한 높이, B는 골재 색 편차, A는 표면에 쌓이는 오염의 불균일도를 나타낸다. 알파를 투명도로 처리하지 않는다.
+- Unity에서 **Tools → Project Ruins → Rebuild Surface Grain**을 실행하면 기존 PNG를 덮어쓰고 임포트 설정을 다시 적용한다. 반복, 삼선형 필터, 이방성 4, 밉맵, 무압축, 읽기 비활성 상태를 유지한다. PNG와 메타 파일을 함께 관리한다. 실행 중에는 이미 만들어진 한 장을 공유한다.
+
 ## EP.01 자체 제작 거리 시설물
 
 2026-12-17, PROJECT RUINS에서 [StreetFurniture.cs](../Assets/ProjectRuins/Scripts/Editor/StreetFurniture.cs)로 작성한 v1 형상과 프로젝트의 Street Surface 재질을 사용한다. 외부 모델·텍스처·로고를 사용하지 않았다. 정류장 아이콘과 노선도는 프로젝트용 도형이다. 실행 파일·촬영 영상 사용 근거는 [등록 카드](../Assets/ProjectRuins/Editor/Records)에 기록한다.
