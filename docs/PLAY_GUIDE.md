@@ -2,11 +2,11 @@
 
 [프로젝트 소개](../README.md) · [시각 비교 구도](VISUAL_GUIDE.md) · [검증 기록](TEST_PLAN.md)
 
-최신 소스는 Unity Editor에서 확인한다. 아래 Windows 실행 방법은 별도로 만든 Phase 13 패키지 기준이다. 저장소에는 실행 파일과 녹화 영상을 포함하지 않는다. 차량 FBX는 Git LFS로 관리한다.
+[Windows 데모](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.1.0)는 Unity 설치 없이 실행할 수 있다. 소스에서 직접 실행할 때는 Git LFS로 차량 FBX를 먼저 받는다.
 
 ## EP.01 — The Last Intersection
 
-**Phase 13 Windows 패키지가 있다면** `ProjectRuins-EP01-Windows-x64.zip`의 압축을 모두 풀고 `ProjectRuins.exe`를 실행한다. 0년에서 **10× → 재생**을 누르거나 **타임랩스 → 거리 진입 → 30초 → 미리보기**를 선택한다. [조작 안내](EP01-Windows.txt)와 [최종 영상 촬영표](EP01_RELEASE.md)를 참고한다.
+**Windows에서 실행하려면** `ProjectRuins-EP01-Windows-x64.zip`의 압축을 모두 풀고 `ProjectRuins.exe`를 실행한다. 0년에서 **10× → 재생**을 누르거나 **타임랩스 → 거리 진입 → 30초 → 미리보기**를 선택한다. [조작 안내](EP01-Windows.txt)와 [최종 영상 촬영표](EP01_RELEASE.md)를 참고한다.
 
 [내부 QA용 Windows 빌드](PERFORMANCE.md)를 만들었다면 `Builds/QA/ProjectRuinsQA.exe`를 인자 없이 실행해 직접 플레이할 수 있다. 실행 파일과 같은 폴더의 데이터와 DLL을 함께 유지한다. 자동 측정은 `-ruinsBenchmark`를 붙여 실행한다.
 
