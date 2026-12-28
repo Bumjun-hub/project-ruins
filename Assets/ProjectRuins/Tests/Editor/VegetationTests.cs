@@ -237,6 +237,17 @@ namespace ProjectRuins.Tests
             world.Clock.Seek(0);
             Check();
             Assert.Zero(world.PlantBatches);
+            // Force a real zero-climate cache entry, then revisit both growth and collapse in reverse.
+            foreach (var weather in new[] { default(DecayEnvironment), Wet, Dry, Wet, Normal })
+            {
+                world.SetClimate(weather);
+                double fall = world.PilotShop.Structure.CollapseYear;
+                foreach (double year in new[] { 1000, fall + 12, fall + 3, 25.5, 0 })
+                {
+                    world.Clock.Seek(year);
+                    Check();
+                }
+            }
             world.SetClimate(Normal);
             world.Clock.Seek(world.PilotShop.Structure.CollapseYear + 2);
             Check();

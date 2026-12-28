@@ -6,6 +6,7 @@ namespace ProjectRuins.Simulation
     // Artistic response to the first and last floor impacts, sampled in world years.
     public readonly struct StreetHit
     {
+        public const double SwayDuration = 2;
         public readonly float X, Z, Strength;
         public readonly double Arrival, Last;
 
@@ -24,8 +25,8 @@ namespace ProjectRuins.Simulation
             if (elapsed <= Arrival || Strength == 0) return default;
             double age = elapsed - Arrival;
             double tail = elapsed - Last;
-            static double Wave(double t) => t <= 0 || t >= 2 ? 0 :
-                Math.Sin(t * 10.5) * Math.Exp(-1.95 * t) * (1 - t * .5);
+            static double Wave(double t) => t <= 0 || t >= SwayDuration ? 0 :
+                Math.Sin(t * 10.5) * Math.Exp(-1.95 * t) * (1 - t / SwayDuration);
             float sway = (float)(Wave(age) + .78 * Wave(tail)) * Strength;
             float damage = Strength * (float)(.68 * Math.Clamp(age / .32, 0, 1) + .32 * Math.Clamp(tail / .24, 0, 1));
             float dust = Strength * (float)(Math.Min(age * 3, 1) * Math.Clamp(1 - tail / 24, 0, 1));

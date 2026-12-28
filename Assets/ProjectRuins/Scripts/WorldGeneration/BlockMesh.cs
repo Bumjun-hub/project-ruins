@@ -239,9 +239,12 @@ namespace ProjectRuins.WorldGeneration
             Face(center - c, b, a);
         }
 
-        public Mesh Finish(string name, Material[] palette, int slot, out Material[] materials)
+        public Mesh Finish(string name, Material[] palette, int slot, out Material[] materials, Vector3 pivot = default)
         {
+            // Apply the hinge offset once, before the initial GPU upload.
             var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave };
+            if (pivot != Vector3.zero)
+                for (int v = 0; v < vertices.Count; v++) vertices[v] -= pivot;
             mesh.SetVertices(vertices);
             var lookup = new Vector2[vertices.Count];
             System.Array.Fill(lookup, new Vector2(slot, 0));
@@ -274,7 +277,7 @@ namespace ProjectRuins.WorldGeneration
             foreach (var pair in indices)
             {
                 materials[i] = palette[(int)pair.Key];
-                mesh.SetTriangles(pair.Value, i++);
+                mesh.SetTriangles(pair.Value, i++, false);
             }
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();

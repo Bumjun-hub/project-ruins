@@ -11,6 +11,7 @@ namespace ProjectRuins.WorldGeneration
             public StreetImpactPlan Plan;
             public WorldSite Building;
             public double Elapsed;
+            public double FirstSway = double.PositiveInfinity, EndSway = double.NegativeInfinity;
             public MeshRenderer Dust;
             public readonly List<(StreetSpill spill, Transform root)> Chunks = new();
         }
@@ -29,6 +30,7 @@ namespace ProjectRuins.WorldGeneration
         private readonly List<Source> sources = new();
         private readonly List<Receiver> objects = new();
         private readonly List<(Source source, StreetHit hit)>[] plants;
+        public bool PlantsMoving { get; private set; }
         private readonly MaterialPropertyBlock properties = new();
         private static readonly int Impact = Shader.PropertyToID("_StreetImpact");
         private static readonly int Elapsed = Shader.PropertyToID("_Elapsed");
@@ -68,7 +70,10 @@ namespace ProjectRuins.WorldGeneration
                 foreach (var source in sources)
                 {
                     var hit = source.Plan.At(plant.X, plant.Z);
-                    if (hit.Strength > 0) (plants[i] ??= new()).Add((source, hit));
+                    if (hit.Strength <= 0) continue;
+                    (plants[i] ??= new()).Add((source, hit));
+                    source.FirstSway = System.Math.Min(source.FirstSway, hit.Arrival);
+                    source.EndSway = System.Math.Max(source.EndSway, hit.Last + StreetHit.SwayDuration);
                 }
             }
         }
@@ -134,18 +139,20 @@ namespace ProjectRuins.WorldGeneration
             Vector2 sum = default;
             if (plants[index] != null)
                 foreach (var (source, hit) in plants[index])
-                    if (source.Elapsed >= hit.Arrival && source.Elapsed < hit.Last + 2)
+                    if (source.Elapsed >= hit.Arrival && source.Elapsed < hit.Last + StreetHit.SwayDuration)
                         sum += new Vector2(hit.X, hit.Z) * hit.Sample(source.Elapsed).sway;
             return Vector2.ClampMagnitude(sum, 1);
         }
 
         public void Evaluate(double year)
         {
+            PlantsMoving = false;
             foreach (var source in sources)
             {
                 double time = year - source.Building.Structure.CollapseYear;
                 double previous = source.Elapsed;
                 source.Elapsed = time;
+                PlantsMoving |= time >= source.FirstSway && time < source.EndSway;
                 if (source.Dust)
                 {
                     source.Dust.enabled = time >= 0 && time < CollapseSequence.Duration;

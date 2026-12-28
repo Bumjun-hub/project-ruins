@@ -90,15 +90,8 @@ namespace ProjectRuins.WorldGeneration
             {
                 var child = new GameObject(name) { hideFlags = HideFlags.DontSave };
                 child.transform.SetParent(parent.transform, false);
-                var mesh = part.Finish(name, palette, slot, out var mats);
+                var mesh = part.Finish(name, palette, slot, out var mats, pivot);
                 owned.Add(mesh);
-                if (pivot != Vector3.zero)
-                {
-                    var vertices = mesh.vertices;
-                    for (int i = 0; i < vertices.Length; i++) vertices[i] -= pivot;
-                    mesh.vertices = vertices;
-                    mesh.RecalculateBounds();
-                }
                 child.AddComponent<MeshFilter>().sharedMesh = mesh;
                 child.AddComponent<MeshRenderer>().sharedMaterials = mats;
                 return child.transform;
@@ -213,6 +206,7 @@ namespace ProjectRuins.WorldGeneration
                 }
             }
             walls.Clear();
+            System.Array.Clear(roof, 0, roof.Length);
             if (impactMaterial)
             {
                 var go = new GameObject("Slab impacts") { hideFlags = HideFlags.DontSave };

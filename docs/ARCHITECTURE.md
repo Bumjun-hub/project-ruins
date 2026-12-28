@@ -206,3 +206,9 @@ Blender 버전이나 물리 설정을 바꾸면 계산 결과가 달라질 수 �
 - [StreetSound](../Assets/ProjectRuins/Scripts/Simulation/StreetSound.cs)는 외부 음원 없이 바람과 빗소리, 균열, 저음 충격과 흩어지는 잔해 소리를 합성한다. Seed로 고정한 잡음과 필터, 감쇠를 사용한다. 30fps에서 프레임마다 좌우 각 1,600개 샘플을 배정한다. 전체 48kHz 스테레오 버퍼를 시작할 때 한 번 만들며 10초당 약 3.66MiB다. 미리보기에서는 AudioClip도 생성한다.
 - [FilmEffects](../Assets/ProjectRuins/Scripts/Camera/FilmEffects.cs)는 각 프레임의 원래 자세에 감쇠 진동을 더한다. 상하 5.4cm, 피치 0.49°, 롤 0.31° 이내다. 구도 고정은 진동을 무시한다. 별도 URP Volume에서 분진이 올라올 때 노출과 대비, 채도를 낮추고 따뜻한 색을 더한다. 기존 ACES와 공유 프로필은 유지한다. 미리보기는 AudioSource를 사용하며 출력 시각과 세 프레임 넘게 어긋나면 재생 위치를 맞춘다. 종료·중단 시 임시 오브젝트를 해제하고 원래 화각과 뷰포트를 복원한다.
 - [IntersectionMovie](../Assets/ProjectRuins/Scripts/Editor/IntersectionMovie.cs)는 렌더링 속도와 무관하게 화면 한 장과 같은 번호의 오디오 구간을 MediaEncoder로 전달한다. 소리를 끄면 오디오 트랙을 만들지 않는다. [EpisodeMedia](../Assets/ProjectRuins/Scripts/Editor/EpisodeMedia.cs)의 가로·세로 편집본에도 동일한 방식으로 연출을 적용한다. `frames.csv`의 effects 비트는 진동 1, 소리 2, 색 보정 4, 세로 8이다. `cues.csv`의 firstSample은 채널별 0부터 시작하는 샘플 번호다.
+
+## Phase 22 재생 비용과 메시 수명
+
+- [Plant.GrowthCurve](../Assets/ProjectRuins/Scripts/Simulation/VegetationPlan.cs)는 식물의 위치와 서식 조건, 기후로 정해지는 생장 속도·적합도와 폐허 전환 연도를 보관한다. [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs)는 월드 생성 후 처음 평가할 때와 기후가 바뀔 때만 이 값을 계산한다. 생장량은 절대 연도로 다시 계산한다. 네 기후 값이 모두 0인 경우도 최초 평가와 구분한다.
+- [StreetImpactView](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetImpactView.cs)는 건물별로 식물에 충격이 처음 도달하는 시점과 마지막 진동이 끝나는 시점을 기록한다. 모든 건물이 이 구간 밖에 있으면 식물별 충격 탐색을 건너뛴다. 앞뒤로 이동할 때 이전 프레임의 흔들림이 남지 않도록 기울기는 여전히 계산한다.
+- [BlockMesh](../Assets/ProjectRuins/Scripts/WorldGeneration/BlockMesh.cs)는 파편 회전 중심을 정점 목록에 먼저 반영하고 서브메시를 모두 등록한 뒤 경계를 한 번 계산한다. 파손 유리 복제와 UV 설정이 끝나면 플레이어에서 렌더링 전용 메시의 CPU 복사본을 해제한다. 건물 8동의 손상 단계별 MeshCollider에 필요한 메시는 남긴다. Editor에서는 형상 검사용 정점과 인덱스에 접근할 수 있다.

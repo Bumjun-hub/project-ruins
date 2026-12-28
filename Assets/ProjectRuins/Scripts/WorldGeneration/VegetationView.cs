@@ -12,7 +12,9 @@ namespace ProjectRuins.WorldGeneration
         private static readonly Unity.Profiling.ProfilerMarker RenderMarker = new("Ruins.Instances");
         private const int BatchSize = 256;
         private readonly Transform root;
-        private readonly List<Plant> plants;
+        private readonly Plant[] plants;
+        private readonly Plant.GrowthCurve[] curves;
+        private DecayEnvironment? previousClimate;
         private readonly StreetImpactView impacts;
         private readonly Dictionary<string, Transform> streetTrees;
         private readonly Dictionary<string, WorldSite> buildings;
@@ -45,7 +47,8 @@ namespace ProjectRuins.WorldGeneration
         {
             this.root = root;
             this.buildings = buildings;
-            this.plants = plants;
+            this.plants = plants.ToArray();
+            curves = new Plant.GrowthCurve[plants.Count];
             this.impacts = impacts;
             streetTrees = trees;
             instances = new Matrix4x4[plants.Count];
@@ -66,25 +69,30 @@ namespace ProjectRuins.WorldGeneration
         public void Evaluate(double year, DecayEnvironment climate)
         {
             using var scope = GrowthMarker.Auto();
+            if (!previousClimate.HasValue || !previousClimate.Value.Equals(climate))
+            {
+                for (int i = 0; i < plants.Length; i++) curves[i] = plants[i].ForClimate(climate);
+                previousClimate = climate;
+            }
             int previous = count;
             count = Weeds = Vines = Saplings = 0;
-            for (int i = 0; i < plants.Count; i++)
+            for (int i = 0; i < plants.Length; i++)
             {
-                var plant = plants[i];
+                ref readonly var plant = ref plants[i];
+                float growth = curves[i].Sample(year);
+                if (growth <= .002f && plant.Kind != PlantKind.StreetTree) continue;
                 if (plant.Kind == PlantKind.Vine)
                 {
                     var stage = buildings[plant.SupportId].Stage;
                     if (stage == DamageStage.Ruins || stage == DamageStage.PartialCollapse && plant.LostOnCollapse)
                         continue;
                 }
-                float growth = plant.Growth(year, climate);
                 if (plant.Kind == PlantKind.StreetTree)
                 {
                     float width = 1 + growth * plant.Width;
                     streetTrees[plant.Id].localScale = new Vector3(width, 1 + growth * plant.Height, width);
                     continue;
                 }
-                if (growth <= .002f) continue;
                 switch (plant.Kind)
                 {
                     case PlantKind.Weed: Weeds++; break;
@@ -105,7 +113,9 @@ namespace ProjectRuins.WorldGeneration
                     dirty = true;
                 }
                 // Always sample the current impact, even when the plant is fully grown.
-                var sway = impacts.Sway(i) * height * (plant.Kind == PlantKind.Sapling ? .42f : .82f);
+                var sway = impacts.PlantsMoving
+                    ? impacts.Sway(i) * height * (plant.Kind == PlantKind.Sapling ? .42f : .82f)
+                    : Vector2.zero;
                 float x = growth * plant.LeanX + sway.x, z = growth * plant.LeanZ + sway.y;
                 if (matrix.m01 != x || matrix.m21 != z) dirty = true;
                 matrix.m01 = x;

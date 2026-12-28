@@ -44,7 +44,7 @@ namespace ProjectRuins.WorldGeneration
                 if (tree) StreetTree.Build(builder, Placement.Variant, distant: true);
                 else StreetGeometry.Building(builder, Placement, (DamageStage)i, distant: true);
                 var mesh = builder.Finish(Id + "/LOD1/" + (DamageStage)i, palette, slot, out var materials);
-                if (tree) mesh.UploadMeshData(true);
+                mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 distantStages[i] = (mesh, materials);
             }
@@ -110,6 +110,11 @@ namespace ProjectRuins.WorldGeneration
         internal void SetClimate(DecayEnvironment climate)
         {
             if (Structure != null) Structure = Structure.ForClimate(climate);
+        }
+
+        internal void KeepColliderMeshes(System.Collections.Generic.HashSet<Mesh> keep)
+        {
+            foreach (var stage in stages) keep.Add(stage.mesh);
         }
 
         private void ApplyStructure(double year)

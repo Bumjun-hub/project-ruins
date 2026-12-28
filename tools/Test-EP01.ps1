@@ -13,6 +13,25 @@ $clean = Join-Path $root 'Builds/EP01 Play'
 if (Test-Path -LiteralPath $clean) { $clean = Join-Path $root "Builds/Check $run" }
 if (Test-Path -LiteralPath $clean) { throw 'Expected an empty destination' }
 [IO.Compression.ZipFile]::ExtractToDirectory($archive, $clean)
+$zip = [IO.Compression.ZipFile]::OpenRead($archive)
+try {
+    foreach ($entry in $zip.Entries) {
+        $file = Join-Path $clean $entry.FullName
+        if ($entry.FullName -notlike 'ProjectRuins-EP01-Windows-x64/*' -or
+            $entry.Name -match '\.(pdb|mdb|log)$' -or $entry.FullName -match 'BackUpThisFolder_ButDontShipItWithYourGame') {
+            throw "Unexpected package entry: $($entry.FullName)"
+        }
+        $stream = $entry.Open()
+        try { $source = (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash }
+        finally { $stream.Dispose() }
+        if ($source -ne (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash) {
+            throw "Extracted file differs from archive: $file"
+        }
+    }
+    Write-Output "Verified $($zip.Entries.Count) extracted files."
+} finally {
+    $zip.Dispose()
+}
 $folder = Join-Path $clean 'ProjectRuins-EP01-Windows-x64'
 $exe = Join-Path $folder 'ProjectRuins.exe'
 $logs = New-Item -ItemType Directory -Path (Join-Path $root 'Logs') -Force
@@ -25,7 +44,7 @@ foreach ($attempt in 1,2) {
     $lines = Get-Content -LiteralPath $log
     $result = $lines -match '^\[EP01\] '
     $result
-    if ($player.ExitCode -ne 0 -or !($result -match '^\[EP01\] PASS ') -or
+    if ($player.ExitCode -ne 0 -or !($result -match '^\[EP01\] PASS .*stereo portrait restore$') -or
         ($lines -match 'Exception:|Shader error|MissingReference|Missing or invalid EP01/')) {
         throw "Player check $attempt failed. See $log"
     }

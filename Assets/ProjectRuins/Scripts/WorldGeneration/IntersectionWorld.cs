@@ -306,6 +306,15 @@ namespace ProjectRuins.WorldGeneration
             }
             PlantCandidates = plants.Count - trees.Count;
             streetImpacts = new StreetImpactView(generated, sites, views, plants, palette, impactMaterial, meshes);
+            // Glass copies, pivot changes and UV assignments must finish before discarding CPU data.
+            // Editor geometry inspection still needs access to vertices and submesh indices.
+            if (!Application.isEditor)
+            {
+                var collisionMeshes = new HashSet<Mesh>();
+                foreach (var building in buildings.Values) building.KeepColliderMeshes(collisionMeshes);
+                foreach (var mesh in meshes)
+                    if (mesh.isReadable && !collisionMeshes.Contains(mesh)) mesh.UploadMeshData(true);
+            }
             vegetation = new VegetationView(transform, plants, trees, buildings, streetImpacts);
             regionMatrix = Matrix4x4.identity;
             if (transform.worldToLocalMatrix != regionMatrix) ApplySpace();

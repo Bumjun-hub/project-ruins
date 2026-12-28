@@ -42,17 +42,37 @@ namespace ProjectRuins.Simulation
             this.moistureNeed = moistureNeed;
         }
 
-        // Each candidate keeps its anchor. Water limits establishment and mature size separately.
-        public float Growth(double year, DecayEnvironment climate)
+        // A climate edit changes the curve. Seeking only changes its sample time.
+        public readonly struct GrowthCurve
         {
-            if (double.IsNaN(year) || double.IsInfinity(year))
-                throw new ArgumentOutOfRangeException(nameof(year));
-            double age = Math.Clamp(year, SimulationClock.MinYear, SimulationClock.MaxYear);
-            if (InRubble)
+            private readonly double start, speed, suitability;
+            private readonly float arrival, duration;
+
+            internal GrowthCurve(double start, double speed, double suitability, float arrival, float duration)
             {
-                age -= StructurePlan.Milestones(structure, climate).ruin;
-                if (age <= 0) return 0;
+                this.start = start;
+                this.speed = speed;
+                this.suitability = suitability;
+                this.arrival = arrival;
+                this.duration = duration;
             }
+
+            public float Sample(double year)
+            {
+                if (!double.IsFinite(year)) throw new ArgumentOutOfRangeException(nameof(year));
+                double age = Math.Clamp(year, SimulationClock.MinYear, SimulationClock.MaxYear) - start;
+                if (age <= 0 || suitability == 0) return 0;
+                double t = Math.Clamp((age * speed - arrival) / duration, 0, 1);
+                return (float)(suitability * t * (2 - t));
+            }
+        }
+
+        public float Growth(double year, DecayEnvironment climate) => ForClimate(climate).Sample(year);
+
+        // Each candidate keeps its anchor. Water limits establishment and mature size separately.
+        public GrowthCurve ForClimate(DecayEnvironment climate)
+        {
+            double start = InRubble ? StructurePlan.Milestones(structure, climate).ruin : 0;
             double water = Math.Clamp(climate.Humidity * .4 + climate.Rain * .6 +
                 (Habitat.Retention - .4) * .29, 0, 1);
             double speed = (.34 + 1.32 * water) * (1 - .75 * Math.Abs(climate.Heat - .5))
@@ -64,9 +84,7 @@ namespace ProjectRuins.Simulation
                 speed *= suitability;
                 suitability = 1;
             }
-            double elapsed = age * speed - arrival;
-            double t = Math.Clamp(elapsed / duration, 0, 1);
-            return (float)(suitability * t * (2 - t));
+            return new GrowthCurve(start, speed, suitability, arrival, duration);
         }
     }
 
