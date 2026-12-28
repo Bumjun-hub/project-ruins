@@ -52,7 +52,7 @@ namespace ProjectRuins.Simulation
 
     public sealed class StreetImpactPlan
     {
-        public const int Version = 1;
+        public const int Version = 2;
         private readonly List<(float x, float z, float nx, float nz, float height, int count,
             double first, double last, int variant)> edges = new();
         private readonly List<StreetSpill> spills = new();
@@ -79,9 +79,8 @@ namespace ProjectRuins.Simulation
                 for (int row = 0; row < rows; row++)
                 {
                     if (distance > 0 && row != 0 && row != rows - 1) continue;
-                    double delay = CollapseSequence.Delay(site, bay, row);
-                    double start = new CollapseSequence.Fall(distance, 0, count, delay).Impact;
-                    double end = new CollapseSequence.Fall(distance, count - 1, count, delay).Impact;
+                    double start = CollapseSequence.ForCell(site, bay, row, first).Impact;
+                    double end = CollapseSequence.ForCell(site, bay, row, site.Floors - 1).Impact;
                     int variant = CollapseSequence.CellVariant(site, bay, row, first);
                     void Edge(float x, float z, float nx, float nz)
                     {

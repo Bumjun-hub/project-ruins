@@ -159,3 +159,23 @@ EP.01~07의 지역 데이터는 독립 실행과 EP.08 통합 실행에서 공�
 | Structural 확장 | 제작 모델 교체 후 손상 단계별 메시와 콜라이더를 검수한다. |
 
 새로운 공통 설정이 필요하면 ScriptableObject로 편집하고 계산 코드에는 필요한 데이터만 전달한다. 모델 등록, 프리팹 생성과 검증은 Editor에 둔다.
+
+## Phase 17 동쪽 상가의 물리 기반 붕괴
+
+[Blender 제작 스크립트](../tools/Bake-ShopCollapse.py)는 한 구획을 가로 2.92m, 깊이 3.12m, 두께 24cm인 강체 바닥판과 모서리 지지점 네 곳으로 단순화한다. 층 간격은 3.2m다. 바닥판 1~4장에 각각 지지 해제 순서 두 가지를 적용한다. 8개 조합의 판 20장에 직접 낙하 키를 넣지 않는다. Blender가 중력과 판 사이 접촉을 계산한다. 지지점은 자기 층에만 작용하고 해제 시 모든 판의 경로를 벗어난다.
+
+- 60Hz에서 한 프레임당 12회 세부 계산을 한다. 판의 낮은 모서리와 예상 바닥 높이의 차이, 수직 속도 변화를 함께 사용해 첫 접촉 프레임을 추정한다. 판 중심이 쌓인 높이에서 18mm 이내로 접근하면 다음 30Hz 표본에서 잔해로 전환한다. 첫 충격과 안착 순서를 따로 검사해 아래 판이 흔들리는 동안에도 윗판이 닿을 수 있다.
+- [저장한 표본](../Assets/ProjectRuins/Scripts/Simulation/ShopMotionData.cs)에는 상대 낙하량, 수평 이동 두 축과 쿼터니언의 벡터 성분이 들어 있다. [ShopMotion](../Assets/ProjectRuins/Scripts/Simulation/ShopMotion.cs)은 표본 사이를 보간해 건물 좌표로 변환한다. 기울기와 좌우 반전은 함께 변환한다.
+- [CollapseSequence](../Assets/ProjectRuins/Scripts/Simulation/CollapseSequence.cs) v4의 `ForCell`은 동쪽 상가에서 같은 수직 구획에 같은 표본 세트와 시간 배율을 적용한다. Seed가 붕괴 방향·시작 행·지연·지지 해제 패턴과 깊이 반전을 정한다. 연출 길이는 8년이다. 초기 높이와 잔해 높이에 맞게 낙하 거리를 보정하며, 현재 연도에서 붕괴 시작 연도를 뺀 값만으로 자세를 재계산한다.
+- [StreetImpactPlan](../Assets/ProjectRuins/Scripts/Simulation/StreetImpactPlan.cs) v2는 각 층의 첫 충격 시점을 거리 반응에 사용한다. 첫 분진은 기울어진 판의 낮은 모서리에서 시작한다. 유리 반사 높이는 가운데 행의 지붕 변위를 따른다. 화면 속 기둥·보·벽은 기존 구획과 회전축에 연결된다. 나머지 일곱 동은 기존 수식과 충격 시간을 유지한다.
+- 한 구획 안의 수직 충돌을 재사용하는 창작 연출이다. 건물 전체의 하중 분포, 옆 구획과의 충돌, 기둥의 실제 파단은 계산하지 않는다. 움직이는 판은 실시간 물리 콜라이더를 추가하지 않는다.
+
+### 동작 표본 다시 만들기
+
+프로젝트 루트에서 Blender 5.2.2 LTS 배치 모드로 실행한다. 아래 명령은 생성 코드만 갱신한다. 플레이하거나 Unity에서 빌드할 때는 Blender가 필요 없다.
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --background --factory-startup -noaudio --python-exit-code 1 --python tools/Bake-ShopCollapse.py -- Assets/ProjectRuins/Scripts/Simulation/ShopMotionData.cs
+```
+
+Blender 버전이나 물리 설정을 바꾸면 계산 결과가 달라질 수 있다. 표본이 달라지면 `CollapseTests`와 [왕복 화면 비교](TEST_PLAN.md)를 다시 실행한다.

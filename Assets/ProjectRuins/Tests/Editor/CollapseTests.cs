@@ -50,6 +50,78 @@ namespace ProjectRuins.Tests
         }
 
         [Test]
+        public void BakedStacksPreserveOrderedContactsAndRestoreEveryPose()
+        {
+            var profiles = new System.Collections.Generic.HashSet<(int, int)>();
+            var directions = new System.Collections.Generic.HashSet<int>();
+            for (int seed = 1700; seed < 1750; seed++)
+            {
+                var site = IntersectionPlan.Generate(seed).Single(s => s.Id == CollapseSequence.Pilot);
+                int side = (site.Variant & 1) == 0 ? -1 : 1;
+                directions.Add(side);
+                for (int bay = 0; bay < StructurePlan.Bays(site); bay++)
+                for (int row = 0; row < CollapseSequence.Rows(site); row++)
+                {
+                    int first = StructurePlan.RemainingFloors(site, bay);
+                    double release = 0, strike = 0, rest = 0;
+                    for (int floor = first; floor < site.Floors; floor++)
+                    {
+                        int variant = CollapseSequence.CellVariant(site, bay, row, first);
+                        int height = site.Floors - first;
+                        var fall = CollapseSequence.ForCell(site, bay, row, floor);
+                        Assert.IsTrue(fall.Baked);
+                        Assert.Greater(fall.Release, release);
+                        Assert.Greater(fall.Impact, Math.Max(strike, fall.Release));
+                        Assert.Greater(fall.Settled, Math.Max(rest, fall.Impact));
+                        Assert.Less(fall.Settled + .36, CollapseSequence.Duration);
+                        release = fall.Release;
+                        strike = fall.Impact;
+                        rest = fall.Settled;
+                        Assert.AreEqual(0, fall.Displacement(release));
+                        Assert.AreEqual(1, fall.Displacement(rest));
+                        Assert.Less(fall.Displacement(strike), 1);
+                        if (floor != first || !profiles.Add((height, variant & 1))) continue;
+                        var hit = fall.SamplePlate(strike);
+                        Assert.Less(hit.Qz * side, -.02f);
+                        var frames = Enumerable.Range(0, 241).Select(i => fall.SamplePlate(i / 30d)).ToArray();
+                        for (int i = 240; i >= 0; i--)
+                        {
+                            var p = fall.SamplePlate(i / 30d);
+                            Assert.AreEqual(frames[i], p);
+                            Assert.That(p.Drop, Is.InRange(0f, 1f));
+                            Assert.AreEqual(1, p.Qx*p.Qx + p.Qy*p.Qy + p.Qz*p.Qz + p.Qw*p.Qw, .00001f);
+                        }
+                    }
+                }
+            }
+            Assert.AreEqual(8, profiles.Count);
+            Assert.AreEqual(2, directions.Count);
+        }
+
+        [Test]
+        public void BakedPoseRejectsInvalidInputsAndLeavesOtherSitesAnalytic()
+        {
+            var sites = IntersectionPlan.Generate(1716);
+            var shop = sites.Single(s => s.Id == CollapseSequence.Pilot);
+            var fall = CollapseSequence.ForCell(shop, 0, 0, 1);
+            Assert.Throws<ArgumentOutOfRangeException>(() => fall.SamplePlate(double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => fall.SamplePlate(double.PositiveInfinity));
+            Assert.Throws<ArgumentOutOfRangeException>(() => CollapseSequence.ForCell(shop, 0, 0, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => CollapseSequence.ForCell(shop, 0, 5, 1));
+            foreach (var site in sites.Where(s => s.Floors > 0 && s.Id != shop.Id))
+            {
+                int bay = (site.Variant & 1) == 0 ? 0 : StructurePlan.Bays(site) - 1;
+                var expected = new CollapseSequence.Fall(0, 0, site.Floors - 1, CollapseSequence.Delay(site, bay, 0));
+                var actual = CollapseSequence.ForCell(site, bay, 0, 1);
+                Assert.False(actual.Baked);
+                Assert.AreEqual(expected.Release, actual.Release);
+                Assert.AreEqual(expected.Impact, actual.Settled);
+                Assert.AreEqual(expected.Displacement(2), actual.Displacement(2));
+                Assert.Throws<InvalidOperationException>(() => actual.SamplePlate(2));
+            }
+        }
+
+        [Test]
         public void ImpactShaderIsAvailableToThePlayer()
         {
             var shader = Resources.Load<Shader>("RuinsImpact");
@@ -64,15 +136,15 @@ namespace ProjectRuins.Tests
             for (int row = 0; row < CollapseSequence.Rows(site); row++)
             {
                 int count = site.Floors - StructurePlan.RemainingFloors(site, bay);
-                int distance = (site.Variant & 1) == 0 ? bay : StructurePlan.Bays(site) - 1 - bay;
-                double delay = CollapseSequence.Delay(site, bay, row);
                 int last = -1;
                 for (int level = 0; level < count; level++)
                 {
+                    var fall = CollapseSequence.ForCell(site, bay, row, site.Floors - count + level);
                     int frame = Enumerable.Range(0, 301).First(i =>
-                        CollapseSequence.Progress(i / 300d * CollapseSequence.Duration - delay, distance, level, count) == 1);
+                        i / 300d * CollapseSequence.Duration >= fall.Settled);
                     Assert.Greater(frame, last);
                     Assert.Less(frame, 300);
+                    Assert.AreEqual(1, fall.Displacement(fall.Settled));
                     last = frame;
                 }
             }
@@ -225,15 +297,28 @@ namespace ProjectRuins.Tests
                 Assert.IsTrue(events.Count > 0 && events.All(e => e.x > 0 && e.x < CollapseSequence.Duration
                     && e.y > 0 && e.z > 0));
                 var outerBay = (site.Variant & 1) == 0 ? 0 : bays - 1;
-                var fall = new CollapseSequence.Fall(0, 0, site.Floors - 1, CollapseSequence.Delay(site, outerBay, 0));
+                var fall = CollapseSequence.ForCell(site, outerBay, 0, 1);
                 var firstLanding = piles.Find($"Bay {outerBay} - Row 0 - Floor 2");
                 var rest = firstLanding.localPosition;
                 Seek(fall.Impact - .01);
                 Assert.IsFalse(firstLanding.gameObject.activeInHierarchy);
-                Seek(fall.Impact + .12);
+                if (site.Id == CollapseSequence.Pilot)
+                {
+                    Seek((fall.Impact + fall.Settled) / 2);
+                    var plate = group.Find($"Bay {outerBay} - Row 0 - Floor 2");
+                    var sample = fall.SamplePlate((fall.Impact + fall.Settled) / 2);
+                    Assert.IsTrue(plate.gameObject.activeInHierarchy);
+                    Assert.IsFalse(firstLanding.gameObject.activeSelf);
+                    Assert.AreEqual(rest.x + sample.X, plate.localPosition.x, .0001f);
+                    Assert.AreEqual(rest.z + sample.Z, plate.localPosition.z, .0001f);
+                    var tilt = new Quaternion(sample.Qx, sample.Qy, sample.Qz, sample.Qw);
+                    Assert.Greater(Mathf.Abs(Quaternion.Dot(tilt, plate.localRotation)), .99999f);
+                    Assert.That(events.Any(e => Mathf.Abs(e.x - (float)fall.Impact) < .0001f), Is.True);
+                }
+                Seek(fall.Settled + .12);
                 Assert.IsTrue(firstLanding.gameObject.activeInHierarchy);
                 Assert.Greater(firstLanding.localPosition.y, rest.y);
-                Seek(fall.Impact + .4);
+                Seek(fall.Settled + .4);
                 Assert.AreEqual(rest, firstLanding.localPosition);
                 Seek(2);
                 impact.GetPropertyBlock(props);

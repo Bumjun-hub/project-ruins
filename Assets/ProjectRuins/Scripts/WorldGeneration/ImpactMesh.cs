@@ -22,14 +22,14 @@ namespace ProjectRuins.WorldGeneration
         public void Add(CollapseSequence.Fall fall, Vector3 edge, Vector3 contact, Vector3 outward,
             int variant, int level)
         {
-            Burst((float)fall.Release, (float)fall.Impact, edge, contact, outward, variant, level, false);
+            Burst((float)fall.Release, (float)fall.Impact, edge, contact, outward, variant, level, false, fall.Baked);
         }
 
         public void Ground(float time, Vector3 point, Vector3 direction, int variant) =>
             Burst(time, time, point, point, direction, variant, 0, true);
 
         private void Burst(float release, float impact, Vector3 edge, Vector3 contact, Vector3 outward,
-            int variant, int level, bool ground)
+            int variant, int level, bool ground, bool baked = false)
         {
             state = (uint)variant;
             Vector3 along = Vector3.Cross(Vector3.up, outward);
@@ -40,6 +40,11 @@ namespace ProjectRuins.WorldGeneration
                 float start = (seam ? release : impact) + (Random() - (ground ? 0 : .45f)) * .23f;
                 float strength = seam ? .49f : .75f + .055f * level + .36f * Random();
                 Vector3 centre = (seam ? edge : contact) + along * (Random() - .5f) * 2.2f;
+                if (baked && !seam)
+                {
+                    start = i == 2 ? impact : Mathf.Max(impact, start);
+                    if (i == 2) centre = contact;
+                }
                 Vector3 drift = outward * (.7f + Random() * 3.1f) + along * (Random() - .5f) * 4.7f;
                 if (ground) strength *= .91f;
                 bool spilling = !ground && !seam && i % 3 == 0;

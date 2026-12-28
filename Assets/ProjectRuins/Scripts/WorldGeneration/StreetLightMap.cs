@@ -22,7 +22,7 @@ namespace ProjectRuins.WorldGeneration
             private readonly float full, drop;
             private readonly CollapseSequence.Fall fall;
 
-            public Roof(WorldSite building, int column, int bay, int bays)
+            public Roof(WorldSite building, int column, int bay)
             {
                 Building = building;
                 Pixel = (2 + bay) * Columns + column;
@@ -31,9 +31,8 @@ namespace ProjectRuins.WorldGeneration
                 int lost = site.Floors - StructurePlan.RemainingFloors(site, bay);
                 drop = lost * 3.2f;
                 // Approximate a whole bay with its middle row's top plate.
-                int distance = (site.Variant & 1) == 0 ? bay : bays - 1 - bay;
-                fall = lost == 0 ? default : new CollapseSequence.Fall(distance, lost - 1, lost,
-                    CollapseSequence.Delay(site, bay, CollapseSequence.Rows(site) / 2));
+                fall = lost == 0 ? default : CollapseSequence.ForCell(site, bay,
+                    CollapseSequence.Rows(site) / 2, site.Floors - 1);
             }
 
             public float Height(double year)
@@ -59,7 +58,7 @@ namespace ProjectRuins.WorldGeneration
                 var axis = Quaternion.Euler(0, site.Turn * 90, 0) * Vector3.right;
                 pixels[Columns + column] = new Color(axis.x, axis.z, bays / (site.Width - 1.4f), bays);
                 for (int bay = 0; bay < bays; bay++)
-                    samples.Add(new Roof(building, column, bay, bays));
+                    samples.Add(new Roof(building, column, bay));
                 column++;
             }
             roofs = samples.ToArray();

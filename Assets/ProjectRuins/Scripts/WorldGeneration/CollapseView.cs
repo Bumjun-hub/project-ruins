@@ -103,8 +103,7 @@ namespace ProjectRuins.WorldGeneration
                     var cell = new Cell
                     {
                         Below = floor == first ? null : previous,
-                        Fall = new CollapseSequence.Fall(distance, floor - first, site.Floors - first,
-                            CollapseSequence.Delay(site, bay, row)),
+                        Fall = CollapseSequence.ForCell(site, bay, row, floor),
                         Layer = CollapseSequence.LayerHeight(site, bay, row),
                         Side = left ? -1 : 1, End = row == 0 ? -1 : 1,
                         Twist = (variant % 21 - 10) * .1f,
@@ -154,6 +153,15 @@ namespace ProjectRuins.WorldGeneration
                     if (cell.EndWall) normal = (normal + Vector3.forward * cell.End).normalized;
                     var edge = cell.Pivot + normal * (width * .48f);
                     var contact = cell.Rest + normal * (width * .45f) + Vector3.up * cell.Layer;
+                    if (framed)
+                    {
+                        var (position, rotation) = PlateAt(cell, cell.Fall.Impact);
+                        // Use the downhill corner at first touch, not the centre of the final pile.
+                        var up = Quaternion.Inverse(rotation) * Vector3.up;
+                        var corner = new Vector3(-Mathf.Sign(up.x) * width * .5f, top ? -.21f : 0,
+                            -Mathf.Sign(up.z) * length * .5f);
+                        contact = position + rotation * corner;
+                    }
                     bursts.Add(cell.Fall, edge, contact, normal, variant, level);
                     cells.Add(cell);
                     previous = cell;
@@ -193,7 +201,7 @@ namespace ProjectRuins.WorldGeneration
             if (!partial) return;
             foreach (var cell in cells)
             {
-                bool landed = elapsed >= cell.Fall.Impact;
+                bool landed = elapsed >= cell.Fall.Settled;
                 Show(cell.Debris, landed);
                 Show(cell.Slab, !landed);
                 Show(cell.SideWall, !landed);
@@ -202,27 +210,38 @@ namespace ProjectRuins.WorldGeneration
                 if (landed)
                 {
                     // A short kick, then settle. Never lift the entire rubble pile together.
-                    float phase = Mathf.Clamp01((float)(elapsed - cell.Fall.Impact) / .36f);
+                    float phase = Mathf.Clamp01((float)(elapsed - cell.Fall.Settled) / .36f);
                     float kick = phase * (1 - phase) * (1 - phase);
                     cell.Debris.localPosition = cell.Rest + Vector3.up * (.64f * kick);
                     cell.Debris.localRotation = Quaternion.Euler(14 * kick * cell.Twist, 0, -11 * kick * cell.Side);
                 }
                 else cell.Debris.SetLocalPositionAndRotation(cell.Rest, Quaternion.identity);
 
-                float t = (float)cell.Fall.Displacement(elapsed);
-                float strain = Mathf.SmoothStep(0, 1, (float)(elapsed - cell.Fall.Release + .29) / .29f);
-                float sag = strain * (1 - t);
-                float swing = Mathf.Sin(t * Mathf.PI);
-                float lean = swing + .095f * sag;
-                var tilt = Quaternion.Euler((6 + 19 * cell.Twist) * lean, cell.Twist * 13 * swing,
-                    -cell.Side * (11 - 12 * cell.Twist) * lean);
-                var slip = new Vector3(cell.Side * .29f, 0, cell.Twist * .31f) * swing;
-                var seat = cell.Pivot + slip - Vector3.up * (cell.Travel * t + .075f * sag);
+                var (seat, tilt) = PlateAt(cell, elapsed);
                 cell.Slab.SetLocalPositionAndRotation(seat, tilt);
 
                 Hinge(cell, cell.SideWall, cell.SideFoot, Vector3.forward * cell.Side, elapsed);
                 if (cell.EndWall) Hinge(cell, cell.EndWall, cell.EndFoot, Vector3.left * cell.End, elapsed);
             }
+        }
+
+        private static (Vector3 position, Quaternion rotation) PlateAt(Cell cell, double elapsed)
+        {
+            if (cell.Fall.Baked)
+            {
+                var pose = cell.Fall.SamplePlate(elapsed);
+                return (cell.Pivot + new Vector3(pose.X, -cell.Travel * pose.Drop, pose.Z),
+                    new Quaternion(pose.Qx, pose.Qy, pose.Qz, pose.Qw));
+            }
+            float t = (float)cell.Fall.Displacement(elapsed);
+            float strain = Mathf.SmoothStep(0, 1, (float)(elapsed - cell.Fall.Release + .29) / .29f);
+            float sag = strain * (1 - t);
+            float swing = Mathf.Sin(t * Mathf.PI);
+            float lean = swing + .095f * sag;
+            var tilt = Quaternion.Euler((6 + 19 * cell.Twist) * lean, cell.Twist * 13 * swing,
+                -cell.Side * (11 - 12 * cell.Twist) * lean);
+            var slip = new Vector3(cell.Side * .29f, 0, cell.Twist * .31f) * swing;
+            return (cell.Pivot + slip - Vector3.up * (cell.Travel * t + .075f * sag), tilt);
         }
 
         private static void Hinge(Cell cell, Transform wall, Vector3 foot, Vector3 axis, double elapsed)
@@ -233,7 +252,7 @@ namespace ProjectRuins.WorldGeneration
             Vector3 support = foot;
             var below = cell.Below;
             if (below != null)
-                support = elapsed < below.Fall.Impact
+                support = elapsed < below.Fall.Settled
                     ? below.Slab.localPosition + below.Slab.localRotation * rim
                     : below.Rest + Vector3.up * below.Layer + rim;
             Vector3 ceiling = cell.Slab.localPosition + cell.Slab.localRotation * rim;
