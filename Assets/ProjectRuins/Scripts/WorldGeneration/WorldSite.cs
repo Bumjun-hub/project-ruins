@@ -19,6 +19,20 @@ namespace ProjectRuins.WorldGeneration
         private MeshFilter filter;
         private MeshRenderer meshRenderer;
         private MeshCollider collision;
+        internal GameObject Belongings;
+        private (Mesh mesh, Material[] materials) fullPavement, wornPavement;
+
+        internal void PreparePavement(int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
+        {
+            filter = GetComponent<MeshFilter>();
+            meshRenderer = GetComponent<MeshRenderer>();
+            fullPavement = (filter.sharedMesh, meshRenderer.sharedMaterials);
+            var pavement = new BlockMesh();
+            StreetGeometry.Build(pavement, Placement, strippedCycle: true);
+            var worn = pavement.Finish(Id + "/locked rim", palette, slot, out var materials);
+            owned.Add(worn);
+            wornPavement = (worn, materials);
+        }
 
         internal void PrepareDetail(int slot, Material[] palette, System.Collections.Generic.List<Mesh> owned)
         {
@@ -122,7 +136,7 @@ namespace ProjectRuins.WorldGeneration
             if (Placement.Floors > 0) Structure = new StructurePlan(seed, Placement);
             if (kind == SiteKind.Road)
                 trim = new DecayModel(seed, Id + "/grate", DecayMaterial.Steel);
-            else if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Bench)
+            else if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Bench or SiteKind.Pavement)
                 trim = new DecayModel(seed, Id + "/trim", DecayMaterial.PaintedSteel);
             if (kind is SiteKind.Shop or SiteKind.Apartment or SiteKind.Car or SiteKind.Shelter)
                 glass = new DecayModel(seed, Id + "/glass", DecayMaterial.Glass);
@@ -135,6 +149,21 @@ namespace ProjectRuins.WorldGeneration
         {
             if (Structure != null) ApplyStructure(year);
             State = primary.Evaluate(year, climate);
+            if (Placement.Kind == SiteKind.Pavement)
+            {
+                var shape = year * ClimateModel.RustRate(climate) >= 61 + Placement.Variant % 47
+                    ? wornPavement : fullPavement;
+                if (filter.sharedMesh != shape.mesh)
+                {
+                    filter.sharedMesh = shape.mesh;
+                    meshRenderer.sharedMaterials = shape.materials;
+                }
+            }
+            if (Belongings)
+            {
+                bool visible = year * ClimateModel.WearRate(climate) < 3 + Placement.Variant % 12;
+                if (visible != Belongings.activeSelf) Belongings.SetActive(visible);
+            }
             return new Color((float)State.Wear,
                 (float)(trim?.Evaluate(year, climate).Corrosion ?? State.Corrosion),
                 (float)(glass?.Evaluate(year, climate).Wear ?? 0),

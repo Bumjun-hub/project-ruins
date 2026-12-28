@@ -164,7 +164,7 @@ Shader "Project Ruins/Street Surface"
                 #endif
                 if (_Detail == 7)
                 {
-                    half3 block = DistantBlock(region, regionNormal, i.uv);
+                    half3 block = DistantBlock(region, regionNormal, i.uv, i.decay.x);
                     return half4(ClampExposed(lighting.preExposureMultiplier * MorningAir(block, i.world, i.clip)), 1);
                 }
 

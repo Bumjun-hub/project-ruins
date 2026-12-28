@@ -74,7 +74,7 @@ EP.01~07의 지역 데이터는 독립 실행과 EP.08 통합 실행에서 공�
 
 - [VegetationPlan](../Assets/ProjectRuins/Scripts/Simulation/VegetationPlan.cs)은 월드를 생성할 때 검증한 배치에서 후보 목록을 만든다. 배치와 덩굴은 같은 `Site.FacadeHeight`를 사용한다. 기존 가로수는 ID로 원래 Transform에 연결한다.
 - `IntersectionWorld`는 생성 직후와 시간 변경 이벤트, 월드 기후 입력 시 [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs)를 갱신한다. 절대 연도로 다시 계산하고 생성 시 확보한 행렬 배열을 재사용한다.
-- [PlantMeshes](../Assets/ProjectRuins/Scripts/WorldGeneration/PlantMeshes.cs)가 식생 v3의 일곱 종류별로 근거리와 원거리 메시 총 14개를 만든다. [RuinsVegetation](../Assets/ProjectRuins/Shaders/Resources/RuinsVegetation.shader)은 월드 생성 시 Resources에서 로드하며 씬에 별도 셰이더 참조를 요구하지 않는다.
+- [PlantMeshes](../Assets/ProjectRuins/Scripts/WorldGeneration/PlantMeshes.cs)가 식생 v3에서 도입한 일곱 종류별로 근거리와 원거리 메시 총 14개를 만든다. [RuinsVegetation](../Assets/ProjectRuins/Shaders/Resources/RuinsVegetation.shader)은 월드 생성 시 Resources에서 로드하며 씬에 별도 셰이더 참조를 요구하지 않는다.
 - Game과 Scene 카메라 렌더링 직전에 거리별 메시를 선택하고 같은 메시를 최대 256개씩 `Graphics.RenderMeshInstanced`에 전달한다. 후보별 GameObject나 Collider는 만들지 않는다. 재생성과 비활성화 시 렌더 콜백을 해제하고 메시와 공유 재질을 정리한다.
 
 ## Phase 08 월드 기후
@@ -192,3 +192,10 @@ Blender 버전이나 물리 설정을 바꾸면 계산 결과가 달라질 수 �
 - 기존 위치의 난수 채널을 유지하면서 별도 채널로 종을 정한다. 빛과 보수력에 따라 벼과 풀·톱풀·고사리, 아이비·담쟁이, 자작나무·단풍나무의 출현 비율이 다르다. 기후를 바꾸면 같은 후보의 생장 속도와 정착 여부를 다시 계산한다. 기존 가로수 32그루는 개별 메시와 LODGroup을 유지한다.
 - [RuinLayout](../Assets/ProjectRuins/Scripts/Simulation/RuinLayout.cs)은 기둥과 잔해의 바닥 범위를 건물 로컬 좌표로 계산한다. 콘크리트 바닥 위에서 뿌리 주위 약 6cm가 빈 곳을 고르고 50cm 격자당 한 포기, 한 동당 최대 86포기를 둔다. 풀의 생장 시간은 같은 기후의 `StructurePlan.RuinYear`부터 계산한다. 부분 붕괴 단계에서는 기존 벽 지지 규칙만 적용한다.
 - 후보별 종과 위치는 월드를 만들 때 정한다. 풀은 22m, 덩굴은 32m, 어린나무는 46m를 넘으면 같은 종의 간략한 메시로 전환한다. 종과 거리별 행렬을 256개씩 묶어 제출한다. 같은 장면을 역탐색할 수 있도록 이전 프레임의 LOD 상태를 사용하지 않는다.
+
+## Phase 20 거리와 원경
+
+- [CornerPlan](../Assets/ProjectRuins/Scripts/Simulation/CornerPlan.cs)은 보도마다 배전함 1대, 볼라드 2개, 난간 1개, 자전거 거치대 1곳의 로컬 위치와 교차로 좌표계의 점유 영역을 계산한다. 기존 89개 배치와 표면 슬롯을 그대로 쓴다. 식생 배치 규칙 v4와 접촉 그림자는 같은 영역을 참조한다. 식물의 난수 채널은 유지한다.
+- [StreetFixtures](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetFixtures.cs)는 고정 시설을 보도 메시로 합친다. 생성 시 자전거 전체와 뒷바퀴만 남은 상태를 각각 만든다. `경과 연도 × RustRate`가 `61 + 보도 Variant % 47`에 도달하면 WorldSite가 메시와 재질 목록을 함께 교체한다. 큰 물리 오브젝트나 추가 충돌체는 없다.
+- 정류장과 벤치의 소지품은 제작 프리팹의 인스턴스에만 추가한다. 가까운 단계(LOD0)에 포함하고 `경과 연도 × WearRate`가 `3 + 좌석 Variant % 12` 미만일 때만 활성화한다. 두 전환 모두 연도와 기후로 다시 계산한다. 시점 탐색에 쓰는 창작 규칙이다.
+- [StreetHorizon](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetHorizon.cs)은 교차로 중심에서 44~124m 구간을 그린다. 도로별 배수구는 50·60·70·80m, 횡단보도 중심은 72m에 고정한다. 북쪽 연결 시 중심 54m를 빼서 44~64m 시험 구간과 64~124m 원경을 만든다. 원경 건물은 보도의 노후도를 참조하고 별도 붕괴나 식생 계산에는 참여하지 않는다.

@@ -178,6 +178,15 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
+        public void Fixture(ProjectRuins.Simulation.CornerFixture item, bool stripped)
+        {
+            int start = vertices.Count;
+            StreetFixtures.Build(this, item, stripped);
+            var rotation = Quaternion.Euler(0, item.Turn * 90, 0);
+            var offset = new Vector3(item.LocalX, ProjectRuins.Simulation.IntersectionPlan.CurbHeight, item.LocalZ);
+            for (int i = start; i < vertices.Count; i++) vertices[i] = offset + rotation * vertices[i];
+        }
+
         public void DistantTree(int variant, Vector3 position)
         {
             int start = vertices.Count;

@@ -72,7 +72,7 @@ namespace ProjectRuins.Simulation
 
     public static class VegetationPlan
     {
-        public const int Version = 3;
+        public const int Version = 4;
         // Retain the original random channels when adjusting the path along a wall.
         private const int SampleVersion = 1;
 
@@ -88,14 +88,20 @@ namespace ProjectRuins.Simulation
             IntersectionPlan.Validate(sites);
             var plants = new List<Plant>(6800);
             var buildings = new List<Site>(8);
+            var fixtures = new List<CornerFixture>();
             foreach (var site in sites)
+            {
                 if (site.Floors > 0) buildings.Add(site);
+                if (site.Kind == SiteKind.Pavement) fixtures.AddRange(CornerPlan.Fixtures(site));
+            }
             float R(string id, string key) => Sample(seed, id, key);
             PlantHabitat Ground(string id, float x, float z, PlantKind kind) =>
                 PlantHabitat.Ground(buildings, x, z, R(id, "species"), kind);
             bool Clear(float x, float z, float margin)
             {
                 if (Math.Max(Math.Abs(x), Math.Abs(z)) + margin >= IntersectionPlan.Radius) return false;
+                foreach (var item in fixtures)
+                    if (item.Contains(x, z, margin)) return false;
                 for (int i = 0; i < sites.Count; i++)
                 {
                     Site site = sites[i];

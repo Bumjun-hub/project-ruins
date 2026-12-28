@@ -6,7 +6,7 @@ namespace ProjectRuins.WorldGeneration
 {
     internal static class StreetGeometry
     {
-        public static void Build(BlockMesh m, Site site)
+        public static void Build(BlockMesh m, Site site, bool strippedCycle = false)
         {
             int v = site.Variant;
             switch (site.Kind)
@@ -39,6 +39,7 @@ namespace ProjectRuins.WorldGeneration
                     m.Box(Paving, 0, h / 2 - .05f, 0, 36, h + .1f, 36);
                     m.Box(Curb, 0, h, -17.86f, 36, .024f, .28f);
                     m.Box(Curb, -17.86f, h, .14f, .28f, .024f, 35.72f);
+                    foreach (var item in CornerPlan.Fixtures(site)) m.Fixture(item, strippedCycle);
                     break;
                 case SiteKind.Shop:
                 case SiteKind.Apartment:
@@ -85,7 +86,7 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        private static void Drain(BlockMesh m, float x, int side)
+        internal static void Drain(BlockMesh m, float x, int side)
         {
             float z = side * 7.86f;
             m.Box(Shadow, x, .002f, z, .86f, .006f, .255f);

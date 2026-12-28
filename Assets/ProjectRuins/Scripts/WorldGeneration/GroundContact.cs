@@ -15,7 +15,16 @@ namespace ProjectRuins.WorldGeneration
             var pixels = new byte[Size * Size];
             foreach (var site in sites)
             {
-                if (site.Floors > 0)
+                if (site.Kind == SiteKind.Pavement)
+                {
+                    foreach (var item in CornerPlan.Fixtures(site))
+                    {
+                        bool solid = item.Kind == FixtureKind.Cabinet || item.Kind == FixtureKind.Bollard;
+                        Stamp(item.X, item.Z, item.HalfX * .8f, item.HalfZ * .8f,
+                            solid ? .28f : .34f, solid ? .62f : .31f);
+                    }
+                }
+                else if (site.Floors > 0)
                     Stamp(site.X, site.Z, site.HalfX - .7f, site.HalfZ - .7f, 1.8f, .51f);
                 else if (site.Kind == SiteKind.Car)
                 {

@@ -46,7 +46,7 @@ namespace ProjectRuins.WorldGeneration
             Mesh Strip(string label, float start, float end, int surface)
             {
                 var builder = new BlockMesh();
-                StreetHorizon.Avenue(builder, start, end);
+                StreetHorizon.Avenue(builder, start, end, centre);
                 var go = new GameObject(label) { hideFlags = HideFlags.DontSave };
                 go.transform.SetParent(Root, false);
                 go.transform.localRotation = cap.transform.localRotation;

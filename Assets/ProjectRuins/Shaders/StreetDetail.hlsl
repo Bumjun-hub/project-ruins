@@ -202,18 +202,27 @@ float Cladding(float2 uv, float height, inout SurfaceData s, inout half3 normal)
 #endif
 
 // Parallax comes from the mesh. All blocks share a single material and a floor rhythm in metres.
-half3 DistantBlock(float3 world, float3 n, float3 uv)
+half3 DistantBlock(float3 world, float3 n, float3 uv, float wear)
 {
+    float2 id = floor((abs(world.xz) - 12.5) / 19);
+    float type = CityHash(id + sign(world.xz) * 3.7);
     float2 p = float2(abs(n.x) > .5 ? world.z : world.x, world.y);
     float2 grid = float2(uv.x * uv.z, world.y / 3.2);
     float2 pane = abs(frac(grid) - .5);
     float2 blur = clamp(fwidth(grid) * .55, .002, .18);
-    float2 extent = world.y < 3 ? float2(.44,.385) : float2(.325,.29);
+    float2 extent = world.y < 3 ? float2(.44,.385) : type < .29 ? float2(.43,.26) :
+        type < .63 ? float2(.242,.34) : float2(.325,.29);
     float2 opening = 1 - smoothstep(extent - blur, extent + blur, pane);
     float2 frame = 1 - smoothstep(extent + .022 - blur, extent + .022 + blur, pane);
-    float2 id = floor((abs(world.xz) - 12.5) / 19);
-    float type = CityHash(id + sign(world.xz) * 3.7);
-    half3 stone = lerp(half3(.22,.235,.24), half3(.34,.274,.21), type);
+    half3 stone = lerp(half3(.145,.18,.2), half3(.35,.273,.21), type);
+    if (type > .29 && type < .63) stone = half3(.27,.202,.156);
+    // Blank caps and rooftop equipment have no facade bays.
+    float wall = step(.5,uv.z);
+    opening *= wall;
+    frame *= wall;
+    float streak = CityNoise(float2(p.x * .8,p.y * .15) + type * 23);
+    float deposit = smoothstep(.33,.88,streak) * wear;
+    stone *= (1 - .37 * deposit) * lerp(.69,1,wall);
     float sun = saturate(dot(n,REGION_SUN));
     half3 light = half3(.31,.39,.51) + half3(1.35,.94,.59) * sun;
     float lit = CityHash(floor(grid) + type);
@@ -221,9 +230,11 @@ half3 DistantBlock(float3 world, float3 n, float3 uv)
     float blind = smoothstep(.91 - .49 * lit, .94 - .49 * lit, frac(grid.y)) * step(.54,lit);
     float mullion = 1 - smoothstep(.008,.017 + blur.x,pane.x);
     glass *= 1 - .5 * mullion - .37 * step(0.72 - blur.y,frac(grid.y)) + .53 * blind;
+    glass *= 1 - .63 * smoothstep(lit,lit + .13,wear * .74);
     float reveal = smoothstep(.02,.15,frac(grid.y)) * (1 - smoothstep(.84,1,frac(grid.y)));
     stone *= (.83 + .17 * reveal + .07 * CityNoise(p * .87)) * (1 - .64 * frame.x * frame.y);
     half3 face = lerp(stone * light, glass, opening.x * opening.y);
+    face = lerp(face, half3(.056,.071,.04), deposit * .48);
     face *= .44 + .56 * smoothstep(.1,11,world.y);
     // The same atmosphere as the playable buildings is applied once in the forward pass.
     return face;

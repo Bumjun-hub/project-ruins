@@ -112,6 +112,8 @@ namespace ProjectRuins.WorldGeneration
                 }
                 renderer.sharedMaterials = materials;
             }
+            if (site.Kind is SiteKind.Bench or SiteKind.Shelter)
+                StreetFixtures.LeaveBelongings(view, slot, palette, owned);
             view.Production = true;
         }
     }
