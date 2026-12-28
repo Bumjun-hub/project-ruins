@@ -1,15 +1,15 @@
 # EP.01 · The Last Intersection
 
-Windows x64용 교차로 단독판과 UI 없는 영상을 만든다. [Windows 데모 v0.1.0](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.1.0)에는 Phase 15의 조명과 재질 개선을 반영했다. Phase 22의 새 실행판과 소리가 포함된 영상은 로컬 결과물이다. 아래 스크립트는 로컬에서 빌드와 검증을 수행한다. 업로드와 서명은 별도 작업이다.
+[v0.2.0 릴리스](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.2.0)는 Phase 22에서 검증한 [Windows x64 실행판](https://github.com/Bumjun-hub/project-ruins/releases/download/v0.2.0/ProjectRuins-EP01-Windows-x64.zip)과 [비교 자료](https://github.com/Bumjun-hub/project-ruins/releases/download/v0.2.0/ProjectRuins-EP01-Media.zip)를 제공한다. [가로 30초](https://github.com/Bumjun-hub/project-ruins/releases/download/v0.2.0/ProjectRuins-EP01-Landscape-30s.mp4)와 [세로 15초](https://github.com/Bumjun-hub/project-ruins/releases/download/v0.2.0/ProjectRuins-EP01-Vertical-15s.mp4) 영상은 MP4로도 따로 받을 수 있다. [이전 데모 v0.1.0](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.1.0)은 Phase 15 기준이다.
 
 Phase 22에서는 ZIP을 새 폴더에 풀어 189개 파일을 대조하고 두 번 실행했다. 두 번 모두 Seed 1707에서 재생·역재생, 연도 이동, 기후 비교, 북쪽 접속, 세로 붕괴 미리보기와 복원 검사를 통과했다. 0년과 1,000년의 화면 해시는 서로 달랐고, 같은 연도와 프레임의 해시는 두 실행에서 일치했다.
 
-### Phase 22 로컬 결과물
+## v0.2.0 다운로드 검증
 
 | 파일 | 크기 | SHA-256 |
 | --- | ---: | --- |
-| `Builds/Phase22/ProjectRuins-EP01-Windows-x64.zip` | 65,433,864바이트 | `5576FF69B8668E8BCC86B280DC3E1798EC1CBE356619975C8BAF029E9AC95D73` |
-| `Builds/Phase22/ProjectRuins-EP01-Media.zip` | 79,520,562바이트 | `B42D2F871A3985DD25448BE1C86DC6C9E9B76FCA2D25F3367B7892B329A84FE2` |
+| `ProjectRuins-EP01-Windows-x64.zip` | 65,433,864바이트 | `5576FF69B8668E8BCC86B280DC3E1798EC1CBE356619975C8BAF029E9AC95D73` |
+| `ProjectRuins-EP01-Media.zip` | 79,520,562바이트 | `B42D2F871A3985DD25448BE1C86DC6C9E9B76FCA2D25F3367B7892B329A84FE2` |
 
 영상 ZIP을 전부 풀고 `EP01/Compare.html`을 열면 Phase 13과 Phase 22를 비교할 수 있다. 가로·세로의 첫 컷과 끝 컷은 위치·회전·화각이 같다. 붕괴 비교는 같은 재생 시각의 장면이며 두 버전의 붕괴 방식과 진동이 다르다. 프로젝트에서 바로 열 때는 `Recordings/Phase22/Compare.html`을 사용한다. [검증 기록](TEST_PLAN.md)과 [개선 전후 성능](PERFORMANCE.md)을 참고한다.
 

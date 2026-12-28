@@ -8,7 +8,7 @@ EP.01~07은 각각 독립 실행과 촬영이 가능한 지역으로 제작한�
 
 | EP | 제목 | 지역과 주요 변화 | 진행 상태 |
 | --- | --- | --- | --- |
-| 01 | The Last Intersection | 중심 교차로 · 부식, 식생 확산, 건물 붕괴 | 로컬 배포본 검증 완료 |
+| 01 | The Last Intersection | 중심 교차로 · 부식, 식생 확산, 건물 붕괴 | [Windows v0.2.0 공개](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.2.0) |
 | 02 | Silent Neighborhood | 북쪽 주택가 · 정원과 주택을 덮는 숲 | 계획 |
 | 03 | Forgotten Highway | 남쪽 고속도로 · 도로 침식과 교량 붕괴 | 계획 |
 | 04 | Empty Mall | 동쪽 쇼핑몰 · 지붕 손상과 실내 식생 | 계획 |
@@ -19,7 +19,7 @@ EP.01~07은 각각 독립 실행과 촬영이 가능한 지역으로 제작한�
 
 ## EP.01 제작과 연결 준비
 
-Phase는 개발 단계이고 EP는 콘텐츠 단위다. Windows 데모 v0.1.0은 Phase 15 기준이다. Unity 소스에는 Phase 16~21의 동쪽 상가 골조, 연쇄 붕괴와 파괴 효과, [빛과 수분에 따른 식생 변화와 거리의 생활 흔적](PLAY_GUIDE.md), 도로 시설과 원경, 붕괴 시점에 맞춘 진동·효과음과 색 보정을 반영했다. Phase 22에서 최적화와 Windows 단독판·영상의 로컬 검증을 마쳤다. 공개 데모는 유지한다.
+Phase는 개발 단계이고 EP는 콘텐츠 단위다. Windows 데모 v0.1.0은 Phase 15 기준이다. v0.2.0에는 동쪽 상가의 연쇄 붕괴와 파괴 효과, [식생 변화와 거리의 생활 흔적](PLAY_GUIDE.md), 도로 시설과 원경, 충격에 맞춘 진동·효과음과 색 보정을 반영했다. [Windows 실행판과 가로·세로 영상](EP01_RELEASE.md)은 Phase 22에서 검증했다.
 
 | Phase | 범위 | 완료 조건 |
 | --- | --- | --- |
