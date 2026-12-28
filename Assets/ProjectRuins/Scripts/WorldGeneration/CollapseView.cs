@@ -11,8 +11,32 @@ namespace ProjectRuins.WorldGeneration
             public Transform Slab, SideWall, EndWall, Debris;
             public Vector3 Pivot, SideFoot, EndFoot, Rest;
             public Cell Below;
+            public Pane SidePane, EndPane;
             public CollapseSequence.Fall Fall;
             public float Side, End, Twist, Layer, Travel;
+        }
+
+        // Both meshes belong to the world. Seeking swaps the glass submesh without
+        // rebuilding window frames or changing the number of moving parts.
+        private sealed class Pane
+        {
+            private readonly MeshFilter filter;
+            private readonly Mesh whole, broken;
+            public Pane(MeshFilter filter, int index, List<Mesh> owned)
+            {
+                this.filter = filter;
+                whole = filter.sharedMesh;
+                broken = Object.Instantiate(whole);
+                broken.hideFlags = HideFlags.DontSave;
+                broken.SetTriangles(System.Array.Empty<int>(), index, false);
+                owned.Add(broken);
+            }
+
+            public void ShowGlass(bool visible)
+            {
+                var mesh = visible ? whole : broken;
+                if (filter.sharedMesh != mesh) filter.sharedMesh = mesh;
+            }
         }
 
         private static readonly int Elapsed = Shader.PropertyToID("_Elapsed");
@@ -81,6 +105,17 @@ namespace ProjectRuins.WorldGeneration
             }
 
             var bursts = new ImpactMesh();
+            Pane PrepareFace(Transform face, Vector3 foot, Vector3 normal, float span, double release, int variant)
+            {
+                var materials = face.GetComponent<MeshRenderer>().sharedMaterials;
+                int pane = System.Array.FindIndex(materials, m =>
+                    m == palette[(int)Paint.Pane] || m == palette[(int)Paint.SkyPane]);
+                // A stripped opening has neither an intact pane nor glass left around the rim.
+                if (pane < 0 && System.Array.IndexOf(materials, palette[(int)Paint.Glass]) < 0) return null;
+                var surface = foot + normal * .09f + Vector3.up * 1.65f;
+                bursts.Fracture((float)release, surface, normal, span * .68f, pane >= 0, variant);
+                return pane < 0 ? null : new Pane(face.GetComponent<MeshFilter>(), pane, owned);
+            }
             Cell previous = null;
             int bays = StructurePlan.Bays(site);
             float width = (site.Width - 1.4f) / bays;
@@ -142,12 +177,17 @@ namespace ProjectRuins.WorldGeneration
                         cell.EndWall = Make(id + " - End", group, panel, cell.EndFoot);
                     }
 
-                    var pile = new BlockMesh();
-                    RuinGeometry.Landing(pile, wall, width, length, variant, top, cell.Layer);
-                    cell.Debris = Make(id, rubble, pile, Vector3.zero);
+                    if (framed && impactMaterial)
+                    {
+                        if (distance == 0)
+                            cell.SidePane = PrepareFace(cell.SideWall, cell.SideFoot, Vector3.right * cell.Side,
+                                length, cell.Fall.Release, variant);
+                        if (cell.EndWall)
+                            cell.EndPane = PrepareFace(cell.EndWall, cell.EndFoot, Vector3.forward * cell.End,
+                                width, cell.Fall.Release, variant ^ 0x31543);
+                    }
                     int level = floor - first;
                     cell.Rest = new Vector3(x, first * 3.2f + .84f + level * cell.Layer, z);
-                    cell.Debris.localPosition = cell.Rest;
                     cell.Travel = cell.Pivot.y - (cell.Rest.y + cell.Layer);
                     Vector3 normal = Vector3.right * cell.Side;
                     if (cell.EndWall) normal = (normal + Vector3.forward * cell.End).normalized;
@@ -163,6 +203,11 @@ namespace ProjectRuins.WorldGeneration
                         contact = position + rotation * corner;
                     }
                     bursts.Add(cell.Fall, edge, contact, normal, variant, level);
+                    var pile = new BlockMesh();
+                    RuinGeometry.Landing(pile, wall, width, length, variant, top, cell.Layer,
+                        framed ? contact - cell.Rest : Vector3.zero, cell.SidePane != null || cell.EndPane != null);
+                    cell.Debris = Make(id, rubble, pile, Vector3.zero);
+                    cell.Debris.localPosition = cell.Rest;
                     cells.Add(cell);
                     previous = cell;
                 }
@@ -202,6 +247,8 @@ namespace ProjectRuins.WorldGeneration
             foreach (var cell in cells)
             {
                 bool landed = elapsed >= cell.Fall.Settled;
+                cell.SidePane?.ShowGlass(elapsed < cell.Fall.Release);
+                cell.EndPane?.ShowGlass(elapsed < cell.Fall.Release);
                 Show(cell.Debris, landed);
                 Show(cell.Slab, !landed);
                 Show(cell.SideWall, !landed);

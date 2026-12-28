@@ -179,3 +179,9 @@ EP.01~07의 지역 데이터는 독립 실행과 EP.08 통합 실행에서 공�
 ```
 
 Blender 버전이나 물리 설정을 바꾸면 계산 결과가 달라질 수 있다. 표본이 달라지면 `CollapseTests`와 [왕복 화면 비교](TEST_PLAN.md)를 다시 실행한다.
+
+## Phase 18 동쪽 상가의 파괴 효과
+
+- [CollapseView](../Assets/ProjectRuins/Scripts/WorldGeneration/CollapseView.cs)는 움직이는 외벽의 재질로 온전한 창, 유리 조각만 남은 창, 뜯겨 나간 벽을 구분한다. 온전한 창은 창틀을 공유하는 두 상태의 메시를 미리 만들어 지지 해제 시각에 유리 부분만 전환한다. 이미 깨진 창에는 벽 균열만 생기고 외벽이 없으면 생략한다.
+- [ShopFracture](../Assets/ProjectRuins/Scripts/WorldGeneration/ShopFracture.cs)는 창 모서리의 균열, 작은 낙하 조각과 유리 파편을 만든다. 첫 접촉 때 바닥판에서 가장 낮은 모서리를 구해 콘크리트 파편과 낮게 퍼지는 분진의 원점으로 쓴다. 안착한 최상층 잔해는 충격을 받은 쪽을 낮추고 반대쪽 파단면에 철근을 붙인다.
+- 하나의 충격 메시에서 UV0은 정점 오프셋과 종류, UV1은 시작·수명·크기·변형값, UV2는 이동량과 불투명도를 담는다. [RuinsImpact](../Assets/ProjectRuins/Shaders/Resources/RuinsImpact.shader)가 붕괴 시작부터 경과한 연도로 회전과 낙하를 계산한다. 콘크리트는 접촉 높이에서 한 번 튀는 궤적을 쓴다. 주변 물체와 개별 파편의 충돌은 계산하지 않는다. 8년이 되면 효과 렌더러를 끈다.

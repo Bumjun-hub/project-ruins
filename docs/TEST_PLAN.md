@@ -362,6 +362,15 @@ Unity 6000.7.0f1, Windows DX12, Blender 5.2.2 LTS. 별도 복사본에서 `-runT
 - [촬영 구도](VISUAL_GUIDE.md)에서 최초 원본 촬영의 시작 화면이 되돌린 화면과 달랐다. 두 버전 모두 시작 구도에서 네 프레임을 준비한 뒤 각 Seed로 1000년을 거쳐 5개 시점에 복귀했다. 이전과 이후 버전 각각 15쌍의 PNG가 일치했다.
 - 로컬 `Recordings/Phase17/Film/timelapse.mp4`는 Seed 1716, 온대, 수직 화각 50°, 1920×1080, 30fps 무음이다. 동쪽 상가 기준 (−14.1, 11.184, −20.5)에서 (−1.7, 6.968, 0)을 향해 45년 → 53년 → 45년으로 촬영했다. 600프레임의 연도와 인코딩 전 RGBA 해시를 앞뒤로 대조해 300쌍 모두 일치했다. [Editor 측정](PERFORMANCE.md)만 진행했고 Windows 배포본은 갱신하지 않았다.
 
+## Phase 18 동쪽 상가 파괴 효과
+
+Unity 6000.7.0f1 Windows DX12 별도 복사본에서 `-runTests -testPlatform EditMode -assemblyNames ProjectRuins.Tests`로 성능 검사를 포함한 125건을 실행했다. 실패와 건너뜀 없이 통과했다. 최종 결과는 로컬 `Builds/Phase18-Check/Logs/Final.xml`에 있다.
+
+- [FractureTests](../Assets/ProjectRuins/Tests/Editor/FractureTests.cs)는 Seed 1716의 멀쩡한 창마다 유리 파편이 나온 위치·시각과 면적 합계를 검사한다. 지지 해제 후 창이 비고 1000년을 거쳐 되감으면 기존 메시가 복원되는지, 다른 일곱 동은 기존 효과를 유지하는지 확인한다.
+- Seed 1707·1716·471의 모든 낙하 구획에서 첫 접촉 시 바닥판 네 모서리 중 가장 낮은 점을 구해 콘크리트 조각과 낮은 분진의 발생 위치·시각을 대조한다. 상단 잔해의 철근과 구획 경계, 8년 뒤 효과 종료도 확인한다.
+- [같은 구도](VISUAL_GUIDE.md)에서 Phase 17과 18의 45개 시점을 비교했다. 각 버전에서 1000년을 거쳐 5개 시점으로 돌아가 세 Seed 총 15쌍씩 PNG 해시가 일치했다. 별도로 2층 모서리와 붕괴 직후, 안착 후의 잔해를 근접 촬영했다.
+- 로컬 `Recordings/Phase18/Film/timelapse.mp4`는 Phase 17과 같은 구도의 Seed 1716 온대 45 → 53 → 45년 영상이다. 1920×1080, 30fps, 20초 무음이다. 600프레임의 연도와 인코딩 전 RGBA 해시가 앞뒤 300쌍 모두 일치했다. [Editor 성능](PERFORMANCE.md)을 비교했다. 별도 Windows 배포본은 만들지 않았다.
+
 ## 지역 연결 검증 계획
 
 아래 항목은 [도시 연결 설계](CITY_PLAN.md)의 단계별 인수 조건이다. 11.6은 위에서 검증했고 EP.02 이후는 계획이다.

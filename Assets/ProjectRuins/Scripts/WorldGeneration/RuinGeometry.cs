@@ -117,7 +117,8 @@ namespace ProjectRuins.WorldGeneration
 
         // Each impact leaves a broken slab with an uneven edge and a sheared wall panel.
         // Local zero sits on the surviving deck. Adjacent layers overlap at the broken edges.
-        public static void Landing(BlockMesh mesh, Paint wall, float width, float depth, int seed, bool top, float layer)
+        public static void Landing(BlockMesh mesh, Paint wall, float width, float depth, int seed, bool top,
+            float layer, Vector3 strike, bool glass)
         {
             float sign = (seed & 1) == 0 ? 1 : -1;
             float angle = (seed % 21) - 10;
@@ -165,6 +166,11 @@ namespace ProjectRuins.WorldGeneration
                     layer * (.75f + Next()) + (top ? Next() * .74f : 0));
             }
             if (!top) return;
+            if (strike != Vector3.zero)
+            {
+                BrokenDeck(mesh, layer, strike, glass, Next);
+                return;
+            }
             float tilt = (9 + (seed >> 2) % 44) * sign;
             float length = width * (.43f + ((seed >> 7) % 6) * .044f);
             float halfRise = Mathf.Sin(Mathf.Abs(tilt) * Mathf.Deg2Rad) * length * .5f;
@@ -175,6 +181,54 @@ namespace ProjectRuins.WorldGeneration
                 mesh.Tube(Rust, foot, foot + new Vector3(.32f * sign, .9f + .1f * i, .09f), .024f, .02f, 4);
             }
             mesh.Box(Stone, -.14f, layer + .19f, depth * .24f, width * .41f, .38f, .42f, angle * 5, angle * 2);
+        }
+
+        // The downhill end is buried at the strike. Bars emerge from the torn uphill edge.
+        private static void BrokenDeck(BlockMesh mesh, float layer, Vector3 strike, bool glass, System.Func<float> next)
+        {
+            strike.y = 0;
+            var rotation = Quaternion.LookRotation(-strike) * Quaternion.Euler(-20 - next() * 31, next() * 38 - 19, 0);
+            var origin = Vector3.up * (layer + .23f - (rotation * Vector3.back).y * .84f);
+            Vector3 Point(float x, float y, float z) => origin + rotation * new Vector3(x, y, z);
+            float half = .47f + next() * .29f;
+            var down = rotation * Vector3.down * .19f;
+            var back = Point(-half, 0, -.96f);
+            var edge = Point(-half, 0, .42f);
+            mesh.Quad(Concrete, back, back + down, edge + down, edge);
+            for (int i = 1; i <= 7; i++)
+            {
+                float x = half * (2 * i / 7f - 1);
+                var a = Point(x, 0, -.96f);
+                var b = Point(x, 0, .28f + next() * .36f);
+                mesh.Quad(Stone, back, edge, b, a);
+                mesh.Quad(Concrete, back + down, a + down, b + down, edge + down);
+                mesh.Quad(Concrete, edge, edge + down, b + down, b);
+                mesh.Quad(Concrete, a, a + down, back + down, back);
+                back = a;
+                edge = b;
+            }
+            mesh.Quad(Concrete, edge, edge + down, back + down, back);
+
+            int bars = 2 + (int)(next() * 3);
+            for (int i = 0; i < bars; i++)
+            {
+                float x = half * 1.48f * (i / (bars - 1f) - .5f);
+                var bend = Point(x, -.09f, .83f);
+                var knee = Point(x + .16f * (next() - .5f), next() * .37f - .2f, .99f);
+                var tip = Point(x + .29f * (next() - .5f), next() * .88f - .38f, 1.1f + .08f * next());
+                mesh.Tube(Rust, Point(x, -.09f, .19f), bend, .022f, .022f);
+                mesh.Tube(Rust, bend, knee, .022f, .021f);
+                mesh.Tube(Rust, knee, tip, .021f, .015f);
+            }
+            mesh.Tube(Rust, Point(-half, -.064f, .73f), Point(half, -.064f, .73f), .014f, .014f);
+            if (!glass) return;
+            for (int i = 0; i < 8; i++)
+            {
+                float x = (next() - .5f) * half * 1.6f;
+                float z = next() * .71f - .63f;
+                mesh.Triangle(Glass, Point(x, .007f, z), Point(x - .06f, .012f, z + .085f),
+                    Point(x + .082f, .016f, z + .13f * next()));
+            }
         }
 
         public static void Foundation(BlockMesh mesh, Site site, Paint wall)

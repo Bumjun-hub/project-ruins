@@ -6,7 +6,7 @@ namespace ProjectRuins.WorldGeneration
 {
     // One immutable mesh per set of impacts. RuinsImpact evaluates every burst from the same
     // absolute clock as the slabs, including while scrubbing backwards or recording.
-    internal sealed class ImpactMesh
+    internal sealed partial class ImpactMesh
     {
         private readonly List<Vector3> centres = new();
         private readonly List<Vector4> corners = new(), timing = new(), travel = new();
@@ -23,6 +23,7 @@ namespace ProjectRuins.WorldGeneration
             int variant, int level)
         {
             Burst((float)fall.Release, (float)fall.Impact, edge, contact, outward, variant, level, false, fall.Baked);
+            if (fall.Baked) Spall((float)fall.Impact, contact, outward, level);
         }
 
         public void Ground(float time, Vector3 point, Vector3 direction, int variant) =>
