@@ -16,6 +16,7 @@ namespace ProjectRuins.WorldGeneration
         public SimulationClock Clock => session.Clock;
         public DecayEnvironment Climate => session.Climate;
         private GameObject northCap;
+        private readonly List<GameObject> northInfill = new();
         private int northSlot;
         private Matrix4x4 regionMatrix;
         public NorthRoadView NorthRoad { get; private set; }
@@ -53,14 +54,14 @@ namespace ProjectRuins.WorldGeneration
             float remaining = CityPlan.Intersection[Heading.North].Z - localEye.z;
             if (NorthRoad != null)
             {
-                if (remaining > 20 || lateral > 19) CloseNorth();
+                if (remaining > 20 || (lateral > 19 && !CityPlan.InsideNeighborhood(localEye.x, localEye.z))) CloseNorth();
                 return;
             }
-            if (remaining > 12 || lateral > 14) return;
-            var next = new NorthRoadView(northCap, session.Seed);
+            if (remaining > 12 || (lateral > 14 && !CityPlan.InsideNeighborhood(localEye.x, localEye.z))) return;
+            var next = new NorthRoadView(session.Seed, northCap, northInfill);
             try
             {
-                next.Prepare(palette, surfaceValues.Length - 1, northSlot);
+                next.Prepare(northCap.transform.parent, palette, surfaceValues.Length - 1, northSlot);
                 WriteNorth(next.Evaluate(Clock.Year, Climate));
                 next.Show();
                 NorthRoad = next;
@@ -211,7 +212,7 @@ namespace ProjectRuins.WorldGeneration
 #if UNITY_EDITOR
             generatedSeed = seed;
 #endif
-            // Texel zero is clear for trees. The unused final texel belongs to the trial road.
+            // Texel zero is clear for trees. The unused final texel belongs to the EP.02 road.
             surfaceValues = new Color[sites.Count + 1];
             decayMap = new Texture2D(surfaceValues.Length, 1, TextureFormat.RGBAFloat, false, true)
             {
@@ -251,7 +252,7 @@ namespace ProjectRuins.WorldGeneration
                 }
                 if (site.Kind is SiteKind.Road or SiteKind.Pavement)
                 {
-                    var cap = StreetHorizon.Build(generated, site, slot, palette, meshes);
+                    var cap = StreetHorizon.Build(generated, site, slot, palette, meshes, northInfill);
                     if (site.Id == CityPlan.Intersection[Heading.North].RoadId)
                     {
                         northCap = cap;
@@ -319,7 +320,7 @@ namespace ProjectRuins.WorldGeneration
             regionMatrix = Matrix4x4.identity;
             if (transform.worldToLocalMatrix != regionMatrix) ApplySpace();
             ApplyClimate();
-            if (reopen) ObserveNorth(new Vector3(0, 0, CityPlan.TrialCentre));
+            if (reopen) ObserveNorth(new Vector3(0, 0, CityPlan.NeighborhoodCentre));
         }
 
         private static GameObject Child(string label, Transform parent)
@@ -342,6 +343,7 @@ namespace ProjectRuins.WorldGeneration
         private void Clear()
         {
             NorthRoad?.Release();
+            northInfill.Clear();
             NorthRoad = null;
             northCap = null;
             vegetation?.Dispose();

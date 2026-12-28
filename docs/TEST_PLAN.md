@@ -432,3 +432,13 @@ Unity 6000.7.0f1, Windows DX12에서 Git 기본 씬(Seed 1707)을 사용했다. 
 | 11~13 | 실제 모델 참조와 권리 기록, [Profiler 측정](PERFORMANCE.md), Windows 빌드·오프라인 실행·재실행, 촬영물 검수 |
 
 그래픽 개선 전후 비교는 [로드맵](ROADMAP.md)의 11.5 기준을 따른다. EP.01 단독판의 실제 실행 결과는 위 Phase 13 기록을 참고한다.
+
+## Phase 23 · EP.02 독립 씬과 북쪽 연결
+
+Unity 6000.7.0f1, Windows DX12의 별도 검증 프로젝트에서 Git 기본 교차로 씬과 [주택가 씬](../Assets/ProjectRuins/Scenes/SilentNeighborhood.unity)을 사용했다. `-runTests -testPlatform EditMode -assemblyNames ProjectRuins.Tests`로 Play 모드 전환을 포함한 142건을 실행해 실패·건너뜀 없이 통과했다. 로컬 결과는 `Builds/Phase19-Check/Logs/EP02/Final.xml`에 있다.
+
+- [지역 연결 검사](../Assets/ProjectRuins/Tests/Editor/CityLinkTests.cs)에서 도시 Seed 1716, 고온다습, 50년의 주택 8채 배치, 정원 나무 크기, 노면 상태가 독립·연결 모드에서 같았다. 1,000년을 거쳐 50년으로 되돌리면 원래 크기가 복원됐다.
+- 교차로에서 북쪽 끝 Z=103.75m까지 이동했다. 정원에서 남쪽 경계를 통과하지 않고 도로로 돌아와 Z=18.25m까지 후퇴한 후 원경 복원과 주택가 해제를 확인했다. 1,000년으로 바꿔 재진입한 뒤 50년 상태를 다시 확인했다.
+- 첫 검사에서 Seed 교체 직후 이전 루트를 참조한 문제와 복귀 경로를 늘린 뒤 재진입 거리가 부족했던 문제를 수정했다. 현재 연결된 루트와 카메라의 실제 위치를 검사한다.
+- 별도 촬영 검사에서 독립 씬의 Seed 1707, 온대 0년·100년과 연결 씬의 Seed 1716, 고온다습 50년을 1280×720으로 확인했다. 로컬 `Recordings/Phase23`에 세 장을 보관했다. 독립과 연결의 원경 및 그림자는 비교 대상에서 제외했다.
+- 이동은 카메라 API로 검사했다. 실제 키보드·마우스 입력, 주택가 전용 Windows 빌드와 성능 측정은 이번에 진행하지 않았다.

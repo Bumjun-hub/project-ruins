@@ -47,7 +47,9 @@ EP.05 기차역 ── EP.01 교차로 ── EP.04 쇼핑몰
 | EP01.E | (44, 0, 0) | +X | E-road |
 | EP01.W | (-44, 0, 0) | −X | W-road |
 
-[CityPlan](../Assets/ProjectRuins/Scripts/Simulation/CityPlan.cs) v1에서 EP01.N과 NorthTrial.S가 만난다. 임시 도로는 폭 16m, 왕복 4차로, 길이 20m다. 중심은 (0, 0, 54), 남단은 (0, 0, 44)다. 보도는 기존 포장 중 차도 옆 3m씩을 시험 범위로 사용한다. 높이·경사·차선 수·폭·방향과 위치를 비교한 뒤 연결한다. 위치 오차 허용 범위는 축마다 1mm다. 접속점 데이터의 배치 회전은 90° 단위다. EP.02는 후속 단계에서 NorthTrial을 교체한다.
+[CityPlan](../Assets/ProjectRuins/Scripts/Simulation/CityPlan.cs)의 EP01.N과 EP02.S가 도시 좌표 (0, 0, 44)에서 만난다. EP.02의 중심은 (0, 0, 74), 남단 지역 좌표는 (0, 0, −30)이다. 폭 16m, 왕복 4차로, 양쪽 3m 보도의 단면을 공유한다. 길이 60m의 도로와 정원을 포함한 지역 폭은 58m다. 위치 오차는 축마다 1mm까지 허용한다.
+
+[주택 배치](../Assets/ProjectRuins/Scripts/Simulation/NeighborhoodPlan.cs)는 도시 Seed에서 EP02의 Seed를 얻은 뒤 E-1~4, W-1~4로 집마다 층수·후퇴 거리·나무 성장 속도를 정한다. 독립 씬과 연결 모드는 [같은 뷰](../Assets/ProjectRuins/Scripts/WorldGeneration/NorthRoadView.cs)를 사용한다. 독립 씬은 지역 원점에 생성하며 보도와 바깥 건물을 자체 생성한다. 연결 모드에서는 교차로 보도를 그대로 쓰고 부지에 겹치는 원경 건물만 숨긴다. 두 모드의 비교 대상은 배치, 노면 노후도와 정원의 상태다. 주변 배경과 그림자는 다를 수 있다.
 
 ## 시간과 기후
 
@@ -61,13 +63,13 @@ EP.05 기차역 ── EP.01 교차로 ── EP.04 쇼핑몰
 
 이웃이 준비되기 전에는 기존 도로와 원경을 유지한다. 준비가 끝나면 같은 프레임에 경계 마감과 실제 구간을 교체한다. 실패하면 이동 가능한 경계를 유지하고 재시도한다. 멀어질 때는 진입 거리보다 더 떨어진 뒤 해제해 경계 왕복 시 반복 로딩을 줄인다. 지역 소유 메시·재질·텍스처와 이벤트 구독만 정리한다.
 
-## Phase 11.6 구현과 검증 범위
+## Phase 23 구현과 검증 범위
 
 | 코드 | 동작 |
 | --- | --- |
-| [IntersectionWorld](../Assets/ProjectRuins/Scripts/WorldGeneration/IntersectionWorld.cs) | 단독·시험 모드에서 한 세션을 사용한다. 현재 위치가 교차로 기준 Z ≥ 32m이고 도로 축에서 14m 이내이면 연결부를 준비한다. Z < 24m 또는 도로 축에서 19m를 초과하면 해제한다. |
-| [StreetSurface](../Assets/ProjectRuins/Shaders/StreetSurface.shader) | 지역 좌표에서 노면과 접촉 그림자를 계산한다. 북쪽은 기존 44~124m 배경 차도를 숨기고 44~64m 임시 도로와 64~124m 배경으로 교체한다. 다른 방향과 보도는 유지한다. |
-| [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs) | 기존 지역 루트 변환을 가시 범위와 렌더링에 공통으로 적용한다. 임시 도로에는 별도 식생이나 렌더링 콜백이 없다. |
-| [TimelapseShot](../Assets/ProjectRuins/Scripts/Camera/TimelapseShot.cs) | 기존 촬영 경로를 지역 기준으로 해석한다. 북쪽 시험에서 프레임을 기록하기 전에 동기식으로 연결 상태를 갱신한다. 촬영이 끝나면 원래 시점과 연결 상태로 돌아온다. |
+| [IntersectionWorld](../Assets/ProjectRuins/Scripts/WorldGeneration/IntersectionWorld.cs) | 교차로와 북쪽 주택가가 한 세션을 사용한다. 현재 위치가 교차로 기준 Z ≥ 32m이고 도로 축에서 14m 이내이면 연결부를 준비한다. 주택가 안에서는 정원으로 이동해도 연결을 유지한다. 구역 밖에서 Z < 24m 또는 도로 축에서 19m를 초과하면 해제한다. |
+| [StreetSurface](../Assets/ProjectRuins/Shaders/StreetSurface.shader) | 지역 좌표에서 노면과 접촉 그림자를 계산한다. 북쪽은 기존 44~124m 배경 차도를 숨기고 44~104m 주택가와 104~124m 배경으로 교체한다. 다른 방향과 보도는 유지한다. |
+| [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs) | 기존 지역 루트 변환을 가시 범위와 렌더링에 공통으로 적용한다. 주택가의 정원 나무는 절대 연도와 기후가 바뀔 때 크기를 다시 계산한다. |
+| [TimelapseShot](../Assets/ProjectRuins/Scripts/Camera/TimelapseShot.cs) | 기존 촬영 경로를 지역 기준으로 해석한다. 북쪽 주택가에서 프레임을 기록하기 전에 동기식으로 연결 상태를 갱신한다. 촬영이 끝나면 원래 시점과 연결 상태로 돌아온다. |
 
 현재 임계 거리는 시험값이다. 실제 인접 지역의 비동기 로딩·실패 복구와 교차로 자체의 해제는 후속 지역 제작 범위다. [지역 연결 검증 계획](TEST_PLAN.md#지역-연결-검증-계획)에서 시험 범위를 구분한다.

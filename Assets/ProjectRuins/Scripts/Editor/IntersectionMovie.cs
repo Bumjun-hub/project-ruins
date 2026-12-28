@@ -109,8 +109,8 @@ namespace ProjectRuins.Editor
                 log.WriteLine(FormattableString.Invariant($"{frame},{year:R},{p.x:R},{p.y:R},{p.z:R},{q.x:R},{q.y:R},{q.z:R},{q.w:R},{camera.fieldOfView:R},{hash}"));
                 var link = host.NorthRoad;
                 var eye = host.transform.InverseTransformPoint(p);
-                bool inside = link != null && CityPlan.InsideTrial(eye.x, eye.z);
-                var area = inside ? CityPlan.NorthTrial : CityPlan.Intersection;
+                bool inside = link != null && CityPlan.InsideNeighborhood(eye.x, eye.z);
+                var area = inside ? CityPlan.Neighborhood : CityPlan.Intersection;
                 var root = inside ? link.Root : host.transform;
                 var local = root.InverseTransformPoint(p);
                 var rotation = Quaternion.Inverse(root.rotation) * q;

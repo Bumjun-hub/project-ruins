@@ -42,7 +42,7 @@ namespace ProjectRuins.Tests
         }
 
         [UnityTest]
-        public IEnumerator TrialViewOpensAndClosesFromTheExistingCameraMenu()
+        public IEnumerator NeighborhoodOpensAndClosesFromTheExistingCameraMenu()
         {
             var original = Camera.main.transform.position;
             Press("camera");

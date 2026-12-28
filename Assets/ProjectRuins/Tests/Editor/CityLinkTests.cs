@@ -22,12 +22,13 @@ namespace ProjectRuins.Tests
             var plan = CityPlan.Intersection;
             var north = plan[Heading.North];
             Assert.AreEqual("EP01/E-corner", plan.Qualify("E-corner"));
-            Assert.AreEqual(54, CityPlan.TrialCentre);
+            Assert.AreEqual(74, CityPlan.NeighborhoodCentre);
             Assert.AreEqual("EP01.N", plan.PortId(Heading.North));
-            Assert.AreEqual("NorthTrial.S", CityPlan.NorthTrial.PortId(Heading.South));
-            Assert.IsTrue(CityPlan.InsideTrial(10.5f, 44));
-            Assert.IsFalse(CityPlan.InsideTrial(0, 64.1f));
-            Assert.IsFalse(CityPlan.InsideTrial(12, 46));
+            Assert.AreEqual("EP02.S", CityPlan.Neighborhood.PortId(Heading.South));
+            Assert.IsTrue(CityPlan.InsideNeighborhood(10.5f, 44));
+            Assert.IsFalse(CityPlan.InsideNeighborhood(0, 104.1f));
+            Assert.IsTrue(CityPlan.InsideNeighborhood(22, 46));
+            Assert.IsFalse(CityPlan.InsideNeighborhood(29.1f, 46));
             for (int i = 0; i < 4; i++)
             {
                 var end = plan[(Heading)i];
@@ -38,16 +39,16 @@ namespace ProjectRuins.Tests
                 Assert.AreEqual(4, end.Lanes);
                 Assert.AreEqual(0, end.Y);
                 Assert.AreEqual(.15f, end.Curb);
-                var other = CityPlan.NorthTrial[Heading.South].Placed(0, 0, CityPlan.TrialCentre, 0);
+                var other = CityPlan.Neighborhood[Heading.South].Placed(0, 0, CityPlan.NeighborhoodCentre, 0);
                 north.Placed(12, 3, -19, i).RequireMate(other.Placed(12, 3, -19, i));
             }
             foreach (var seed in new[] { 1707, 1716 })
             {
                 Assert.AreEqual(seed, plan.SeedFor(seed));
-                int derived = CityPlan.NorthTrial.SeedFor(seed);
-                CityPlan.Validate(CityPlan.NorthTrial, plan);
+                int derived = CityPlan.Neighborhood.SeedFor(seed);
+                CityPlan.Validate(CityPlan.Neighborhood, plan);
                 Assert.AreNotEqual(seed, derived);
-                Assert.AreEqual(derived, CityPlan.NorthTrial.SeedFor(seed));
+                Assert.AreEqual(derived, CityPlan.Neighborhood.SeedFor(seed));
             }
         }
 
@@ -101,13 +102,13 @@ namespace ProjectRuins.Tests
                 var region = world.NorthRoad;
                 var mesh = region.Root.Find("approach").GetComponent<MeshFilter>().sharedMesh;
                 Assert.IsFalse(cap.gameObject.activeSelf);
-                Assert.AreEqual(20, mesh.bounds.size.x, .001f);
+                Assert.AreEqual(60, mesh.bounds.size.x, .001f);
                 Assert.AreEqual(16, mesh.bounds.size.z, .001f);
                 var capSlot = cap.GetComponent<MeshFilter>().sharedMesh.uv2[0].x;
                 var uv = new System.Collections.Generic.List<Vector3>();
                 mesh.GetUVs(0, uv);
                 Assert.AreEqual(mesh.vertexCount, uv.Count);
-                Assert.IsTrue(uv.All(p => p.z == capSlot && p.y == 10));
+                Assert.IsTrue(uv.All(p => p.z == capSlot && p.y == 30));
                 Assert.AreEqual(6, region.Root.GetComponents<BoxCollider>().Length);
                 Assert.IsTrue(parent.Find("S-road - backdrop").gameObject.activeSelf);
                 Assert.AreEqual(1, world.GetComponentsInChildren<IntersectionHud>().Length);
@@ -178,7 +179,7 @@ namespace ProjectRuins.Tests
             var verts = strip.GetComponent<MeshFilter>().sharedMesh.vertices
                 .Select(v => root.InverseTransformPoint(strip.TransformPoint(v))).ToArray();
             Assert.AreEqual(44, verts.Min(v => v.z), .001f);
-            Assert.AreEqual(64, verts.Max(v => v.z), .001f);
+            Assert.AreEqual(104, verts.Max(v => v.z), .001f);
             foreach (float stripe in new[] { .14f, 4, 7.66f })
             foreach (int side in new[] { -1, 1 })
                 Assert.IsTrue(verts.Any(v => Mathf.Abs(v.z - 44) < .001f &&
@@ -202,7 +203,85 @@ namespace ProjectRuins.Tests
             world.Generate(1707);
             yield return null;
             Assert.AreEqual(6, world.NorthRoad.Root.GetComponents<BoxCollider>().Length);
-            Assert.AreEqual(1, root.GetComponentsInChildren<Transform>().Count(t => t.name == CityPlan.NorthTrial.Id));
+            Assert.AreEqual(1, root.GetComponentsInChildren<Transform>().Count(t => t.name == CityPlan.Neighborhood.Id));
+        }
+
+        [Test]
+        public void EightLotsHaveStableIdentitiesAndClimateResponsiveGardens()
+        {
+            var seed = CityPlan.Neighborhood.SeedFor(1707);
+            var lots = NeighborhoodPlan.Generate(seed);
+            Assert.AreEqual(8, lots.Select(l => l.Id).Distinct().Count());
+            CollectionAssert.AreEqual(lots, NeighborhoodPlan.Generate(seed));
+            CollectionAssert.AreNotEqual(lots, NeighborhoodPlan.Generate(CityPlan.Neighborhood.SeedFor(1716)));
+            foreach (var lot in lots)
+            {
+                Assert.AreEqual(0, lot.Growth(0, DecayEnvironment.Baseline));
+                Assert.Greater(lot.Growth(50, ClimateModel.Preset(ClimatePreset.Tropical)),
+                    lot.Growth(50, ClimateModel.Preset(ClimatePreset.Arid)));
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => lot.Growth(double.NaN, DecayEnvironment.Baseline));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator StandaloneAndConnectedGardensAgreeAfterSeekingAndReturning()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(NeighborhoodScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var stand = Object.FindAnyObjectByType<NeighborhoodWorld>();
+            Assert.IsNull(Object.FindAnyObjectByType<IntersectionWorld>());
+            Assert.IsNotNull(stand.View);
+            Assert.AreEqual(Vector3.zero, stand.View.Root.position);
+            var tropical = ClimateModel.Preset(ClimatePreset.Tropical);
+            stand.Generate(1716);
+            stand.SetClimate(tropical);
+            stand.Clock.Seek(50);
+            var expected = stand.View.Lots.ToArray();
+            var wear = stand.View.State;
+            Vector3[] Scales(NorthRoadView area) => expected.Select(l =>
+                area.Root.Find(l.Id + "/" + l.Id + " garden").localScale).ToArray();
+            var sizes = Scales(stand.View);
+            stand.Clock.Seek(1000);
+            CollectionAssert.AreNotEqual(sizes, Scales(stand.View));
+            stand.Clock.Seek(50);
+            CollectionAssert.AreEqual(sizes, Scales(stand.View));
+
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var city = Object.FindAnyObjectByType<IntersectionWorld>();
+            city.Generate(1716);
+            city.Clock.Seek(50);
+            city.SetClimate(tropical);
+            var director = new CinematicCamera(city, Camera.main);
+            director.SelectNorth();
+            director.Move(Vector3.forward, Vector2.zero, 80);
+            Assert.AreEqual(103.75f, Camera.main.transform.position.z, .001f);
+            Assert.AreEqual(74, city.NorthRoad.Root.localPosition.z);
+            Assert.AreEqual(wear, city.NorthRoad.State);
+            CollectionAssert.AreEqual(expected, city.NorthRoad.Lots);
+            CollectionAssert.AreEqual(sizes, Scales(city.NorthRoad));
+            var activeRoot = city.NorthRoad.Root.parent;
+            var horizon = activeRoot.Find("E-block - backdrop/North skyline");
+            Assert.IsTrue(activeRoot.gameObject.activeInHierarchy);
+            Assert.IsFalse(horizon.gameObject.activeSelf);
+            director.Move(Vector3.right, Vector2.zero, 20);
+            Assert.IsNotNull(city.NorthRoad);
+            director.Move(Vector3.back, Vector2.zero, 65);
+            Assert.AreEqual(44.25f, Camera.main.transform.position.z, .001f);
+            director.Move(Vector3.left, Vector2.zero, 20);
+            director.Move(Vector3.back, Vector2.zero, 26);
+            Assert.AreEqual(18.25f, Camera.main.transform.position.z, .001f);
+            Assert.IsNull(city.NorthRoad);
+            Assert.IsTrue(horizon.gameObject.activeInHierarchy);
+            city.Clock.Seek(1000);
+            director.Move(Vector3.forward, Vector2.zero, 60);
+            Assert.NotNull(city.NorthRoad);
+            Assert.AreEqual(78.25f, Camera.main.transform.position.z, .001f);
+            city.Clock.Seek(50);
+            CollectionAssert.AreEqual(sizes, Scales(city.NorthRoad));
         }
 
         [UnityTearDown]

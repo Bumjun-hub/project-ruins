@@ -81,20 +81,21 @@ namespace ProjectRuins.Simulation
     public static class CityPlan
     {
         public const string IntersectionId = "EP01";
-        public const float TrialLength = 20;
+        public const float NeighborhoodLength = 60;
+        public const float NeighborhoodHalfWidth = 29;
         private const float Edge = IntersectionPlan.Radius;
         public static readonly RegionPlan Intersection = new(IntersectionId, IntersectionPlan.Version,
             new RoadPort("N-road", Heading.North, 0, Edge), new RoadPort("S-road", Heading.South, 0, -Edge),
             new RoadPort("E-road", Heading.East, Edge, 0), new RoadPort("W-road", Heading.West, -Edge, 0));
-        public static readonly RegionPlan NorthTrial = new("NorthTrial", 1,
-            new RoadPort("approach", Heading.South, 0, -TrialLength / 2));
-        public static float TrialCentre => Intersection[Heading.North].Z - NorthTrial[Heading.South].Z;
+        public static readonly RegionPlan Neighborhood = new("EP02", 1,
+            new RoadPort("approach", Heading.South, 0, -NeighborhoodLength / 2));
+        public static float NeighborhoodCentre => Intersection[Heading.North].Z - Neighborhood[Heading.South].Z;
 
-        public static bool InsideTrial(float x, float z)
+        public static bool InsideNeighborhood(float x, float z)
         {
             var port = Intersection[Heading.North];
-            return Math.Abs(x - port.X) <= port.Width / 2 + port.WalkWidth &&
-                z >= port.Z && z <= port.Z + TrialLength;
+            return Math.Abs(x - port.X) <= NeighborhoodHalfWidth &&
+                z >= port.Z && z <= port.Z + NeighborhoodLength;
         }
 
         public static void Validate(params RegionPlan[] regions)

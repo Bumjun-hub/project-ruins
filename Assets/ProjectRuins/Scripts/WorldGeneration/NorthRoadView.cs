@@ -1,59 +1,102 @@
+using System.Collections.Generic;
 using ProjectRuins.Simulation;
 using UnityEngine;
 
 namespace ProjectRuins.WorldGeneration
 {
-    // A temporary, synchronously prepared neighbour. The adjoining block meshes already
-    // own both sidewalks. They stay visible and contribute only one set of surfaces.
+    // Shared EP.02 view. Connected mode borrows the intersection's pavements and palette.
     public sealed class NorthRoadView
     {
         private readonly GameObject cap;
         private readonly DecayModel asphalt;
-        private Mesh roadMesh, tailMesh;
+        private readonly List<Mesh> owned = new();
+        private readonly List<GameObject> infill;
+        private readonly GardenLot[] lots;
+        private readonly Transform[] gardens;
+        public IReadOnlyList<GardenLot> Lots => lots;
         public Transform Root { get; private set; }
         public int Seed { get; }
         public DecayState State { get; private set; }
 
-        internal NorthRoadView(GameObject cap, int citySeed)
+        internal NorthRoadView(int citySeed, GameObject cap = null, List<GameObject> infill = null)
         {
             this.cap = cap;
-            Seed = CityPlan.NorthTrial.SeedFor(citySeed);
-            asphalt = new DecayModel(Seed, CityPlan.NorthTrial[Heading.South].RoadId, DecayMaterial.Asphalt);
+            this.infill = infill;
+            Seed = CityPlan.Neighborhood.SeedFor(citySeed);
+            lots = NeighborhoodPlan.Generate(Seed);
+            gardens = new Transform[lots.Length];
+            asphalt = new DecayModel(Seed, CityPlan.Neighborhood[Heading.South].RoadId, DecayMaterial.Asphalt);
         }
 
-        internal void Prepare(Material[] palette, int slot, int capSlot)
+        internal void Prepare(Transform parent, Material[] palette, int slot, int capSlot)
         {
-            CityPlan.Validate(CityPlan.Intersection, CityPlan.NorthTrial);
+            CityPlan.Validate(CityPlan.Intersection, CityPlan.Neighborhood);
             var port = CityPlan.Intersection[Heading.North];
-            float centre = CityPlan.TrialCentre;
-            CityPlan.NorthTrial[Heading.South].Placed(0, 0, centre, 0).RequireMate(port);
-            Root = new GameObject(CityPlan.NorthTrial.Id) { hideFlags = HideFlags.DontSave }.transform;
+            float centre = CityPlan.NeighborhoodCentre;
+            CityPlan.Neighborhood[Heading.South].Placed(0, 0, centre, 0).RequireMate(port);
+            Root = new GameObject(CityPlan.Neighborhood.Id) { hideFlags = HideFlags.DontSave }.transform;
             Root.gameObject.SetActive(false);
-            Root.SetParent(cap.transform.parent, false);
-            Root.localPosition = new Vector3(port.X, port.Y, centre);
-            float half = CityPlan.TrialLength / 2;
-            roadMesh = Strip("approach", -half, half, slot);
+            Root.SetParent(parent, false);
+            if (cap) Root.localPosition = new Vector3(port.X, port.Y, centre);
+            float half = CityPlan.NeighborhoodLength / 2;
+            var roadMesh = Strip("approach", -half, half, slot);
             // A region has its own wear rate, but both joints meet the parent road exactly.
             var seam = roadMesh.vertices;
             for (int i = 0; i < seam.Length; i++) seam[i] = new Vector3(seam[i].x, half, capSlot);
             roadMesh.SetUVs(0, seam);
-            tailMesh = Strip("distant road", half, StreetHorizon.End - centre, capSlot);
-            // The crossing test also supplies the previously visual-only approach with walkable surfaces.
-            Ground(0, CityPlan.TrialLength);
-            float run = port.Z - port.Width / 2;
-            Ground(-half - run / 2, run);
+            Strip("distant road", half, StreetHorizon.End - centre, capSlot);
+            Ground(0, CityPlan.NeighborhoodLength);
+            if (cap)
+            {
+                float run = port.Z - port.Width / 2;
+                Ground(-half - run / 2, run);
+            }
+            else
+            {
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var ground = new BlockMesh();
+                    ground.Box(Paint.Paving, side*38,.05f,0,60,.2f,100);
+                    ground.Box(Paint.Curb, side*8.14f,.15f,0,.28f,.024f,100);
+                    for (int row = 0; row < 10; row++)
+                        ground.DistantTree(Seed ^ (row*31),new Vector3(side*31,.15f,row*8-36));
+                    Add(ground, side < 0 ? "West walk" : "East walk", slot);
+                    Add(GardenHouse.Horizon(side, Seed), side < 0 ? "South backdrop" : "North backdrop", slot);
+                }
+                Strip("southern approach", -50, -half, slot);
+            }
+            for (int i = 0; i < lots.Length; i++)
+            {
+                var lot = lots[i];
+                var parcel = Add(GardenHouse.Build(lot), lot.Id, slot);
+                parcel.localPosition = new Vector3(lot.X, port.Curb, lot.Z);
+                if (lot.X < 0) parcel.localRotation = Quaternion.Euler(0,180,0);
+                var tree = new BlockMesh();
+                tree.DistantTree(lot.Variant, Vector3.zero);
+                var canopy = Add(tree, lot.Id + " garden", slot);
+                canopy.SetParent(parcel, false);
+                canopy.localPosition = new Vector3(-Mathf.Abs(lot.X)+14,.05f, (lot.Variant & 4) == 0 ? 3.7f : -3.7f);
+                gardens[i] = canopy;
+            }
 
             Mesh Strip(string label, float start, float end, int surface)
             {
                 var builder = new BlockMesh();
                 StreetHorizon.Avenue(builder, start, end, centre);
+                var strip = Add(builder, label, surface);
+                strip.localRotation = Quaternion.Euler(0, -90, 0);
+                return strip.GetComponent<MeshFilter>().sharedMesh;
+            }
+
+            Transform Add(BlockMesh builder, string label, int surface)
+            {
                 var go = new GameObject(label) { hideFlags = HideFlags.DontSave };
                 go.transform.SetParent(Root, false);
-                go.transform.localRotation = cap.transform.localRotation;
                 var mesh = builder.Finish(label, palette, surface, out var materials);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 go.AddComponent<MeshRenderer>().sharedMaterials = materials;
-                return mesh;
+                owned.Add(mesh);
+                return go.transform;
             }
 
             void Ground(float z, float length)
@@ -73,13 +116,16 @@ namespace ProjectRuins.WorldGeneration
 
         internal Color Evaluate(double year, DecayEnvironment climate)
         {
+            for (int i = 0; i < gardens.Length; i++)
+                gardens[i].localScale = Vector3.one * (.45f + 1.23f * lots[i].Growth(year, climate));
             State = asphalt.Evaluate(year, climate);
             return new Color((float)State.Wear, 0, (float)State.Wear, (float)State.Wear);
         }
 
         internal void Show()
         {
-            cap.SetActive(false);
+            if (cap) cap.SetActive(false);
+            if (infill != null) foreach (var tower in infill) tower.SetActive(false);
             Root.gameObject.SetActive(true);
         }
 
@@ -91,8 +137,9 @@ namespace ProjectRuins.WorldGeneration
                 IntersectionWorld.Release(Root.gameObject);
             }
             if (cap) cap.SetActive(true);
-            if (roadMesh) IntersectionWorld.Release(roadMesh);
-            if (tailMesh) IntersectionWorld.Release(tailMesh);
+            if (infill != null) foreach (var tower in infill) if (tower) tower.SetActive(true);
+            foreach (var mesh in owned) IntersectionWorld.Release(mesh);
+            owned.Clear();
         }
     }
 }

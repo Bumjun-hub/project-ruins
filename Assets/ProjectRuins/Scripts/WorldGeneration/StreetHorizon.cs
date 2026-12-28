@@ -33,7 +33,7 @@ namespace ProjectRuins.WorldGeneration
                     if (hasCrossing && Mathf.Abs(x-crossing) < 3.6f) continue;
                     m.RoadMarking(Stripe, x, sign * 4, 2.6f, .13f);
                 }
-                // Positions belong to the avenue, even when the north approach is split at 64 m.
+                // Positions belong to the avenue, even when the north approach is split at a region boundary.
                 for (float x = 50; x <= 80; x += 10)
                     if (x >= start + origin && x < end + origin)
                         StreetGeometry.Drain(m, x - origin, sign);
@@ -43,9 +43,10 @@ namespace ProjectRuins.WorldGeneration
                     m.RoadMarking(Stripe, crossing, i, 2.7f, .52f);
         }
 
-        public static GameObject Build(Transform parent, Site site, int slot, Material[] palette, List<Mesh> owned)
+        public static GameObject Build(Transform parent, Site site, int slot, Material[] palette, List<Mesh> owned, List<GameObject> northInfill)
         {
             var m = new BlockMesh();
+            BlockMesh infill = null;
             const float mid = (Edge + End) / 2;
             if (site.Kind == SiteKind.Road)
             {
@@ -58,7 +59,8 @@ namespace ProjectRuins.WorldGeneration
                 m.Box(Paving, 66, h / 2 - .05f, mid, End - 8, h + .1f, End - Edge);
                 m.Box(Curb, mid, h, 8.14f, End - Edge, .024f, .28f);
                 m.Box(Curb, 8.14f, h, mid, .28f, .024f, End - Edge);
-                Blocks(m, site.Variant);
+                if (site.Turn is 0 or 3) infill = new BlockMesh();
+                Blocks(m, site.Variant, site.Turn, infill);
                 ServiceYard(m, site.Variant);
                 for (int direction = 0; direction < 2; direction++)
                 {
@@ -97,6 +99,17 @@ namespace ProjectRuins.WorldGeneration
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterials = materials;
+            if (infill != null)
+            {
+                var towers = new GameObject("North skyline") { hideFlags = HideFlags.DontSave };
+                towers.transform.SetParent(go.transform, false);
+                var skyline = infill.Finish(towers.name, palette, slot, out var paints);
+                skyline.UploadMeshData(true);
+                owned.Add(skyline);
+                towers.AddComponent<MeshFilter>().sharedMesh = skyline;
+                towers.AddComponent<MeshRenderer>().sharedMaterials = paints;
+                northInfill.Add(towers);
+            }
             return go;
         }
 
@@ -128,7 +141,7 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        private static void Blocks(BlockMesh m, int variant)
+        private static void Blocks(BlockMesh background, int variant, int turn, BlockMesh infill)
         {
             var rng = new System.Random(variant);
             float Range(float min, float max) => Mathf.Lerp(min, max, (float)rng.NextDouble());
@@ -138,6 +151,9 @@ namespace ProjectRuins.WorldGeneration
                 if (i < 2 && j < 2) continue;
                 // Leave open courtyards behind the corner lots for the apartment camera.
                 if (i is 1 or 2 && j is 1 or 2) continue;
+                // Keep the original random stream and hide only towers on the eight lots.
+                bool north = (turn == 0 && i == 0 && j < 5) || (turn == 3 && j == 0 && i < 5);
+                var m = north ? infill : background;
                 int ring = Mathf.Max(i, j);
                 float x = i == 5 ? 116 : 22 + i * 19 + Range(-1, 1);
                 float z = j == 5 ? 116 : 22 + j * 19 + Range(-1, 1);

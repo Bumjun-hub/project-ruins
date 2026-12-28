@@ -16,7 +16,7 @@ namespace ProjectRuins.UI
         private static readonly int[] Rates = { 1, 5, 10, 25, 100 };
         private static readonly int[] Years = { 0, 1, 10, 25, 50, 100, 250, 500, 1000 };
         private static readonly string[] Climates = { "온대", "건조", "고온다습", "한랭", "강풍 해안" };
-        private static readonly string[] Views = { "교차로", "가로수", "모퉁이 상가", "횡단보도", "자유 이동", "드론", "북쪽 연결 시험" };
+        private static readonly string[] Views = { "교차로", "가로수", "모퉁이 상가", "횡단보도", "자유 이동", "드론", "북쪽 주택가" };
         private static readonly string[] Percent = MakePercent();
         private static string[] MakePercent()
         {
@@ -368,10 +368,10 @@ namespace ProjectRuins.UI
             if (!director.Running)
             {
                 director.Navigate(Time.unscaledDeltaTime);
-                if (director.NorthTrial && sceneCamera)
+                if (director.NorthRoute && sceneCamera)
                 {
                     var p = world.transform.InverseTransformPoint(sceneCamera.transform.position);
-                    string status = world.NorthRoad != null && CityPlan.InsideTrial(p.x, p.z) ? "북쪽  ·  임시 도로" :
+                    string status = world.NorthRoad != null && CityPlan.InsideNeighborhood(p.x, p.z) ? "EP.02  ·  주택가" :
                         world.NorthRoad != null ? "EP.01  ·  북쪽 연결" : "EP.01  ·  연결 해제";
                     if (cameraMenu.text != status) cameraMenu.text = status;
                 }

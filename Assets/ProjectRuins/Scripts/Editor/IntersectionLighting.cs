@@ -57,6 +57,15 @@ namespace ProjectRuins.Editor
         public static void Apply(IntersectionWorld world, Camera camera, Light sun)
         {
             var surface = LoadShader("StreetSurface");
+            var data = new SerializedObject(world);
+            data.FindProperty("streetShader").objectReferenceValue = surface;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            world.Generate(world.Seed);
+            Morning(camera, sun);
+        }
+
+        internal static void Morning(Camera camera, Light sun)
+        {
             var shader = LoadShader("MorningSky");
             var sky = AssetDatabase.LoadAssetAtPath<Material>(SkyPath);
             if (!sky)
@@ -65,11 +74,6 @@ namespace ProjectRuins.Editor
                 sky = new Material(shader);
                 AssetDatabase.CreateAsset(sky, SkyPath);
             }
-            var data = new SerializedObject(world);
-            data.FindProperty("streetShader").objectReferenceValue = surface;
-            data.ApplyModifiedPropertiesWithoutUndo();
-            world.Generate(world.Seed);
-
             sun.type = LightType.Directional;
             sun.transform.rotation = Quaternion.Euler(11.5f, 174, 0);
             sun.color = new Color32(255, 201, 142, 255);
