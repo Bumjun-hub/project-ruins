@@ -392,6 +392,16 @@ Windows DX12의 별도 검증 복사본에서 Unity 6000.7.0f1로 `-runTests -te
 - 온대, 1920 × 1080에서 0 → 25 → 100 → 1,000 → 25 → 0년 순으로 촬영했다. 이전 소스 11개 구도 44장, 최종 소스는 자전거·좌석·배전함·주차장까지 15개 구도 60장이다. 되돌린 52쌍과 북쪽 연결 전·해제 후 8쌍의 PNG 바이트가 각각 일치했다. [구도와 육안 확인 기준](VISUAL_GUIDE.md)을 참고한다.
 - 로컬 `Recordings/Phase20/Compare.html`에서 사진을 비교한다. `Recordings/Phase20/Film/timelapse.mp4`는 0년의 다섯 구도를 담은 20초 무음 영상이다. 1920 × 1080, 600프레임의 순서와 화면 해시를 확인했다. [성능 측정](PERFORMANCE.md)은 Editor 기준이며 Windows 실행판은 갱신하지 않았다.
 
+## Phase 21 시네마틱 연출
+
+Unity 6000.7.0f1 Windows DX12 별도 검증본에서 `-runTests -testPlatform EditMode -assemblyNames ProjectRuins.Tests`로 140건을 실행했다. 실패나 건너뜀 없이 통과했다. 최종 결과는 로컬 `Builds/Phase19-Check/Logs/Phase21/Final.xml`에 있다.
+
+- [FilmEffectsTests](../Assets/ProjectRuins/Tests/Editor/FilmEffectsTests.cs)는 Seed와 기후 세 조합(1716 온대, 471 강풍 해안, 1707 건조)에서 여덟 동의 구획별 파손·접촉 연도를 촬영 프레임과 대조한다. 왕복 정점에서 분진 보정이 한 프레임 남던 현상을 고쳤다. 고속 촬영, 역재생, 오디오 재현성, 가로·세로의 진동과 스테레오 샘플 일치, 미리보기 중단 후 카메라와 오디오 정리도 확인했다.
+- [HUD 테스트](../Assets/ProjectRuins/Tests/Editor/IntersectionHudTests.cs)에서 구도 고정의 진동 비활성화, 진동·소리·색 보정 전환, 세로 화각과 Esc 복귀를 확인했다.
+- Seed 1716, 온대, 동쪽 상가 붕괴 45~53년을 같은 촬영 코드로 세 번 인코딩했다. 가로 1920×1080, 세로 1080×1920, 진동을 끈 가로 영상이 각각 300프레임이다. 세 영상의 연도와 파손·충격·분진 기록, 프레임별 오디오 시작점이 일치했다. 23개 프레임에서 충격이 있었다. 첫 접촉은 68번 프레임, 채널별 108,800번째 샘플(0 기준)이다. 가로와 세로의 카메라 위치·회전은 전부 같았고 진동을 끄면 300장 내내 같은 자세를 유지했다.
+- 세 MP4의 AAC 트랙을 Windows에서 48kHz 스테레오 PCM으로 디코딩했다. 세 WAV의 SHA-256이 일치했다. 왼쪽 채널과 인코딩 전 샘플의 상호상관은 지연 0샘플에서 최대 0.9894였다. 영상 길이는 10초, AAC 트랙은 끝에 256샘플(약 5.33ms)이 더 있다. 실제 출력 기기별 지연은 측정하지 않았다.
+- 로컬 `Recordings/Phase21/Compare.html`에서 [촬영 기준](VISUAL_GUIDE.md)에 맞춰 세 영상을 비교할 수 있다. 이번 검증은 타임랩스 촬영에 한정했다. 공개용 편집본과 Windows 실행판 갱신은 Phase 22 범위다.
+
 ## 지역 연결 검증 계획
 
 아래 항목은 [도시 연결 설계](CITY_PLAN.md)의 단계별 인수 조건이다. 11.6은 위에서 검증했고 EP.02 이후는 계획이다.

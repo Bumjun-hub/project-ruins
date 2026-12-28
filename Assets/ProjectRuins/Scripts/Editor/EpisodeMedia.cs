@@ -99,10 +99,15 @@ namespace ProjectRuins.Editor
                     eye.targetTexture = original;
                     RenderTexture.ReleaseTemporary(preview);
                 }
-                var settings = $"path={format},width={width},height={height},seconds={seconds},cut=2";
-                using var take = new IntersectionMovie(world, Path.Combine(folder, format), width, height, settings);
-                double previous = 0;
                 int last = Rate * seconds - 1;
+                var years = new double[last+1];
+                for (int i = 0; i <= last; i++)
+                    years[i] = (portrait ? Vertical(i, last) : Landscape(i, fall)).Item1;
+                var options = FilmOptions.Standard | (portrait ? FilmOptions.Portrait : FilmOptions.None);
+                using var effects = new FilmEffects(world, eye, years, null, options, false);
+                var settings = $"path={format},width={width},height={height},seconds={seconds},cut=3";
+                using var take = new IntersectionMovie(world, Path.Combine(folder, format), width, height, settings, effects);
+                double previous = 0;
                 for (int i = 0; i <= last; i++)
                 {
                     var (year, pose) = portrait ? Vertical(i, last) : Landscape(i, fall);
@@ -110,6 +115,7 @@ namespace ProjectRuins.Editor
                         throw new InvalidOperationException($"Invalid year at {format} frame {i}");
                     previous = year;
                     world.Clock.Seek(year);
+                    pose = effects.Apply(pose, i);
                     eye.transform.SetPositionAndRotation(pose.position, pose.rotation);
                     string still = i == 0 ? "Year-0000.png" : i == last ? "Year-1000.png" :
                         i == Rate * 14 + 24 && !portrait ? "Collapse.png" : null;

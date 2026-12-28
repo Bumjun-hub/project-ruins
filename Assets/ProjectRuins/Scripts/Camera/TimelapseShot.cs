@@ -10,8 +10,8 @@ namespace ProjectRuins.Cinematics
     // Preview and export sample the same closed interval, including both endpoints.
     public readonly struct TimelapseShot
     {
-        public const int Version = 1;
-        public const int Fps = 30;
+        public const int Version = 2;
+        public const int Fps = ImpactTimeline.Fps;
         public readonly ShotPath Path;
         public readonly ShotYears Years;
         public readonly int Seconds;

@@ -17,7 +17,7 @@ namespace ProjectRuins.Cinematics
     public sealed class CinematicCamera
     {
         // The editor registers its encoder. A player only needs the real-time preview.
-        public static Func<IntersectionWorld, TimelapseShot, Pose, IFrameWriter> OpenWriter { get; set; }
+        public static Func<IntersectionWorld, TimelapseShot, FilmEffects, IFrameWriter> OpenWriter { get; set; }
         private readonly IntersectionWorld world;
         private readonly Camera camera;
         private readonly SimulationClock clock;
@@ -28,6 +28,7 @@ namespace ProjectRuins.Cinematics
         private DecayEnvironment climate;
         private bool resume;
         private IFrameWriter writer;
+        private FilmEffects effects;
         public bool NorthTrial { get; private set; }
         public NavigationMode Mode { get; private set; }
         public bool Running { get; private set; }
@@ -124,7 +125,7 @@ namespace ProjectRuins.Cinematics
             return new Pose(p, rotation);
         }
 
-        public void Begin(TimelapseShot take, bool export)
+        public void Begin(TimelapseShot take, bool export, FilmOptions options = FilmOptions.Standard)
         {
             if (Running || !camera || take.FrameCount < 2) throw new InvalidOperationException("Invalid shot state.");
             if (export && OpenWriter == null) throw new NotSupportedException("No encoder registered.");
@@ -135,7 +136,21 @@ namespace ProjectRuins.Cinematics
             year = clock.Year;
             resume = clock.IsPlaying;
             rate = clock.YearsPerSecond;
-            writer = export ? OpenWriter(world, take, anchor) : null;
+            var years = new double[take.FrameCount];
+            for (int i = 0; i < years.Length; i++) years[i] = take.Sample(i, anchor).year;
+            if (take.Path == ShotPath.Hold) options &= ~FilmOptions.Shake;
+            effects = new FilmEffects(world, camera, years, take.BuildingId, options, !export);
+            try
+            {
+                writer = export ? OpenWriter(world, take, effects) ??
+                    throw new InvalidOperationException("Missing frame writer.") : null;
+            }
+            catch
+            {
+                effects.Dispose();
+                effects = null;
+                throw;
+            }
             elapsed = 0;
             frame = 0;
             Result = null;
@@ -165,7 +180,7 @@ namespace ProjectRuins.Cinematics
                 var pose = shot.Path == ShotPath.Hold ? anchor : ToCity(sample.pose);
                 if (NorthTrial) world.ObserveNorth(world.transform.InverseTransformPoint(pose.position));
                 clock.Seek(sample.year);
-                SetPose(pose);
+                SetPose(effects.Apply(pose, frame));
                 if (writer != null)
                 {
                     writer.Write(camera, frame);
@@ -194,6 +209,8 @@ namespace ProjectRuins.Cinematics
             finally
             {
                 writer = null;
+                effects.Dispose();
+                effects = null;
                 if (NorthTrial) world.ObserveNorth(world.transform.InverseTransformPoint(anchor.position));
                 if (camera) SetPose(anchor);
                 clock.Pause();

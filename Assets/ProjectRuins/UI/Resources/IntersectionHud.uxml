@@ -43,6 +43,12 @@
             <ui:VisualElement class="row" name="ranges"/>
             <ui:Label class="field" text="재생 길이"/>
             <ui:VisualElement class="row" name="duration"/>
+            <ui:VisualElement class="row" name="effects">
+                <ui:Button name="shake" text="진동"/>
+                <ui:Button name="sound" text="소리"/>
+                <ui:Button name="grade" text="색 보정"/>
+                <ui:Button name="portrait" text="세로"/>
+            </ui:VisualElement>
             <ui:Label class="hint" name="filmHint" text="촬영 중 UI 숨김   /   Esc 중단   /   종료 후 원래 시점 복귀"/>
             <ui:VisualElement class="row">
                 <ui:Button name="watch" text="미리보기"/>

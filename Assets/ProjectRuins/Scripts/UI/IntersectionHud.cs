@@ -37,6 +37,7 @@ namespace ProjectRuins.UI
         private int directionIndex, typeIndex;
         private int pathIndex, rangeIndex, seconds = 10;
         private bool exporting;
+        private FilmOptions filmOptions = FilmOptions.Standard;
         private UIDocument document;
         private PanelSettings panel;
         private FontAsset font;
@@ -249,6 +250,39 @@ namespace ProjectRuins.UI
             cinema.clicked += () => ToggleMenu(film);
             var normal = new[] { "0 → 1000년", "0 → 100년", "1000 → 0년" };
             var collapse = new[] { "붕괴", "붕괴 후 복원", "역재생" };
+            void Effect(string id, FilmOptions option)
+            {
+                var button = film.Q<Button>(id);
+                button.clicked += () =>
+                {
+                    filmOptions ^= option;
+                    UpdateEffects();
+                };
+            }
+            void UpdateEffects()
+            {
+                bool hold = pathIndex == (int)ShotPath.Hold;
+                var shake = film.Q<Button>("shake");
+                shake.SetEnabled(!hold);
+                Set(shake, "진동", !hold && (filmOptions & FilmOptions.Shake) != 0);
+                Set(film.Q<Button>("sound"), "소리", (filmOptions & FilmOptions.Sound) != 0);
+                Set(film.Q<Button>("grade"), "색 보정", (filmOptions & FilmOptions.Grade) != 0);
+                bool vertical = (filmOptions & FilmOptions.Portrait) != 0;
+                var format = film.Q<Button>("portrait");
+                format.text = vertical ? "세로 9:16" : "가로 16:9";
+                if (CinematicCamera.OpenWriter != null)
+                    filmStatus.text = (vertical ? "1080 × 1920" : "1920 × 1080") + "   /   30 fps   /   Recordings";
+                void Set(Button b, string title, bool enabled)
+                {
+                    b.text = title + (enabled ? " 켬" : " 끔");
+                    b.EnableInClassList("active", enabled);
+                }
+            }
+            Effect("shake", FilmOptions.Shake);
+            Effect("sound", FilmOptions.Sound);
+            Effect("grade", FilmOptions.Grade);
+            Effect("portrait", FilmOptions.Portrait);
+            UpdateEffects();
             void UpdateRangeTitle()
             {
                 bool falling = pathIndex == (int)ShotPath.Collapse;
@@ -262,6 +296,7 @@ namespace ProjectRuins.UI
             {
                 bool wasCollapse = pathIndex == (int)ShotPath.Collapse;
                 pathIndex = i;
+                UpdateEffects();
                 bool isCollapse = i == (int)ShotPath.Collapse;
                 if (isCollapse == wasCollapse) return;
                 UpdateRangeTitle();
@@ -280,7 +315,6 @@ namespace ProjectRuins.UI
             if (CinematicCamera.OpenWriter != null)
             {
                 record.clicked += () => StartTake(true);
-                filmStatus.text = "1920 × 1080   /   30 fps   /   프로젝트의 Recordings 폴더";
             }
             else record.style.display = DisplayStyle.None;
 
@@ -315,7 +349,7 @@ namespace ProjectRuins.UI
                     shot = new TimelapseShot(target.Placement, target.Structure, ShotYears.Fall + rangeIndex, seconds);
                 }
                 else shot = new TimelapseShot((ShotPath)pathIndex, (ShotYears)rangeIndex, seconds);
-                director.Begin(shot, export);
+                director.Begin(shot, export, filmOptions);
                 exporting = export;
                 CloseMenus();
                 hidden = true;

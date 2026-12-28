@@ -199,3 +199,10 @@ Blender 버전이나 물리 설정을 바꾸면 계산 결과가 달라질 수 �
 - [StreetFixtures](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetFixtures.cs)는 고정 시설을 보도 메시로 합친다. 생성 시 자전거 전체와 뒷바퀴만 남은 상태를 각각 만든다. `경과 연도 × RustRate`가 `61 + 보도 Variant % 47`에 도달하면 WorldSite가 메시와 재질 목록을 함께 교체한다. 큰 물리 오브젝트나 추가 충돌체는 없다.
 - 정류장과 벤치의 소지품은 제작 프리팹의 인스턴스에만 추가한다. 가까운 단계(LOD0)에 포함하고 `경과 연도 × WearRate`가 `3 + 좌석 Variant % 12` 미만일 때만 활성화한다. 두 전환 모두 연도와 기후로 다시 계산한다. 시점 탐색에 쓰는 창작 규칙이다.
 - [StreetHorizon](../Assets/ProjectRuins/Scripts/WorldGeneration/StreetHorizon.cs)은 교차로 중심에서 44~124m 구간을 그린다. 도로별 배수구는 50·60·70·80m, 횡단보도 중심은 72m에 고정한다. 북쪽 연결 시 중심 54m를 빼서 44~64m 시험 구간과 64~124m 원경을 만든다. 원경 건물은 보도의 노후도를 참조하고 별도 붕괴나 식생 계산에는 참여하지 않는다.
+
+## Phase 21 시네마틱 연출
+
+- [ImpactTimeline](../Assets/ProjectRuins/Scripts/Simulation/ImpactTimeline.cs)은 촬영 시작 시 출력 프레임별 절대 연도, Seed, 기후와 대상 ID로 연출을 계산한다. 건물 지정 촬영은 한 동, 일반 경로는 여덟 동의 `CollapseSequence.ForCell`을 사용한다. 바닥판이 떨어지기 시작하는 `Release`와 접촉하는 `Impact`를 해당 연도에 처음 도달한 프레임에 표시한다. 같은 프레임에 여러 구획이 부딪히면 강도를 포화시킨다. 왕복 촬영에서 정점의 두 번째 프레임부터는 새로운 충격을 만들지 않는다.
+- [StreetSound](../Assets/ProjectRuins/Scripts/Simulation/StreetSound.cs)는 외부 음원 없이 바람과 빗소리, 균열, 저음 충격과 흩어지는 잔해 소리를 합성한다. Seed로 고정한 잡음과 필터, 감쇠를 사용한다. 30fps에서 프레임마다 좌우 각 1,600개 샘플을 배정한다. 전체 48kHz 스테레오 버퍼를 시작할 때 한 번 만들며 10초당 약 3.66MiB다. 미리보기에서는 AudioClip도 생성한다.
+- [FilmEffects](../Assets/ProjectRuins/Scripts/Camera/FilmEffects.cs)는 각 프레임의 원래 자세에 감쇠 진동을 더한다. 상하 5.4cm, 피치 0.49°, 롤 0.31° 이내다. 구도 고정은 진동을 무시한다. 별도 URP Volume에서 분진이 올라올 때 노출과 대비, 채도를 낮추고 따뜻한 색을 더한다. 기존 ACES와 공유 프로필은 유지한다. 미리보기는 AudioSource를 사용하며 출력 시각과 세 프레임 넘게 어긋나면 재생 위치를 맞춘다. 종료·중단 시 임시 오브젝트를 해제하고 원래 화각과 뷰포트를 복원한다.
+- [IntersectionMovie](../Assets/ProjectRuins/Scripts/Editor/IntersectionMovie.cs)는 렌더링 속도와 무관하게 화면 한 장과 같은 번호의 오디오 구간을 MediaEncoder로 전달한다. 소리를 끄면 오디오 트랙을 만들지 않는다. [EpisodeMedia](../Assets/ProjectRuins/Scripts/Editor/EpisodeMedia.cs)의 가로·세로 편집본에도 동일한 방식으로 연출을 적용한다. `frames.csv`의 effects 비트는 진동 1, 소리 2, 색 보정 4, 세로 8이다. `cues.csv`의 firstSample은 채널별 0부터 시작하는 샘플 번호다.
