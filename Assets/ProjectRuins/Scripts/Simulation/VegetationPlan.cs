@@ -9,20 +9,26 @@ namespace ProjectRuins.Simulation
     {
         public readonly string Id;
         public readonly PlantKind Kind;
+        public readonly PlantHabitat Habitat;
+        public bool InRubble => Kind == PlantKind.Weed && SupportId != null;
+        private readonly (double, double, double, double) structure;
         public readonly float X, Y, Z, Yaw, Width, Height;
         public readonly float LeanX, LeanZ;
         public readonly string SupportId;
         public readonly bool LostOnCollapse;
         private readonly float arrival, duration, moistureNeed;
 
-        internal Plant(string id, PlantKind kind, float x, float y, float z, float yaw,
+        internal Plant(string id, PlantKind kind, PlantHabitat habitat, float x, float y, float z, float yaw,
             float width, float height, float arrival, float duration, float moistureNeed,
-            float leanX = 0, float leanZ = 0, string supportId = null, bool lostOnCollapse = false)
+            float leanX = 0, float leanZ = 0, string supportId = null, bool lostOnCollapse = false,
+            (double, double, double, double) structure = default)
         {
             Id = id;
             SupportId = supportId;
             LostOnCollapse = lostOnCollapse;
             Kind = kind;
+            Habitat = habitat;
+            this.structure = structure;
             X = x;
             Y = y;
             Z = z;
@@ -41,9 +47,16 @@ namespace ProjectRuins.Simulation
         {
             if (double.IsNaN(year) || double.IsInfinity(year))
                 throw new ArgumentOutOfRangeException(nameof(year));
-            double water = climate.Humidity * .4 + climate.Rain * .6;
+            double age = Math.Clamp(year, SimulationClock.MinYear, SimulationClock.MaxYear);
+            if (InRubble)
+            {
+                age -= StructurePlan.Milestones(structure, climate).ruin;
+                if (age <= 0) return 0;
+            }
+            double water = Math.Clamp(climate.Humidity * .4 + climate.Rain * .6 +
+                (Habitat.Retention - .4) * .29, 0, 1);
             double speed = (.34 + 1.32 * water) * (1 - .75 * Math.Abs(climate.Heat - .5))
-                * (1.1 - .2 * climate.Wind);
+                * (1.1 - .2 * climate.Wind) * Habitat.LightFactor;
             double suitability = Math.Clamp((water + .22 - moistureNeed) * 5, 0, 1);
             if (Kind == PlantKind.Vine)
             {
@@ -51,7 +64,7 @@ namespace ProjectRuins.Simulation
                 speed *= suitability;
                 suitability = 1;
             }
-            double elapsed = Math.Clamp(year, SimulationClock.MinYear, SimulationClock.MaxYear) * speed - arrival;
+            double elapsed = age * speed - arrival;
             double t = Math.Clamp(elapsed / duration, 0, 1);
             return (float)(suitability * t * (2 - t));
         }
@@ -59,7 +72,7 @@ namespace ProjectRuins.Simulation
 
     public static class VegetationPlan
     {
-        public const int Version = 2;
+        public const int Version = 3;
         // Retain the original random channels when adjusting the path along a wall.
         private const int SampleVersion = 1;
 
@@ -74,7 +87,12 @@ namespace ProjectRuins.Simulation
             if (sites == null) throw new ArgumentNullException(nameof(sites));
             IntersectionPlan.Validate(sites);
             var plants = new List<Plant>(6800);
+            var buildings = new List<Site>(8);
+            foreach (var site in sites)
+                if (site.Floors > 0) buildings.Add(site);
             float R(string id, string key) => Sample(seed, id, key);
+            PlantHabitat Ground(string id, float x, float z, PlantKind kind) =>
+                PlantHabitat.Ground(buildings, x, z, R(id, "species"), kind);
             bool Clear(float x, float z, float margin)
             {
                 if (Math.Max(Math.Abs(x), Math.Abs(z)) + margin >= IntersectionPlan.Radius) return false;
@@ -95,20 +113,24 @@ namespace ProjectRuins.Simulation
                 if (Math.Abs(lateral - 8) < .06f) return;
                 float y = lateral > 8 ? IntersectionPlan.CurbHeight : 0;
                 float size = .44f + .88f * R(id, "scale");
-                plants.Add(new Plant(id, PlantKind.Weed, x, y, z, 360 * R(id, "rotation"),
-                    size, size * (.58f + R(id, "height")), delay, 3 + 17 * R(id, "duration"), .85f * R(id, "water")));
+                var habitat = Ground(id, x, z, PlantKind.Weed);
+                float need = habitat.Species == PlantSpecies.Fern ? .34f + .46f * R(id, "water") : .85f * R(id, "water");
+                plants.Add(new Plant(id, PlantKind.Weed, habitat, x, y, z, 360 * R(id, "rotation"),
+                    size, size * (.58f + R(id, "height")), delay, 3 + 17 * R(id, "duration"), need));
             }
 
             foreach (var site in sites)
             {
                 if (site.Kind == SiteKind.Tree)
                 {
-                    plants.Add(new Plant(site.Id, PlantKind.StreetTree, site.X, IntersectionPlan.CurbHeight,
+                    plants.Add(new Plant(site.Id, PlantKind.StreetTree, Ground(site.Id, site.X, site.Z, PlantKind.StreetTree),
+                        site.X, IntersectionPlan.CurbHeight,
                         site.Z, 0, .13f + .14f * R(site.Id,"width"), .22f + .33f * R(site.Id,"height"),
                         0, 65 + 90 * R(site.Id,"duration"), .24f * R(site.Id,"water")));
                 }
                 if (site.Kind == SiteKind.Shop || site.Kind == SiteKind.Apartment)
                 {
+                    SeedRubble(seed, site, plants);
                     // Each runner is a chain of metre-sized sections, rooted on the wall.
                     for (int face = 0; face < 4; face++)
                     {
@@ -121,6 +143,7 @@ namespace ProjectRuins.Simulation
                         for (int k = 0; k < 12; k++)
                         {
                             string root = site.Id + "/wall/" + face + "/" + k;
+                            var habitat = PlantHabitat.Wall(nx, nz, R(root, "species"));
                             // Keep the stem on solid piers, allowing the leaf tips to spread over the frame.
                             int seam = 1 + (int)(R(root,"position") * (divisions - 1));
                             float pier = pitch * seam - facade * .5f;
@@ -145,7 +168,7 @@ namespace ProjectRuins.Simulation
                             for (int layer = 0; layer < (int)limit; layer++)
                             {
                                 string id = root + "/" + layer;
-                                float drift = layer < 3 ? .135f : .31f;
+                                float drift = layer < 3 ? .135f : habitat.Species == PlantSpecies.Ivy ? .22f : .31f;
                                 float next = pier + drift * (float)Math.Sin(phase + layer * .74f)
                                     + .091f * (R(id,"sway") - .5f);
                                 float nextDepth = radius - (layer == 2 ? -.08f : layer == 3 ? .26f :
@@ -154,7 +177,7 @@ namespace ProjectRuins.Simulation
                                 float across = next - tangent;
                                 // Once severed, higher segments cannot reconnect above the break.
                                 lost |= layer + 1 > Math.Min(WallHeight(tangent), WallHeight(next));
-                                plants.Add(new Plant(id, PlantKind.Vine, site.X + nx * depth + nz * tangent,
+                                plants.Add(new Plant(id, PlantKind.Vine, habitat, site.X + nx * depth + nz * tangent,
                                     IntersectionPlan.CurbHeight + layer, site.Z + nz * depth - nx * tangent,
                                     90 * (1 - face), .42f + .58f * R(id,"width"), 1, start + layer * pace, pace, need,
                                     nx * outward + nz * across, nz * outward - nx * across, site.Id, lost));
@@ -213,11 +236,38 @@ namespace ProjectRuins.Simulation
                 if (Math.Abs(edge - 8) < .32f) continue;
                 float start = 12 + R(id,"arrival") * 94 + Math.Max(0, 8 - edge) * 17;
                 float height = .53f + .74f * R(id,"height");
-                plants.Add(new Plant(id, PlantKind.Sapling, x, edge > 8 ? IntersectionPlan.CurbHeight : 0,
+                plants.Add(new Plant(id, PlantKind.Sapling, Ground(id, x, z, PlantKind.Sapling),
+                    x, edge > 8 ? IntersectionPlan.CurbHeight : 0,
                     z, 360 * R(id,"angle"), .65f + .46f * height, height, start,
                     50 + 80 * R(id,"duration"), R(id,"water") * .9f));
             }
             return plants;
+        }
+
+        private static void SeedRubble(int seed, Site site, List<Plant> plants)
+        {
+            var layout = new RuinLayout(site);
+            var schedule = StructurePlan.SampleBaseline(seed, site);
+            // Try the sheltered edges of larger blocks first. One grid key per patch.
+            var occupied = new HashSet<(int, int)>();
+            for (int i = 0; i < layout.Blocks.Count && occupied.Count < 86; i++)
+            {
+                var block = layout.Blocks[i];
+                string id = site.Id + "/gap/" + i;
+                float R(string key) => Sample(seed, id, key);
+                float sign = R("side") < .5f ? -1 : 1;
+                float x = block.X + sign * (block.Rx + .096f);
+                float z = block.Z + (R("z") - .5f) * block.Rz;
+                if (!layout.CanRoot(x, z, .061f) || !occupied.Add(((int)Math.Floor(x * 2), (int)Math.Floor(z * 2))))
+                    continue;
+                float shade = Math.Min(1, block.Height * .82f);
+                var habitat = PlantHabitat.Herbs(.92f - .74f * shade, .52f + .43f * shade, R("species"));
+                for (int turn = 0; turn < site.Turn; turn++) (x, z) = (z, -x);
+                plants.Add(new Plant(id, PlantKind.Weed, habitat, site.X + x, IntersectionPlan.CurbHeight + RuinLayout.Deck,
+                    site.Z + z, 360 * R("yaw"), .54f + .5f * R("size"), .86f + .73f * R("height"),
+                    1 + 37 * R("arrival"), 8 + 25 * R("duration"), .26f + .58f * R("water"),
+                    supportId: site.Id, structure: schedule));
+            }
         }
     }
 }

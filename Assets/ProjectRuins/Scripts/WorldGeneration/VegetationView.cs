@@ -16,12 +16,14 @@ namespace ProjectRuins.WorldGeneration
         private readonly StreetImpactView impacts;
         private readonly Dictionary<string, Transform> streetTrees;
         private readonly Dictionary<string, WorldSite> buildings;
-        private readonly Mesh[] meshes = new Mesh[6];
+        // Street trees own their own LODGroup. Smaller species share two meshes each.
+        private const int Streams = (int)PlantSpecies.StreetTree * 2;
+        private readonly Mesh[] meshes = new Mesh[Streams];
         // Each stream can leave one partly filled block. Preserve original submission order.
         private readonly Matrix4x4[] packed;
         private readonly (int mesh, int start, int length)[] commands;
-        private readonly int[] starts = new int[6];
-        private readonly int[] used = new int[6];
+        private readonly int[] starts = new int[Streams];
+        private readonly int[] used = new int[Streams];
         private readonly Matrix4x4[] instances;
         private readonly float[] growthByPlant;
         private readonly int[] active;
@@ -57,7 +59,7 @@ namespace ProjectRuins.WorldGeneration
                 throw new NotSupportedException("Vegetation needs the URP material and GPU instancing.");
             material = new Material(template) { hideFlags = HideFlags.DontSave };
             for (int i = 0; i < meshes.Length; i++)
-                meshes[i] = PlantMeshes.Create((PlantKind)(i / 2), i % 2 == 1);
+                meshes[i] = PlantMeshes.Create((PlantSpecies)(i / 2), i % 2 == 1);
             RenderPipelineManager.beginCameraRendering += Render;
         }
 
@@ -155,7 +157,7 @@ namespace ProjectRuins.WorldGeneration
                 bool far = (eye - anchor).sqrMagnitude > distance * distance;
                 if (far) Far++;
                 else Near++;
-                int batch = (int)kind * 2 + (far ? 1 : 0);
+                int batch = (int)plants[index].Habitat.Species * 2 + (far ? 1 : 0);
                 if (used[batch] == 0) starts[batch] = next++ * BatchSize;
                 packed[starts[batch] + used[batch]++] = matrix;
                 if (used[batch] == BatchSize) Finish(batch);

@@ -74,7 +74,7 @@ EP.01~07의 지역 데이터는 독립 실행과 EP.08 통합 실행에서 공�
 
 - [VegetationPlan](../Assets/ProjectRuins/Scripts/Simulation/VegetationPlan.cs)은 월드를 생성할 때 검증한 배치에서 후보 목록을 만든다. 배치와 덩굴은 같은 `Site.FacadeHeight`를 사용한다. 기존 가로수는 ID로 원래 Transform에 연결한다.
 - `IntersectionWorld`는 생성 직후와 시간 변경 이벤트, 월드 기후 입력 시 [VegetationView](../Assets/ProjectRuins/Scripts/WorldGeneration/VegetationView.cs)를 갱신한다. 절대 연도로 다시 계산하고 생성 시 확보한 행렬 배열을 재사용한다.
-- [PlantMeshes](../Assets/ProjectRuins/Scripts/WorldGeneration/PlantMeshes.cs)가 풀·덩굴·새 나무의 근거리와 원거리 메시 총 6개를 만든다. [RuinsVegetation](../Assets/ProjectRuins/Shaders/Resources/RuinsVegetation.shader)은 월드 생성 시 Resources에서 로드하며 씬에 별도 셰이더 참조를 요구하지 않는다.
+- [PlantMeshes](../Assets/ProjectRuins/Scripts/WorldGeneration/PlantMeshes.cs)가 식생 v3의 일곱 종류별로 근거리와 원거리 메시 총 14개를 만든다. [RuinsVegetation](../Assets/ProjectRuins/Shaders/Resources/RuinsVegetation.shader)은 월드 생성 시 Resources에서 로드하며 씬에 별도 셰이더 참조를 요구하지 않는다.
 - Game과 Scene 카메라 렌더링 직전에 거리별 메시를 선택하고 같은 메시를 최대 256개씩 `Graphics.RenderMeshInstanced`에 전달한다. 후보별 GameObject나 Collider는 만들지 않는다. 재생성과 비활성화 시 렌더 콜백을 해제하고 메시와 공유 재질을 정리한다.
 
 ## Phase 08 월드 기후
@@ -185,3 +185,10 @@ Blender 버전이나 물리 설정을 바꾸면 계산 결과가 달라질 수 �
 - [CollapseView](../Assets/ProjectRuins/Scripts/WorldGeneration/CollapseView.cs)는 움직이는 외벽의 재질로 온전한 창, 유리 조각만 남은 창, 뜯겨 나간 벽을 구분한다. 온전한 창은 창틀을 공유하는 두 상태의 메시를 미리 만들어 지지 해제 시각에 유리 부분만 전환한다. 이미 깨진 창에는 벽 균열만 생기고 외벽이 없으면 생략한다.
 - [ShopFracture](../Assets/ProjectRuins/Scripts/WorldGeneration/ShopFracture.cs)는 창 모서리의 균열, 작은 낙하 조각과 유리 파편을 만든다. 첫 접촉 때 바닥판에서 가장 낮은 모서리를 구해 콘크리트 파편과 낮게 퍼지는 분진의 원점으로 쓴다. 안착한 최상층 잔해는 충격을 받은 쪽을 낮추고 반대쪽 파단면에 철근을 붙인다.
 - 하나의 충격 메시에서 UV0은 정점 오프셋과 종류, UV1은 시작·수명·크기·변형값, UV2는 이동량과 불투명도를 담는다. [RuinsImpact](../Assets/ProjectRuins/Shaders/Resources/RuinsImpact.shader)가 붕괴 시작부터 경과한 연도로 회전과 낙하를 계산한다. 콘크리트는 접촉 높이에서 한 번 튀는 궤적을 쓴다. 주변 물체와 개별 파편의 충돌은 계산하지 않는다. 8년이 되면 효과 렌더러를 끈다.
+
+## Phase 19 식생 v3
+
+- [PlantHabitat](../Assets/ProjectRuins/Scripts/Simulation/PlantHabitat.cs)는 배치 시점에 주변 건물의 높이와 위치로 아침 빛을 추정한다. 그늘과 배수로 주변은 물이 오래 남는다. 덩굴은 벽 방향을 기준으로 한 줄기 전체에 같은 조건을 적용한다. 카메라와 그림자 품질은 분포에 영향을 주지 않는다. 실제 일조량이나 토양 수분을 측정하는 모델은 아니다.
+- 기존 위치의 난수 채널을 유지하면서 별도 채널로 종을 정한다. 빛과 보수력에 따라 벼과 풀·톱풀·고사리, 아이비·담쟁이, 자작나무·단풍나무의 출현 비율이 다르다. 기후를 바꾸면 같은 후보의 생장 속도와 정착 여부를 다시 계산한다. 기존 가로수 32그루는 개별 메시와 LODGroup을 유지한다.
+- [RuinLayout](../Assets/ProjectRuins/Scripts/Simulation/RuinLayout.cs)은 기둥과 잔해의 바닥 범위를 건물 로컬 좌표로 계산한다. 콘크리트 바닥 위에서 뿌리 주위 약 6cm가 빈 곳을 고르고 50cm 격자당 한 포기, 한 동당 최대 86포기를 둔다. 풀의 생장 시간은 같은 기후의 `StructurePlan.RuinYear`부터 계산한다. 부분 붕괴 단계에서는 기존 벽 지지 규칙만 적용한다.
+- 후보별 종과 위치는 월드를 만들 때 정한다. 풀은 22m, 덩굴은 32m, 어린나무는 46m를 넘으면 같은 종의 간략한 메시로 전환한다. 종과 거리별 행렬을 256개씩 묶어 제출한다. 같은 장면을 역탐색할 수 있도록 이전 프레임의 LOD 상태를 사용하지 않는다.

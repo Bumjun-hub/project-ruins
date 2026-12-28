@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ProjectRuins.WorldGeneration
 {
-    // Six reusable, double-sided botanical meshes. Dimensions are in metres.
+    // A shared near/far pair per species. Dimensions are in metres.
     internal sealed class PlantMeshes
     {
         private readonly List<Vector3> positions = new List<Vector3>();
@@ -17,14 +17,18 @@ namespace ProjectRuins.WorldGeneration
         private static readonly Color Bark = new Color(.086f, .047f, .024f);
         private static readonly Color Leaf = new Color(.115f, .193f, .039f);
 
-        public static Mesh Create(PlantKind kind, bool distant)
+        public static Mesh Create(PlantSpecies kind, bool distant)
         {
             var builder = new PlantMeshes();
             switch (kind)
             {
-                case PlantKind.Weed: builder.Grass(distant); break;
-                case PlantKind.Vine: builder.Ivy(distant); break;
-                case PlantKind.Sapling: builder.Tree(distant); break;
+                case PlantSpecies.Grass: builder.Grass(distant); break;
+                case PlantSpecies.Yarrow: builder.Yarrow(distant); break;
+                case PlantSpecies.Fern: builder.Fern(distant); break;
+                case PlantSpecies.Ivy: builder.Ivy(distant); break;
+                case PlantSpecies.Creeper: builder.Creeper(distant); break;
+                case PlantSpecies.Maple: builder.Tree(distant, false); break;
+                case PlantSpecies.Birch: builder.Tree(distant, true); break;
                 default: throw new System.ArgumentOutOfRangeException(nameof(kind));
             }
             var mesh = new Mesh { name = $"Ruins {kind} LOD{(distant ? 1 : 0)}", hideFlags = HideFlags.DontSave };
@@ -61,7 +65,8 @@ namespace ProjectRuins.WorldGeneration
             Vector3 center = root + length * .38f;
             if (distant)
             {
-                Triangle(center - side, center + side, root + length, color);
+                Triangle(root, center - side, root + length, color);
+                Triangle(root, root + length, center + side, color);
                 return;
             }
             Vector3 midrib = center + Vector3.up * (side.magnitude * .35f);
@@ -82,7 +87,8 @@ namespace ProjectRuins.WorldGeneration
                 float h = Range(.14f, .67f) * (1.05f - spread);
                 Color tint = Color.Lerp(new Color(.032f,.079f,.014f),new Color(.215f,.238f,.052f),Range(0,1));
                 Vector3 tip = root + Vector3.up * h + dir * Range(.048f,.28f);
-                Vector3 width = side * (distant ? .044f : Range(.009f,.031f));
+                float thickness = Range(.009f,.031f);
+                Vector3 width = side * (distant ? .044f : thickness);
                 if (distant) Triangle(root - width, root + width, tip, tint * .8f);
                 else
                 {
@@ -99,6 +105,92 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
+        private void Yarrow(bool distant)
+        {
+            // Low divided leaves underneath upright, flat-topped flower clusters.
+            for (int i = 0; i < 14; i++)
+            {
+                var dir = Radial(i * 2.4f);
+                var side = Vector3.Cross(dir, Vector3.up);
+                var tip = dir * Range(.19f, .36f) + Vector3.up * Range(.12f, .31f);
+                var tint = Leaf * Range(.58f, 1.17f);
+                if (distant && i >= 7) continue;
+                Blade(Vector3.zero, tip, side * (distant ? .077f : .04f), tint, distant);
+                if (distant) continue;
+                for (int j = 0; j < 4; j++)
+                {
+                    var p = tip * (.13f + j * .15f);
+                    var s = side * (.096f - j * .012f);
+                    Triangle(p, p + tip * .27f + s, p + tip * .18f, tint);
+                    Triangle(p, p + tip * .27f - s, p + tip * .18f, tint);
+                }
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var dir = Radial(i * 2.4f);
+                var top = Vector3.up * (.65f - i * .098f) + dir * (.06f + i * .081f);
+                var joint = top * .79f;
+                if (distant) Triangle(-dir * .012f, dir * .012f, top, Leaf);
+                else Stem(Vector3.zero, top, .005f, Leaf, 3);
+                for (int j = 0; j < (distant ? 1 : 7); j++)
+                {
+                    var arm = Radial(j * 2.4f + i);
+                    var point = top + arm * (.019f * Mathf.Sqrt(j)) - Vector3.up * (j * .0028f);
+                    if (j > 0) Triangle(joint, point, joint + arm * .005f, Leaf);
+                    var cream = new Color(.48f, .396f, .224f) * Range(.68f, 1.12f);
+                    float r = distant ? .042f : Range(.012f, .024f);
+                    int petals = distant ? 4 : 6;
+                    Vector3 Rim(int k) => point + Radial(k * 2 * Mathf.PI / petals + i) * r
+                        - Vector3.up * (r * (k % 2 == 0 ? .65f : .26f));
+                    for (int k = 0; k < petals; k++)
+                        Triangle(point, Rim(k), Rim(k + 1), cream);
+                }
+            }
+        }
+
+        private void Fern(bool distant)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                var dir = Radial(i * 2.4f);
+                var side = Vector3.Cross(dir, Vector3.up);
+                float reach = Range(.24f, .55f);
+                var color = new Color(.071f, .14f, .029f) * Range(.67f, 1.18f);
+                Vector3 Spine(float t) => dir * (reach * t * (.58f + .42f * t)) +
+                    Vector3.up * ((.61f - reach * .69f) * Mathf.Sin(t * (1.52f + reach * 1.72f)));
+                Vector3 p = Vector3.zero;
+                Vector3 previousWidth = Vector3.zero;
+                for (int j = 1; j <= (distant ? 3 : 7); j++)
+                {
+                    float t = j / (distant ? 3f : 7f);
+                    var q = Spine(t);
+                    float width = .079f * Mathf.Sin((t - .056f) * Mathf.PI);
+                    if (distant)
+                    {
+                        var across = side * width;
+                        if (j < 3) Triangle(p - previousWidth, q + across, q - across, color);
+                        if (j > 1) Triangle(p - previousWidth, p + previousWidth, j == 3 ? q : q + across, color);
+                        previousWidth = across;
+                    }
+                    else
+                    {
+                        Triangle(p - side * .005f, p + side * .005f, q, color);
+                        var delta = q - p;
+                        for (int sign = -1; sign <= 1; sign += 2)
+                        {
+                            var basePoint = p + delta * (sign > 0 ? .18f : 0);
+                            var tip = basePoint + delta * .77f + side * (sign * width) - Vector3.up * (.18f * width);
+                            var mid = Vector3.Lerp(basePoint, tip, .43f) + Vector3.up * .007f;
+                            var shade = color * (.63f + .52f * t);
+                            Triangle(basePoint, mid - delta * .24f, tip, shade);
+                            Triangle(basePoint, tip, mid + delta * .24f, shade * .81f);
+                        }
+                    }
+                    p = q;
+                }
+            }
+        }
+
         private void Ivy(bool distant)
         {
             for (int strand = -1; strand <= 1; strand++)
@@ -111,9 +203,12 @@ namespace ProjectRuins.WorldGeneration
                     float reach = Mathf.Sin(t * Mathf.PI);
                     Vector3 pos = new Vector3(reach * (strand * .25f + .11f * Mathf.Sin(t * 6.28f + strand)),
                         t, reach * (.05f + .035f * Mathf.Sin(13 * t)));
-                    if (i % 2 == 0 && (!distant || strand == 0))
-                        Stem(last, pos, .013f, new Color(.053f,.084f,.016f), 3);
-                    if (i % 2 == 0) last = pos;
+                    if (i % 2 == 0)
+                    {
+                        if (distant) Triangle(last - Vector3.right * .021f, last + Vector3.right * .021f, pos, Leaf);
+                        else Stem(last, pos, .013f, new Color(.053f,.084f,.016f), 3);
+                        last = pos;
+                    }
                     float sign = i % 2 == 0 ? 1 : -1;
                     var color = Color.Lerp(new Color(.018f,.068f,.026f), Leaf, Range(.12f,1));
                     float w = distant ? .146f : Range(.062f,.123f);
@@ -123,30 +218,61 @@ namespace ProjectRuins.WorldGeneration
             }
         }
 
-        private void Tree(bool distant)
+        private void Creeper(bool distant)
         {
-            Vector3 baseFork = new Vector3(.09f,1.84f,.08f);
-            Vector3 crown = new Vector3(-.17f,4.23f,.25f);
-            Stem(Vector3.zero,baseFork,.137f,Bark,7);
-            Stem(baseFork,crown,.099f,Bark,5);
+            // A winding leader with alternating lateral shoots and palmate leaves.
+            Vector3 last = Vector3.zero;
+            for (int i = 1; i <= 10; i++)
+            {
+                float t = i * .1f;
+                float sign = i % 2 == 0 ? -1 : 1;
+                var node = new Vector3(.083f * Mathf.Sin(2 * Mathf.PI * t), t, .032f * Mathf.Sin(Mathf.PI * t));
+                var leaf = node + new Vector3(sign * Range(.13f,.38f), .062f, .057f);
+                if (distant) Triangle(last - Vector3.right * .021f, last + Vector3.right * .021f, node, Bark);
+                else Stem(last, node, .014f, Bark, 3);
+                if (!distant) Stem(node, leaf, .009f, Bark, 3);
+                else Triangle(node, leaf, node + Vector3.up * .026f, Leaf);
+                last = node;
+                var tint = Color.Lerp(new Color(.05f,.118f,.018f),new Color(.22f,.26f,.049f), Range(0,1));
+                for (int j = -2; j <= 2; j++)
+                {
+                    if (distant && j % 2 != 0) continue;
+                    float angle = sign * .92f + j * .62f;
+                    var axis = new Vector3(Mathf.Sin(angle), -Mathf.Cos(angle), .39f);
+                    var across = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), .08f);
+                    Blade(leaf, axis * (.23f - .04f * Mathf.Abs(j)), across * (distant ? .093f : .052f), tint, distant);
+                }
+            }
+        }
+
+        private void Tree(bool distant, bool birch)
+        {
+            var bark = birch ? new Color(.34f,.308f,.258f) : Bark;
+            Vector3 baseFork = new Vector3(.09f,birch ? 2.16f : 1.38f,.08f);
+            Vector3 crown = new Vector3(-.17f,birch ? 5.82f : 3.82f,.25f);
+            Stem(Vector3.zero,baseFork,birch ? .101f : .155f,bark,7);
+            Stem(baseFork,crown,birch ? .075f : .108f,bark,5);
             for (int b = 0; b < 15; b++)
             {
                 float t = b / 15f;
                 Vector3 direction = Radial(b * 2.4f);
                 Vector3 fork = Vector3.Lerp(baseFork,crown,t);
-                Vector3 end = fork + direction * (1.39f - t * .83f) + Vector3.up * (1.03f + .8f * t);
-                Stem(fork,end,.053f,Bark,3);
-                Color shade = Color.Lerp(new Color(.026f,.077f,.013f),Leaf,t);
+                float reach = birch ? .93f - .68f * t : 1.55f - .96f * t * t;
+                Vector3 end = fork + direction * reach + Vector3.up * (birch ? .84f : 1.03f + .8f * t);
+                Stem(fork,end,.053f,bark,3);
+                Color shade = Color.Lerp(new Color(.026f,.077f,.013f),birch ? new Color(.19f,.29f,.067f) : Leaf,t);
                 // Leaves on a shoot share one twig. The distant mesh combines the spray into a fan.
-                int count = distant ? 12 : 18;
+                const int count = 18;
                 for (int i = 0; i < count; i++)
                 {
                     Vector3 dir = Radial(i * 2.4f + b) + Vector3.up * Range(-.79f,.95f);
                     Vector3 side = Vector3.Cross(dir,Vector3.up);
                     Vector3 start = end + dir * Range(.19f,.59f);
+                    if (birch) start.y -= .29f;
                     Color color = shade * Range(.63f,1.55f);
                     if (distant)
                     {
+                        if (i % 3 == 2) continue;
                         Triangle(end, start + side * .4f, start + dir * .58f, color);
                         Triangle(end, start + dir * .58f, start - side * .4f, color * .77f);
                         continue;
@@ -157,9 +283,9 @@ namespace ProjectRuins.WorldGeneration
                         float angle = j * .67f;
                         Vector3 leaf = dir * Mathf.Cos(angle) + side * Mathf.Sin(angle);
                         Vector3 across = side * Mathf.Cos(angle) - dir * Mathf.Sin(angle);
-                        float size = Range(.105f,.203f);
-                        Blade(start, (leaf * 2.1f + Vector3.up * Range(-.82f,.82f)) * size,
-                            across * size, color * Range(.72f,1.2f), false);
+                        float size = .151f + .048f * Mathf.Sin(i * 4.7f + b + j);
+                        Blade(start, (leaf * 2.1f - Vector3.up * (birch ? 1.12f : .15f)) * size,
+                            across * (birch ? size * .74f : size), color * (1 + .09f * j), false);
                     }
                 }
             }

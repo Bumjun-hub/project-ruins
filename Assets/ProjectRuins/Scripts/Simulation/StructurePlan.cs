@@ -21,7 +21,7 @@ namespace ProjectRuins.Simulation
         public StructurePlan(int seed, Site site, DecayEnvironment climate, int version = Version)
             : this(SampleBaseline(seed, site, version), climate) { }
 
-        private static (double, double, double, double) SampleBaseline(int seed, Site site, int version)
+        internal static (double, double, double, double) SampleBaseline(int seed, Site site, int version = Version)
         {
             if (version != Version) throw new ArgumentOutOfRangeException(nameof(version));
             if (site.Floors == 0 || string.IsNullOrWhiteSpace(site.Id))
@@ -45,13 +45,19 @@ namespace ProjectRuins.Simulation
             DecayEnvironment climate)
         {
             this.baseline = baseline;
+            (GlassYear, FacadeYear, CollapseYear, RuinYear) = Milestones(baseline, climate);
+        }
+
+        internal static (double glass, double facade, double collapse, double ruin) Milestones(
+            (double, double, double, double) baseline, DecayEnvironment climate)
+        {
             var (glass, wall, collapse, remaining) = baseline;
             // Scale the intervals, not the absolute thresholds, so stages cannot overtake one another.
             double rate = ClimateModel.StructureRate(climate);
-            GlassYear = Math.Round(glass / ClimateModel.GlassRate(climate));
-            FacadeYear = GlassYear + Math.Round((wall - glass) / ClimateModel.WearRate(climate));
-            CollapseYear = FacadeYear + Math.Round((collapse - wall) / rate);
-            RuinYear = CollapseYear + Math.Round(remaining / rate);
+            double first = Math.Round(glass / ClimateModel.GlassRate(climate));
+            double facade = first + Math.Round((wall - glass) / ClimateModel.WearRate(climate));
+            double fall = facade + Math.Round((collapse - wall) / rate);
+            return (first, facade, fall, fall + Math.Round(remaining / rate));
         }
 
         public DamageStage Evaluate(double year)

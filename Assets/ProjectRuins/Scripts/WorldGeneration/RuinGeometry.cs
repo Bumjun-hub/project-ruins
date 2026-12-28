@@ -234,12 +234,11 @@ namespace ProjectRuins.WorldGeneration
         public static void Foundation(BlockMesh mesh, Site site, Paint wall)
         {
             float width = site.Width - 1.4f, depth = site.Depth - 1.4f;
-            mesh.Box(Stone, 0, .15f, 0, width, .3f, depth);
+            mesh.Box(Stone, 0, RuinLayout.Deck * .5f, 0, width, RuinLayout.Deck, depth);
             float side = (site.Variant & 1) == 0 ? 1 : -1;
             float high = 2.3f + (site.Variant % 9) * .48f;
             bool framed = site.Id == CollapseSequence.Pilot;
-            var frame = framed ? new ShopFrame(site) : default;
-            var occupied = new System.Collections.Generic.List<Rect>();
+            var layout = new RuinLayout(site);
             for (int i = 0; i < 5; i++)
             {
                 float x = side * (2 - i) * width / 5;
@@ -247,65 +246,38 @@ namespace ProjectRuins.WorldGeneration
                 mesh.Box(wall, x, .3f + h / 2, depth / 2 - .25f, width / 5, h, .48f);
                 for (int j = 0; j < 3; j++)
                 {
-                    var foot = framed ? frame.Stump(side > 0 ? 4 - i : i, j)
-                        : new Vector2(x, (j - 1) * (depth / 2 - 1.2f));
-                    occupied.Add(new Rect(foot.x - .23f, foot.y - .23f, .46f, .46f));
+                    var foot = layout.Post(i, j);
                     float post = .5f + ((site.Variant >> (i + 3 * j)) & 7) * .49f;
-                    mesh.Box(Concrete, foot.x, .3f + post / 2, foot.y,
+                    mesh.Box(Concrete, foot.x, .3f + post / 2, foot.z,
                         framed ? ShopFrame.Post : .39f, post, framed ? ShopFrame.Post : .42f);
-                    mesh.Box(Rust, foot.x, .48f + post, foot.y, .05f, .41f, .05f, 0, -14);
+                    mesh.Box(Rust, foot.x, .48f + post, foot.z, .05f, .41f, .05f, 0, -14);
                 }
             }
-            Debris(mesh, site, width, depth, occupied);
+            Debris(mesh, layout);
         }
 
-        private static void Debris(BlockMesh mesh, Site site, float width, float depth,
-            System.Collections.Generic.List<Rect> occupied)
+        private static void Debris(BlockMesh mesh, RuinLayout layout)
         {
-            uint state = (uint)site.Variant;
-            float Next()
-            {
-                state = unchecked(1664525u * state + 1013904223u);
-                return (state >> 8) / 16777216f;
-            }
-
-            // Pack the largest slabs first, then fill gaps with chips. Rects are in local XZ.
-            float extent = width * .5f;
             var lower = new Vector3[6];
             var upper = new Vector3[6];
-            const int attempts = 2400;
-            int budget = 360;
-            for (int attempt = 0; attempt < attempts && budget > 0; attempt++)
+            var rim = new (float scale, float height)[6];
+            foreach (var block in layout.Blocks)
             {
-                float size = attempt < attempts / 10 ? 1.55f : attempt < attempts / 3 ? .71f : .28f;
-                float rx = Mathf.Min(extent * .85f, size * (.29f + Next() * .71f));
-                float rz = size * (.23f + .66f * Next());
-                float x = (2 * Next() - 1) * (extent - rx);
-                float z = (Next() - .5f) * (depth - .56f - 2 * rz) - .25f;
-                var bounds = new Rect(x - rx, z - rz, 2 * rx, 2 * rz);
-                bool blocked = false;
-                foreach (Rect other in occupied)
-                    if (other.Overlaps(bounds)) { blocked = true; break; }
-                if (blocked) continue;
-                occupied.Add(bounds);
-                budget--;
-                float height = (.19f + Next() * Next() * .84f) * (rx + rz);
-                Paint tint = Next() < .18f ? Brick : Next() < .5f ? Concrete : Stone;
-                var origin = new Vector3(x, .3f, z);
-                float phase = Next() * Mathf.PI;
+                block.Rim(rim);
+                Paint tint = block.Tint == 0 ? Brick : block.Tint == 1 ? Concrete : Stone;
+                var origin = new Vector3(block.X, RuinLayout.Deck, block.Z);
                 for (int i = 0; i < 6; i++)
                 {
-                    float angle = phase + i * Mathf.PI / 3;
-                    Vector3 radius = new Vector3(Mathf.Cos(angle) * rx, 0, Mathf.Sin(angle) * rz);
+                    float angle = block.Phase + i * Mathf.PI / 3;
+                    Vector3 radius = new Vector3(Mathf.Cos(angle) * block.Rx, 0, Mathf.Sin(angle) * block.Rz);
                     lower[i] = origin + radius;
-                    upper[i] = origin + radius * (.52f + .4f * Next()) +
-                        Vector3.up * (height * (.27f + .69f * Next()));
+                    upper[i] = origin + radius * rim[i].scale + Vector3.up * rim[i].height;
                 }
                 for (int i = 0; i < 6; i++)
                 {
                     int j = (i + 1) % 6;
                     mesh.Quad(tint, lower[i], upper[i], upper[j], lower[j]);
-                    mesh.Triangle(tint, upper[i], origin + Vector3.up * height, upper[j]);
+                    mesh.Triangle(tint, upper[i], origin + Vector3.up * block.Height, upper[j]);
                     mesh.Triangle(tint, origin, lower[i], lower[j]);
                 }
             }

@@ -16,8 +16,8 @@ namespace ProjectRuins.WorldGeneration
             float spread = Range(.92f, 1.19f);
             // Upright, spreading and vase-shaped crowns share a clear pedestrian zone.
             int form = (variant / 7) % 3;
-            if (form == 0) { height += .46f; spread *= .79f; }
-            if (form == 1) { height -= .35f; spread *= 1.08f; }
+            if (form == 0) { height += .78f; spread *= .67f; }
+            if (form == 1) { height -= .47f; spread *= 1.14f; }
             Paint leaf = variant % 3 == 0 ? Olive : variant % 3 == 1 ? Leaf : Moss;
             mesh.Box(Slate, 0, .016f, 0, 1.45f, .032f, 1.45f);
             mesh.Box(Bark, 0, .034f, 0, 1.27f, .013f, 1.27f);
@@ -68,10 +68,12 @@ namespace ProjectRuins.WorldGeneration
                 Vector3 dir = Radial(angle);
                 Vector3 basePoint = Vector3.Lerp(fork, crown, t);
                 float length = spread * Range(.8f, 1.07f) * (1 - t * t * .74f);
-                if (form == 2) length *= .55f + .76f * Mathf.Sin(t * Mathf.PI);
+                if (form == 2) length *= .42f + .88f * Mathf.Sin(t * Mathf.PI);
                 Vector3 bend = basePoint + dir * length * .61f + Vector3.up * Range(.28f, .65f);
                 Vector3 end = basePoint + Radial(angle + Range(-.31f,.31f)) * length
                     + Vector3.up * Range(.71f, 1.29f);
+                if (form == 0) end.y += .45f;
+                if (form == 1) end.y -= .41f * (1 - t);
                 float radius = Mathf.Lerp(.065f, .023f, t);
                 mesh.Tube(Bark, basePoint, bend, radius, radius * .61f);
                 mesh.Tube(Bark, bend, end, radius * .66f, .016f, 5);
@@ -80,6 +82,7 @@ namespace ProjectRuins.WorldGeneration
                     Vector3 outward = Radial(angle + j * 2.4f);
                     Vector3 shoot = Vector3.Lerp(bend, end, Range(.35f, 1));
                     Vector3 tip = shoot + outward * Range(.24f, .64f) + Vector3.up * Range(-.24f, .57f);
+                    if (form == 2) tip.y -= .36f * (1 - t);
                     // Keep space for the outer blades inside the 3.6 m planting footprint.
                     Vector3 radial = Vector3.ClampMagnitude(new Vector3(tip.x, 0, tip.z), 1.44f);
                     tip = radial + Vector3.up * tip.y;
@@ -90,6 +93,9 @@ namespace ProjectRuins.WorldGeneration
                         Vector3 start = Vector3.Lerp(shoot, tip, .34f + k * .055f);
                         Vector3 axis = (d + Vector3.up * Range(-.98f, 1.18f)) * Range(.145f, .335f);
                         Vector3 side = (Vector3.Cross(Vector3.up, d) + Vector3.up * Range(-.8f,.8f)) * Range(.048f,.093f);
+                        if (form == 0) { side *= .82f; axis.y += .09f; }
+                        if (form == 1) { side *= 1.24f; axis *= .91f; }
+                        if (form == 2) axis.y -= .16f;
                         // Draw fewer, wider blades at a distance without changing the RNG stream.
                         if (distant && k % 3 != 0) continue;
                         if (distant) side *= 2.25f;

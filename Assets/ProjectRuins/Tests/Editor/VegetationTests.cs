@@ -35,9 +35,60 @@ namespace ProjectRuins.Tests
             Assert.That(reversed.All(p => byId.TryGetValue(p.Id, out var expected) && p.Equals(expected)), Is.True);
             Assert.That(plants.Count(p => p.Kind == PlantKind.StreetTree), Is.EqualTo(32));
             Assert.That(plants.All(p => Math.Abs(p.X) < 44 && Math.Abs(p.Z) < 44 && p.Y >= 0), Is.True);
-            Assert.That(plants.Where(p => p.Kind == PlantKind.Sapling || p.Kind == PlantKind.Weed)
+            Assert.That(plants.Where(p => p.Kind == PlantKind.Sapling || p.Kind == PlantKind.Weed && !p.InRubble)
                 .All(p => !sites.Any(s => !s.Surface && Math.Abs(p.X - s.X) < s.HalfX &&
                     Math.Abs(p.Z - s.Z) < s.HalfZ)), Is.True);
+        }
+
+        [TestCase(1707)]
+        [TestCase(1713)]
+        [TestCase(1716)]
+        public void RootsOnlyEnterFreeGapsAfterEachBuildingBecomesRubble(int seed)
+        {
+            var plants = VegetationPlan.Generate(seed).Where(p => p.InRubble).ToArray();
+            foreach (var site in IntersectionPlan.Generate(seed).Where(s => s.Floors > 0))
+            {
+                var layout = new RuinLayout(site);
+                var roots = plants.Where(p => p.SupportId == site.Id).ToArray();
+                Assert.That(roots.Length, Is.InRange(1, 86), site.Id);
+                foreach (var root in roots)
+                {
+                    float x = root.X - site.X, z = root.Z - site.Z;
+                    for (int i = 0; i < site.Turn; i++) (x, z) = (-z, x);
+                    Assert.IsTrue(layout.CanRoot(x, z, .06f), root.Id);
+                    Assert.AreEqual(IntersectionPlan.CurbHeight + .3f, root.Y);
+                    Assert.IsFalse(layout.Blocks.Any(b => Math.Abs(x - b.X) < b.Rx + .06f &&
+                        Math.Abs(z - b.Z) < b.Rz + .06f));
+                }
+                foreach (ClimatePreset preset in Enum.GetValues(typeof(ClimatePreset)))
+                {
+                    var climate = ClimateModel.Preset(preset);
+                    var plan = new StructurePlan(seed, site, climate);
+                    Assert.IsTrue(roots.All(p => p.Growth(plan.RuinYear, climate) == 0));
+                    if (preset == ClimatePreset.Tropical || preset == ClimatePreset.Temperate)
+                        Assert.IsTrue(roots.Any(p => p.Growth(plan.RuinYear + 80, climate) > .5f));
+                    Assert.IsTrue(roots.All(p => p.Growth(plan.CollapseYear, climate) == 0));
+                }
+            }
+        }
+
+        [Test]
+        public void ExposureSelectsSpeciesAndOneRunnerSharesItsHabitat()
+        {
+            var plants = VegetationPlan.Generate(1713);
+            Assert.IsTrue(plants.All(p => p.Habitat.Light >= 0 && p.Habitat.Light <= 1 &&
+                p.Habitat.Retention >= 0 && p.Habitat.Retention <= 1));
+            CollectionAssert.AreEquivalent(Enum.GetValues(typeof(PlantSpecies)),
+                plants.Select(p => p.Habitat.Species).Distinct().ToArray());
+            var ground = plants.Where(p => p.Kind == PlantKind.Weed && !p.InRubble).ToArray();
+            float Exposure(PlantSpecies species) => ground.Where(p => p.Habitat.Species == species)
+                .Average(p => p.Habitat.Light);
+            Assert.Less(Exposure(PlantSpecies.Fern), Exposure(PlantSpecies.Yarrow));
+            var fern = ground.Where(p => p.Habitat.Species == PlantSpecies.Fern).ToArray();
+            Assert.Greater(fern.Count(p => p.Growth(50, Wet) > .5f), fern.Count(p => p.Growth(50, Dry) > .5f));
+            foreach (var group in plants.Where(p => p.Kind == PlantKind.Vine)
+                         .GroupBy(p => p.Id.Substring(0, p.Id.LastIndexOf('/'))))
+                Assert.AreEqual(1, group.Select(p => p.Habitat).Distinct().Count());
         }
 
         [Test]
@@ -104,7 +155,9 @@ namespace ProjectRuins.Tests
             Assert.That(world.NearPlants, Is.Positive);
             Assert.That(world.FarPlants, Is.Positive);
             Assert.That(world.NearPlants + world.FarPlants, Is.EqualTo(active));
-            Assert.That(world.PlantBatches, Is.InRange(1, (active + 255) / 256 + 5));
+            // Every species/LOD stream can have at most one partial block.
+            int streams = (int)PlantSpecies.StreetTree * 2;
+            Assert.That(world.PlantBatches, Is.InRange(1, (active + 255) / 256 + streams - 1));
             Assert.That(tree.transform.localScale.y, Is.GreaterThan(origin.y));
             var grown = tree.transform.localScale;
             camera.transform.position += Vector3.back * 120;
@@ -146,6 +199,7 @@ namespace ProjectRuins.Tests
             void Check()
             {
                 int near = 0, far = 0;
+                var draws = new int[(int)PlantSpecies.StreetTree * 2];
                 foreach (var plant in candidates)
                 {
                     if (plant.Kind == PlantKind.StreetTree || plant.Growth(world.Clock.Year, world.Climate) <= .002f)
@@ -158,13 +212,16 @@ namespace ProjectRuins.Tests
                     }
                     var position = world.transform.TransformPoint(plant.X, plant.Y, plant.Z);
                     float limit = plant.Kind == PlantKind.Weed ? 22 : plant.Kind == PlantKind.Vine ? 32 : 46;
-                    if (Vector3.Distance(origin, position) <= limit) near++;
+                    bool close = Vector3.Distance(origin, position) <= limit;
+                    draws[(int)plant.Habitat.Species * 2 + (close ? 0 : 1)]++;
+                    if (close) near++;
                     else far++;
                 }
                 eye.Render();
                 Assert.AreEqual(near, world.NearPlants);
                 Assert.AreEqual(far, world.FarPlants);
                 Assert.AreEqual(near + far, world.ActivePlants);
+                Assert.AreEqual(draws.Sum(n => (n + 255) / 256), world.PlantBatches);
             }
 
             world.Clock.Seek(1000);
@@ -183,8 +240,22 @@ namespace ProjectRuins.Tests
             world.SetClimate(Normal);
             world.Clock.Seek(world.PilotShop.Structure.CollapseYear + 2);
             Check();
-            world.Clock.Seek(1000);
-            Check();
+            // Cross each LOD boundary in both directions with every species present.
+            foreach (var species in candidates.Where(p => p.Kind != PlantKind.StreetTree)
+                         .GroupBy(p => p.Habitat.Species))
+            {
+                var kind = species.First().Kind;
+                world.Clock.Seek(kind == PlantKind.Vine ? 25 : 1000);
+                var target = species.First(p => p.Growth(world.Clock.Year, Normal) > .5f);
+                var anchor = new Vector3(target.X, target.Y, target.Z);
+                float limit = kind == PlantKind.Weed ? 22 : kind == PlantKind.Vine ? 32 : 46;
+                foreach (float offset in new[] { -.05f, .05f, -.05f })
+                {
+                    origin = anchor + Vector3.up * (limit + offset);
+                    eye.transform.position = origin;
+                    Check();
+                }
+            }
         }
 
         [UnityTearDown]

@@ -8,8 +8,8 @@ namespace ProjectRuins.WorldGeneration
     // each falling room. All dimensions are in the building's local space.
     internal readonly struct ShopFrame
     {
-        public const float Post = .32f;
-        private const float Slab = .24f, Skin = .18f, Beam = .29f;
+        public const float Post = RuinLayout.Column;
+        private const float Slab = .24f, Skin = RuinLayout.Skin, Beam = .29f;
         private readonly int bays, rows, floors, side;
         private readonly float width, length;
         private readonly Paint facade;
@@ -54,8 +54,8 @@ namespace ProjectRuins.WorldGeneration
             // The existing cornice is the roof plate. Intermediate decks finish
             // exactly at the seating height used by the landing animation.
             if (!roof) deck.Box(facade, x, ceiling + Slab / 2, z, width, Slab, length);
-            float left = Axis(bay, bays, width), right = Axis(bay + 1, bays, width);
-            float front = Axis(row, rows, length), back = Axis(row + 1, rows, length);
+            float left = RuinLayout.ColumnAxis(bay, bays, width), right = RuinLayout.ColumnAxis(bay + 1, bays, width);
+            float front = RuinLayout.ColumnAxis(row, rows, length), back = RuinLayout.ColumnAxis(row + 1, rows, length);
             float near = side < 0 ? left : right, far = side < 0 ? right : left;
             bool oppositeEdge = side < 0 ? bay == bays - 1 : bay == 0;
             bool lastRow = row == rows - 1;
@@ -89,17 +89,6 @@ namespace ProjectRuins.WorldGeneration
             if (shop ? lastRow : row == rows / 2 || row == rows / 2 + 1)
                 Partition(upright, (left + right) / 2, bottom, front, right - left - gap, clear,
                     true, bay % 2 == 0, distant);
-        }
-
-        // Keep fifteen column stumps on the original grid. Omit the failed
-        // outer line and the rear line occupied by the last standing wall.
-        public Vector2 Stump(int column, int row) =>
-            new(Axis(column + (side < 0 ? 1 : 0), bays, width), Axis(row * 2, rows, length));
-
-        private static float Axis(int index, int count, float pitch)
-        {
-            float inset = Skin + Post / 2;
-            return (index - count * .5f) * pitch + (index == 0 ? inset : index == count ? -inset : 0);
         }
 
         private static void Partition(BlockMesh wall, float x, float y, float z, float span, float height,
