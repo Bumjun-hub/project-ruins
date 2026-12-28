@@ -138,6 +138,7 @@ namespace ProjectRuins.WorldGeneration
             CollapseView collapse = null, bool distant = false)
         {
             bool shop = site.Kind == SiteKind.Shop;
+            bool framed = site.Id == CollapseSequence.Pilot;
             int v = site.Variant;
             int floors = site.Floors;
             float height = site.FacadeHeight;
@@ -150,11 +151,10 @@ namespace ProjectRuins.WorldGeneration
                 RuinGeometry.Foundation(m, site, wall);
                 return;
             }
-            if (collapsed)
+            if (framed) new ShopFrame(site).Standing(m, site, collapsed, distant);
+            else if (collapsed)
             {
                 RuinGeometry.Shell(m, site, wall);
-                // Preserve the glass, fixtures and fascia present just before the first fracture.
-                stage = DamageStage.ExposedFacade;
             }
             else
             {
@@ -171,6 +171,9 @@ namespace ProjectRuins.WorldGeneration
                     m.Box(wall, pivot.x, pivot.y, 0, cell, 3.2f, d - 1.4f);
                 }
             }
+
+            // Preserve the glass, fixtures and fascia present just before the first fracture.
+            if (collapsed) stage = DamageStage.ExposedFacade;
 
             // Cut roof plates and equipment at the same seams as the occupied floors.
             // Each slice rides its own top floor or stays on the surviving shell.
@@ -238,7 +241,7 @@ namespace ProjectRuins.WorldGeneration
                 }
 
                 if (!collapsed) m.Section(-1, 0);
-                Panel(Slate, 0, 1.82f, span, 3.64f, .09f, .035f);
+                if (!framed) Panel(Slate, 0, 1.82f, span, 3.64f, .09f, .035f);
                 Panel(Ivory, 0, 3.69f, span + .22f, .27f, .39f, .08f);
                 int entrance = 1 + (v / 11 + face) % (bays - 2);
                 for (int bay = 0; bay < bays; bay++)
@@ -250,7 +253,8 @@ namespace ProjectRuins.WorldGeneration
                     if (shop)
                     {
                         // Phase 05 frontage. The opening replaces only the original pane on damage.
-                        if (broken) RuinGeometry.Opening(m, rot, edge, x, 1.46f, width, 2.65f, false);
+                        if (framed) ShopFrame.Surround(m, rot, edge, x, step, width, 0, false, wall);
+                        if (broken) RuinGeometry.Opening(m, rot, edge, x, 1.46f, width, 2.65f, false, framed);
                         else Panel(Pane, x, 1.46f, width, 2.65f, .09f, .11f);
                         Panel(Cloud, x, 2.52f, width, .32f, .06f, .17f);
                         Panel(Shadow, x, 1.42f, .08f, 2.68f, .06f, .17f);
@@ -314,9 +318,11 @@ namespace ProjectRuins.WorldGeneration
                         Paint pane = ((v >> (floor + bay)) & 3) == 0 ? SkyPane : Pane;
                         int damage = (v % 7 + floor * 3 + bay * 5 + face) % 7;
                         bool stripped = stage >= DamageStage.ExposedFacade && damage < (int)stage - 1;
+                        if (framed && !stripped)
+                            ShopFrame.Surround(m, rot, edge, x, step, step * .68f, floor, floor == floors - 1, wall);
                         if (stage >= DamageStage.BrokenGlass && damage < (int)stage * 2)
                         {
-                            RuinGeometry.Opening(m, rot, edge, x, y, step * .68f, 1.86f, stripped);
+                            RuinGeometry.Opening(m, rot, edge, x, y, step * .68f, 1.86f, stripped, framed);
                             if (stripped) continue;
                         }
                         else Panel(pane, x, y, step * .68f, 1.86f, .08f, .03f);

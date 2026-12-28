@@ -86,6 +86,8 @@ namespace ProjectRuins.WorldGeneration
             float width = (site.Width - 1.4f) / bays;
             float length = depth / rows;
             bool left = (site.Variant & 1) == 0;
+            bool framed = site.Id == CollapseSequence.Pilot;
+            var frame = framed ? new ShopFrame(site) : default;
             for (int bay = 0; bay < bays; bay++)
             {
                 int first = StructurePlan.RemainingFloors(site, bay);
@@ -112,30 +114,32 @@ namespace ProjectRuins.WorldGeneration
                     // One ceiling slab per room. The two exterior faces hinge independently.
                     bool top = floor == site.Floors - 1;
                     var slab = top ? roof[bay, row] : new BlockMesh();
-                    slab.Box(Paint.Stone, x, bottom + 3.10f, z, width, .20f, length);
-                    slab.Box(Paint.Interior, x, bottom + 2.94f, z, width - .16f, .12f, length - .16f);
+                    var support = distance == 0 ? walls[(bay, floor, left ? 1 : 3, row)] : new BlockMesh();
+                    if (framed) frame.Room(slab, support, bay, row, floor, false);
+                    else
+                    {
+                        slab.Box(Paint.Stone, x, bottom + 3.10f, z, width, .20f, length);
+                        slab.Box(Paint.Interior, x, bottom + 2.94f, z, width - .16f, .12f, length - .16f);
+                    }
                     cell.Slab = Make(id, group, slab, cell.Pivot);
                     if (top) roof[bay, row] = null;
 
                     cell.SideFoot = new Vector3(x + cell.Side * (width * .5f - .09f), bottom, z);
-                    if (distance == 0)
+                    if (!framed && distance == 0)
                     {
-                        var panel = walls[(bay, floor, left ? 1 : 3, row)];
-                        panel.Box(wall, cell.SideFoot.x, bottom + 1.5f, z, .18f, 3, length);
-                        cell.SideWall = Make(id + " - Side", group, panel, cell.SideFoot);
+                        support.Box(wall, cell.SideFoot.x, bottom + 1.5f, z, .18f, 3, length);
                     }
-                    else
+                    else if (!framed)
                     {
-                        var support = new BlockMesh();
                         support.Box(Paint.Concrete, cell.SideFoot.x, bottom + 1.5f, z, .24f, 3, .28f);
                         support.Box(Paint.Interior, cell.SideFoot.x, bottom + 1.5f, z, .1f, 3, length - .2f);
-                        cell.SideWall = Make(id + " - Pier", group, support, cell.SideFoot);
                     }
+                    cell.SideWall = Make(id + (distance == 0 ? " - Side" : " - Pier"), group, support, cell.SideFoot);
                     if (row == 0 || row == rows - 1)
                     {
                         var panel = walls[(bay, floor, row == 0 ? 0 : 2, row)];
                         cell.EndFoot = new Vector3(x, bottom, z + cell.End * (length * .5f - .09f));
-                        panel.Box(wall, x, bottom + 1.5f, cell.EndFoot.z, width, 3, .18f);
+                        if (!framed) panel.Box(wall, x, bottom + 1.5f, cell.EndFoot.z, width, 3, .18f);
                         cell.EndWall = Make(id + " - End", group, panel, cell.EndFoot);
                     }
 

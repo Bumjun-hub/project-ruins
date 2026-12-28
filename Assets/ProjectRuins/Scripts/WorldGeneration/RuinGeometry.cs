@@ -7,7 +7,7 @@ namespace ProjectRuins.WorldGeneration
     internal static class RuinGeometry
     {
         public static void Opening(BlockMesh mesh, Quaternion rotation, float edge, float x, float y,
-            float width, float height, bool stripped)
+            float width, float height, bool stripped, bool framed = false)
         {
             float yaw = rotation.eulerAngles.y;
             void Panel(Paint paint, float dx, float dy, float w, float h, float depth, float offset, float angle = 0)
@@ -19,7 +19,7 @@ namespace ProjectRuins.WorldGeneration
             if (stripped)
             {
                 // A missing facade panel exposes the bay between two floor slabs.
-                Panel(Interior, 0, -.06f, width * 1.38f, 2.92f, .045f, .032f);
+                if (!framed) Panel(Interior, 0, -.06f, width * 1.38f, 2.92f, .045f, .032f);
                 Panel(Concrete, 0, -1.53f, width * 1.45f, .22f, .44f, .19f);
                 Panel(Stone, -width * .66f, -.05f, .18f, 2.95f, .29f, .13f);
                 Panel(Stone, width * .65f, -.86f, .22f, 1.26f, .31f, .13f);
@@ -31,7 +31,7 @@ namespace ProjectRuins.WorldGeneration
                 return;
             }
 
-            Panel(Interior, 0, 0, width, height, .04f, .107f);
+            if (!framed) Panel(Interior, 0, 0, width, height, .04f, .107f);
             // Slivers left in the frame. The missing centre shows the dark backing.
             Vector3 Point(float u, float v) => rotation * new Vector3(x + u, y + v, -edge - .147f);
             for (int i = 0; i < 9; i++)
@@ -183,6 +183,9 @@ namespace ProjectRuins.WorldGeneration
             mesh.Box(Stone, 0, .15f, 0, width, .3f, depth);
             float side = (site.Variant & 1) == 0 ? 1 : -1;
             float high = 2.3f + (site.Variant % 9) * .48f;
+            bool framed = site.Id == CollapseSequence.Pilot;
+            var frame = framed ? new ShopFrame(site) : default;
+            var occupied = new System.Collections.Generic.List<Rect>();
             for (int i = 0; i < 5; i++)
             {
                 float x = side * (2 - i) * width / 5;
@@ -190,16 +193,20 @@ namespace ProjectRuins.WorldGeneration
                 mesh.Box(wall, x, .3f + h / 2, depth / 2 - .25f, width / 5, h, .48f);
                 for (int j = 0; j < 3; j++)
                 {
-                    float z = (j - 1) * (depth / 2 - 1.2f);
+                    var foot = framed ? frame.Stump(side > 0 ? 4 - i : i, j)
+                        : new Vector2(x, (j - 1) * (depth / 2 - 1.2f));
+                    occupied.Add(new Rect(foot.x - .23f, foot.y - .23f, .46f, .46f));
                     float post = .5f + ((site.Variant >> (i + 3 * j)) & 7) * .49f;
-                    mesh.Box(Concrete, x, .3f + post / 2, z, .39f, post, .42f);
-                    mesh.Box(Rust, x, .48f + post, z, .05f, .41f, .05f, 0, -14);
+                    mesh.Box(Concrete, foot.x, .3f + post / 2, foot.y,
+                        framed ? ShopFrame.Post : .39f, post, framed ? ShopFrame.Post : .42f);
+                    mesh.Box(Rust, foot.x, .48f + post, foot.y, .05f, .41f, .05f, 0, -14);
                 }
             }
-            Debris(mesh, site, width, depth);
+            Debris(mesh, site, width, depth, occupied);
         }
 
-        private static void Debris(BlockMesh mesh, Site site, float width, float depth)
+        private static void Debris(BlockMesh mesh, Site site, float width, float depth,
+            System.Collections.Generic.List<Rect> occupied)
         {
             uint state = (uint)site.Variant;
             float Next()
@@ -209,17 +216,6 @@ namespace ProjectRuins.WorldGeneration
             }
 
             // Pack the largest slabs first, then fill gaps with chips. Rects are in local XZ.
-            var occupied = new System.Collections.Generic.List<Rect>();
-            const int cols = 5;
-            const int rows = 3;
-            float pitch = depth / 2 - 1.2f;
-            for (int i = 0; i < cols; i++)
-            for (int j = 0; j < rows; j++)
-            {
-                float px = (i - (cols - 1) * .5f) * width / cols;
-                float pz = (j - (rows - 1) * .5f) * pitch;
-                occupied.Add(new Rect(px - .23f, pz - .23f, .46f, .46f));
-            }
             float extent = width * .5f;
             var lower = new Vector3[6];
             var upper = new Vector3[6];
