@@ -42,6 +42,9 @@ namespace ProjectRuins.WorldGeneration
         public int Far { get; private set; }
         public int Draws { get; private set; }
 
+        // The neighbourhood has fixed vine supports and owns its original garden trees.
+        public VegetationView(Transform root, List<Plant> plants) : this(root, plants, null, null, null) { }
+
         public VegetationView(Transform root, List<Plant> plants, Dictionary<string, Transform> trees,
             Dictionary<string, WorldSite> buildings, StreetImpactView impacts)
         {
@@ -81,7 +84,7 @@ namespace ProjectRuins.WorldGeneration
                 ref readonly var plant = ref plants[i];
                 float growth = curves[i].Sample(year);
                 if (growth <= .002f && plant.Kind != PlantKind.StreetTree) continue;
-                if (plant.Kind == PlantKind.Vine)
+                if (plant.Kind == PlantKind.Vine && buildings != null)
                 {
                     var stage = buildings[plant.SupportId].Stage;
                     if (stage == DamageStage.Ruins || stage == DamageStage.PartialCollapse && plant.LostOnCollapse)
@@ -113,7 +116,7 @@ namespace ProjectRuins.WorldGeneration
                     dirty = true;
                 }
                 // Always sample the current impact, even when the plant is fully grown.
-                var sway = impacts.PlantsMoving
+                var sway = impacts != null && impacts.PlantsMoving
                     ? impacts.Sway(i) * height * (plant.Kind == PlantKind.Sapling ? .42f : .82f)
                     : Vector2.zero;
                 float x = growth * plant.LeanX + sway.x, z = growth * plant.LeanZ + sway.y;
@@ -127,6 +130,7 @@ namespace ProjectRuins.WorldGeneration
         private void Render(ScriptableRenderContext context, Camera camera)
         {
             if (camera.cameraType != CameraType.Game && camera.cameraType != CameraType.SceneView) return;
+            if (!root || !root.gameObject.activeInHierarchy) return;
             if ((camera.cullingMask & (1 << root.gameObject.layer)) == 0) return;
             using var scope = RenderMarker.Auto();
             if (count == 0)

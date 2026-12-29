@@ -49,7 +49,7 @@ EP.05 기차역 ── EP.01 교차로 ── EP.04 쇼핑몰
 
 [CityPlan](../Assets/ProjectRuins/Scripts/Simulation/CityPlan.cs)의 EP01.N과 EP02.S가 도시 좌표 (0, 0, 44)에서 만난다. EP.02의 중심은 (0, 0, 74), 남단 지역 좌표는 (0, 0, −30)이다. 폭 16m, 왕복 4차로, 양쪽 3m 보도의 단면을 공유한다. 길이 60m의 도로와 정원을 포함한 지역 폭은 58m다. 위치 오차는 축마다 1mm까지 허용한다.
 
-[주택 배치](../Assets/ProjectRuins/Scripts/Simulation/NeighborhoodPlan.cs)는 도시 Seed에서 EP02의 Seed를 얻은 뒤 E-1~4, W-1~4로 집마다 층수·후퇴 거리·나무 성장 속도를 정한다. 독립 씬과 연결 모드는 [같은 뷰](../Assets/ProjectRuins/Scripts/WorldGeneration/NorthRoadView.cs)를 사용한다. 독립 씬은 지역 원점에 생성하며 보도와 바깥 건물을 자체 생성한다. 연결 모드에서는 교차로 보도를 그대로 쓰고 부지에 겹치는 원경 건물만 숨긴다. 두 모드의 비교 대상은 배치, 노면 노후도와 정원의 상태다. 주변 배경과 그림자는 다를 수 있다.
+[주택 배치](../Assets/ProjectRuins/Scripts/Simulation/NeighborhoodPlan.cs)는 도시 Seed에서 EP02의 Seed를 얻은 뒤 E-1~4, W-1~4로 집마다 층수·후퇴 거리·나무 성장 속도를 정한다. 독립 씬과 연결 모드는 [같은 뷰](../Assets/ProjectRuins/Scripts/WorldGeneration/NorthRoadView.cs)를 사용한다. 독립 씬은 지역 원점에 생성하며 보도와 바깥 건물을 자체 생성한다. 연결 모드에서는 교차로 보도를 그대로 쓰고 부지에 겹치는 원경 건물만 숨긴다. EP02 지역 버전 2부터는 [정원 식생](SIMULATION_RULES.md#ep02-정원의-확산)을 같은 지역 좌표에서 생성하고 지역을 해제할 때 렌더링 구독과 전용 메시를 회수한다. 두 모드에서는 배치, 노면 노후도, 정원 나무 크기와 새 식생 수를 비교한다. 주변 배경과 그림자는 다를 수 있다.
 
 ## 시간과 기후
 

@@ -87,7 +87,7 @@ namespace ProjectRuins.Simulation
         public static readonly RegionPlan Intersection = new(IntersectionId, IntersectionPlan.Version,
             new RoadPort("N-road", Heading.North, 0, Edge), new RoadPort("S-road", Heading.South, 0, -Edge),
             new RoadPort("E-road", Heading.East, Edge, 0), new RoadPort("W-road", Heading.West, -Edge, 0));
-        public static readonly RegionPlan Neighborhood = new("EP02", 1,
+        public static readonly RegionPlan Neighborhood = new("EP02", 2,
             new RoadPort("approach", Heading.South, 0, -NeighborhoodLength / 2));
         public static float NeighborhoodCentre => Intersection[Heading.North].Z - Neighborhood[Heading.South].Z;
 

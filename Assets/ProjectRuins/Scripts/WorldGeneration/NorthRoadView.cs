@@ -13,6 +13,10 @@ namespace ProjectRuins.WorldGeneration
         private readonly List<GameObject> infill;
         private readonly GardenLot[] lots;
         private readonly Transform[] gardens;
+        private VegetationView vegetation;
+        public int Herbs => vegetation?.Weeds ?? 0;
+        public int VineSections => vegetation?.Vines ?? 0;
+        public int Saplings => vegetation?.Saplings ?? 0;
         public IReadOnlyList<GardenLot> Lots => lots;
         public Transform Root { get; private set; }
         public int Seed { get; }
@@ -75,9 +79,11 @@ namespace ProjectRuins.WorldGeneration
                 tree.DistantTree(lot.Variant, Vector3.zero);
                 var canopy = Add(tree, lot.Id + " garden", slot);
                 canopy.SetParent(parcel, false);
-                canopy.localPosition = new Vector3(-Mathf.Abs(lot.X)+14,.05f, (lot.Variant & 4) == 0 ? 3.7f : -3.7f);
+                canopy.localPosition = new Vector3(-Mathf.Abs(lot.X)+14,.05f, lot.TreeZ);
                 gardens[i] = canopy;
             }
+
+            vegetation = new VegetationView(Root, GardenVegetation.Build(lots));
 
             Mesh Strip(string label, float start, float end, int surface)
             {
@@ -118,6 +124,7 @@ namespace ProjectRuins.WorldGeneration
         {
             for (int i = 0; i < gardens.Length; i++)
                 gardens[i].localScale = Vector3.one * (.45f + 1.23f * lots[i].Growth(year, climate));
+            vegetation.Evaluate(year, climate);
             State = asphalt.Evaluate(year, climate);
             return new Color((float)State.Wear, 0, (float)State.Wear, (float)State.Wear);
         }
@@ -131,6 +138,8 @@ namespace ProjectRuins.WorldGeneration
 
         internal void Release()
         {
+            vegetation?.Dispose();
+            vegetation = null;
             if (Root)
             {
                 Root.gameObject.SetActive(false);

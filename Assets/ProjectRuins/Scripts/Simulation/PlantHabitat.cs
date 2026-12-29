@@ -36,10 +36,12 @@ namespace ProjectRuins.Simulation
             float gutter = Math.Max(0, 1 - Math.Abs(edge - 7.83f) / 1.2f);
             float hold = .14f + .51f * shade + .52f * gutter + (edge > 8 ? .14f : 0);
             if (kind == PlantKind.StreetTree) return new PlantHabitat(light, hold, PlantSpecies.StreetTree);
-            if (kind == PlantKind.Sapling) return new PlantHabitat(light, hold,
-                mix < .18f + .57f * light ? PlantSpecies.Birch : PlantSpecies.Maple);
+            if (kind == PlantKind.Sapling) return Sapling(light, hold, mix);
             return Herbs(light, hold, mix);
         }
+
+        internal static PlantHabitat Sapling(float light, float hold, float mix) =>
+            new(light, hold, mix < .18f + .57f * light ? PlantSpecies.Birch : PlantSpecies.Maple);
 
         internal static PlantHabitat Herbs(float light, float hold, float mix)
         {

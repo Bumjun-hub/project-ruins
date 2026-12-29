@@ -54,6 +54,8 @@ namespace ProjectRuins.Editor
             EditorGUI.BeginChangeCheck();
             float year = EditorGUILayout.Slider("World Year", (float)world.Clock.Year, 0, 1000);
             if (EditorGUI.EndChangeCheck()) { world.Clock.Pause(); world.Clock.Seek(year); SceneView.RepaintAll(); }
+            if (world.View is { } area)
+                EditorGUILayout.LabelField("정원 확산", $"풀 {area.Herbs}  ·  덩굴 구간 {area.VineSections}  ·  새 나무 {area.Saplings}");
             EditorGUILayout.HelpBox("Play  ·  WASD 이동 / 우클릭 회전 / Q·E 높이\nSpace 재생·정지 / R 역방향 / Home 0년\n1 온대 / 2 건조 / 3 고온다습", MessageType.Info);
         }
     }

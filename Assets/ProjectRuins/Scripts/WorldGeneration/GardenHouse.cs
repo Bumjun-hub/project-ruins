@@ -39,8 +39,8 @@ namespace ProjectRuins.WorldGeneration
         public static BlockMesh Build(GardenLot lot)
         {
             var m = new BlockMesh();
-            float setback = Mathf.Abs(lot.X) - 11.25f;
-            float height = .45f + lot.Floors * 3;
+            float setback = Mathf.Abs(lot.X) - GardenLot.Fence;
+            float height = lot.Eaves;
             Paint wall = (lot.Variant / 3 % 3) switch { 0 => Sand, 1 => Brick, _ => Limestone };
             Paint roof = (lot.Variant & 8) == 0 ? Slate : Rust;
             m.Box(Leaf, 20 - Mathf.Abs(lot.X), .025f, 0, 17.45f,.05f,14.95f);

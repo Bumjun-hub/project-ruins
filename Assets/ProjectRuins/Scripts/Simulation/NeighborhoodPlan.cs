@@ -8,6 +8,10 @@ namespace ProjectRuins.Simulation
         public readonly string Id;
         public readonly int Variant;
         public readonly float X, Z;
+        public const float Fence = 11.25f;
+        public const float TreeOffset = 3.7f;
+        public float TreeZ => (Variant & 4) == 0 ? TreeOffset : -TreeOffset;
+        public float Eaves => .45f + Floors * 3;
         public int Floors => 1 + (Variant & 1);
 
         internal GardenLot(int seed, int side, int row)

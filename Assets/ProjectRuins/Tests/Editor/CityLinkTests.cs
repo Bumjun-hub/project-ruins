@@ -223,6 +223,81 @@ namespace ProjectRuins.Tests
             }
         }
 
+        [TestCase(1707)]
+        [TestCase(1716)]
+        public void GardenSpreadFollowsTheBedsAndRespectsTheRegionBoundary(int seed)
+        {
+            var lots = NeighborhoodPlan.Generate(CityPlan.Neighborhood.SeedFor(seed));
+            var plants = GardenVegetation.Build(lots);
+            Assert.Throws<System.ArgumentException>(() => GardenVegetation.Build(new[] { lots[0], lots[0] }));
+            Assert.AreEqual(plants.Count, plants.Select(p => p.Id).Distinct().Count());
+            CollectionAssert.AreEqual(plants.OrderBy(p => p.Id),
+                GardenVegetation.Build(lots.Reverse().ToArray()).OrderBy(p => p.Id));
+            Assert.IsTrue(plants.All(p => System.Math.Abs(p.X) > 3.8f && System.Math.Abs(p.X) < CityPlan.NeighborhoodHalfWidth
+                && System.Math.Abs(p.Z) < CityPlan.NeighborhoodLength / 2));
+            var edge = plants.Where(p => System.Math.Abs(p.X) < 8).ToArray();
+            Assert.IsNotEmpty(edge);
+            Assert.IsTrue(edge.All(p => p.Kind == PlantKind.Weed && p.Y == 0 &&
+                p.Growth(50, DecayEnvironment.Baseline) == 0));
+            Assert.IsTrue(edge.Any(p => p.Growth(250, DecayEnvironment.Baseline) > 0));
+            var port = CityPlan.Neighborhood[Heading.South];
+            float sidewalk = port.Width / 2 + port.WalkWidth;
+            var normal = DecayEnvironment.Baseline;
+            var dry = ClimateModel.Preset(ClimatePreset.Arid);
+            var wet = ClimateModel.Preset(ClimatePreset.Tropical);
+            foreach (var lot in lots)
+            {
+                var patch = plants.Where(p => p.Id.StartsWith(lot.Id + "/")).ToArray();
+                Assert.IsTrue(patch.All(p => p.Growth(0, wet) == 0));
+                Assert.IsTrue(patch.Any(p => p.Kind == PlantKind.Weed && p.Growth(10, normal) > 0));
+                Assert.IsFalse(patch.Any(p => System.Math.Abs(p.X) <= sidewalk && p.Growth(10, normal) > 0));
+                Assert.IsTrue(patch.Any(p => p.Kind == PlantKind.Sapling && System.Math.Abs(p.X) <= sidewalk
+                    && p.Growth(250, wet) > 0));
+                foreach (var kind in new[] { PlantKind.Weed, PlantKind.Vine, PlantKind.Sapling })
+                {
+                    var group = patch.Where(p => p.Kind == kind).ToArray();
+                    Assert.Greater(group.Sum(p => p.Growth(100, wet)), group.Sum(p => p.Growth(100, dry)));
+                }
+            }
+        }
+
+        [Test]
+        public void GardenVinesStayRootedAndGrowFromTheBottomUp()
+        {
+            var lots = NeighborhoodPlan.Generate(CityPlan.Neighborhood.SeedFor(1707));
+            var vines = GardenVegetation.Build(lots).Where(p => p.Kind == PlantKind.Vine)
+                .GroupBy(p => p.Id.Substring(0, p.Id.LastIndexOf('/'))).ToArray();
+            foreach (string zone in new[] { "/fence/", "/front/", "/gable/" })
+                Assert.IsTrue(vines.Any(v => v.Key.Contains(zone)));
+            var byId = vines.SelectMany(v => v).ToDictionary(p => p.Id);
+            foreach (var vine in vines)
+            {
+                if (vine.Key.Contains("/fork-"))
+                {
+                    var node = byId[vine.Key.Replace("/fork-", "/")];
+                    var shoot = vine.Single();
+                    Assert.AreEqual((node.X, node.Y, node.Z), (shoot.X, shoot.Y, shoot.Z));
+                    foreach (int year in new[] { 10, 20, 35, 50, 100 })
+                        if (shoot.Growth(year, DecayEnvironment.Baseline) > 0)
+                            Assert.Greater(node.Growth(year, DecayEnvironment.Baseline), 0);
+                    continue;
+                }
+                var chain = vine.OrderBy(p => p.Y).ToArray();
+                Assert.That(chain[0].Y, Is.InRange(.15f, .201f));
+                for (int i = 1; i < chain.Length; i++)
+                {
+                    var lower = chain[i-1];
+                    var upper = chain[i];
+                    Assert.AreEqual(lower.X + lower.LeanX, upper.X, .0001f);
+                    Assert.AreEqual(lower.Z + lower.LeanZ, upper.Z, .0001f);
+                    Assert.AreEqual(lower.Y + lower.Height, upper.Y, .0001f);
+                    foreach (int year in new[] { 10, 20, 35, 50, 100, 1000 })
+                        if (upper.Growth(year, DecayEnvironment.Baseline) > 0)
+                            Assert.AreEqual(1, lower.Growth(year, DecayEnvironment.Baseline), .0001f);
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator StandaloneAndConnectedGardensAgreeAfterSeekingAndReturning()
         {
@@ -242,11 +317,22 @@ namespace ProjectRuins.Tests
             var wear = stand.View.State;
             Vector3[] Scales(NorthRoadView area) => expected.Select(l =>
                 area.Root.Find(l.Id + "/" + l.Id + " garden").localScale).ToArray();
+            (int herbs, int vines, int trees) Counts(NorthRoadView view) =>
+                (view.Herbs, view.VineSections, view.Saplings);
+            var counts = Counts(stand.View);
+            Assert.IsTrue(counts.herbs > 0 && counts.vines > 0 && counts.trees > 0);
             var sizes = Scales(stand.View);
+            stand.Clock.Seek(0);
+            Assert.AreEqual((0, 0, 0), Counts(stand.View));
             stand.Clock.Seek(1000);
             CollectionAssert.AreNotEqual(sizes, Scales(stand.View));
             stand.Clock.Seek(50);
             CollectionAssert.AreEqual(sizes, Scales(stand.View));
+            Assert.AreEqual(counts, Counts(stand.View));
+            stand.SetClimate(ClimateModel.Preset(ClimatePreset.Arid));
+            Assert.Less(stand.View.Herbs, counts.herbs);
+            stand.SetClimate(tropical);
+            Assert.AreEqual(counts, Counts(stand.View));
 
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode(IntersectionScene.ScenePath,
                 new LoadSceneParameters(LoadSceneMode.Single));
@@ -263,6 +349,7 @@ namespace ProjectRuins.Tests
             Assert.AreEqual(wear, city.NorthRoad.State);
             CollectionAssert.AreEqual(expected, city.NorthRoad.Lots);
             CollectionAssert.AreEqual(sizes, Scales(city.NorthRoad));
+            Assert.AreEqual(counts, Counts(city.NorthRoad));
             var activeRoot = city.NorthRoad.Root.parent;
             var horizon = activeRoot.Find("E-block - backdrop/North skyline");
             Assert.IsTrue(activeRoot.gameObject.activeInHierarchy);
@@ -282,6 +369,7 @@ namespace ProjectRuins.Tests
             Assert.AreEqual(78.25f, Camera.main.transform.position.z, .001f);
             city.Clock.Seek(50);
             CollectionAssert.AreEqual(sizes, Scales(city.NorthRoad));
+            Assert.AreEqual(counts, Counts(city.NorthRoad));
         }
 
         [UnityTearDown]
