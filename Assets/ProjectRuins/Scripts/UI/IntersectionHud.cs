@@ -4,8 +4,6 @@ using ProjectRuins.Cinematics;
 using ProjectRuins.WorldGeneration;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.TextCore.Text;
-using UnityEngine.TextCore.LowLevel;
 using UnityEngine.UIElements;
 
 namespace ProjectRuins.UI
@@ -38,9 +36,7 @@ namespace ProjectRuins.UI
         private int pathIndex, rangeIndex, seconds = 10;
         private bool exporting;
         private FilmOptions filmOptions = FilmOptions.Standard;
-        private UIDocument document;
-        private PanelSettings panel;
-        private FontAsset font;
+        private HudPanel screen;
         private VisualElement hud, options, views, legend, progress, rates, jumps, presets;
         private Label year, seed, preview, definitions;
         private readonly Label[] numbers = new Label[4];
@@ -66,26 +62,8 @@ namespace ProjectRuins.UI
             }
             first = true;
             hidden = comparing = false;
-            panel = ScriptableObject.CreateInstance<PanelSettings>();
-            panel.themeStyleSheet = Resources.Load<ThemeStyleSheet>("IntersectionTheme");
-            panel.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            panel.referenceResolution = new Vector2Int(1600, 900);
-            panel.screenMatchMode = PanelScreenMatchMode.Expand;
-            var host = new GameObject("EP.01 HUD");
-            host.SetActive(false);
-            host.transform.SetParent(transform, false);
-            document = host.AddComponent<UIDocument>();
-            document.panelSettings = panel;
-            document.visualTreeAsset = Resources.Load<VisualTreeAsset>("IntersectionHud");
-            host.SetActive(true);
-            hud = document.rootVisualElement.Q("hud");
-            // Read the Windows system face at runtime. No font binary is shipped with the project.
-            string folder = System.Environment.GetFolderPath(System.Environment.SpecialFolder.Fonts);
-            string path = System.IO.Path.Combine(folder, "malgun.ttf");
-            if (System.IO.File.Exists(path))
-                font = FontAsset.CreateFontAsset(path, 0, 64, 7, GlyphRenderMode.SDFAA, 1024, 1024);
-            hud.style.unityTextGenerator = TextGeneratorType.Standard;
-            if (font) hud.style.unityFontDefinition = FontDefinition.FromSDFFont(font);
+            screen = new HudPanel(transform, "EP.01 HUD", "IntersectionHud");
+            hud = screen.Root;
             Bind();
             toggleUi = new InputAction("Toggle HUD", InputActionType.Button, "<Keyboard>/h");
             cancel = new InputAction("Cancel", InputActionType.Button, "<Keyboard>/escape");
@@ -110,13 +88,7 @@ namespace ProjectRuins.UI
             clock.PlaybackChanged -= Transport;
             if (comparing && world && world.isActiveAndEnabled) Restore();
             if (sceneCamera) sceneCamera.transform.SetPositionAndRotation(original.position, original.rotation);
-            if (document)
-            {
-                document.gameObject.SetActive(false);
-                Destroy(document.gameObject);
-            }
-            Destroy(panel);
-            if (font) Destroy(font);
+            screen?.Dispose();
             clock = null;
         }
 

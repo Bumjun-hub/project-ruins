@@ -466,6 +466,84 @@ namespace ProjectRuins.Tests
             CollectionAssert.AreEqual(houses, Damage(city.NorthRoad));
         }
 
+        [TestCase(false, 900)]
+        [TestCase(true, 450)]
+        public void NeighborhoodFilmReturnsToTheSameStreet(bool portrait, int count)
+        {
+            var lot = NeighborhoodPlan.Generate(CityPlan.Neighborhood.SeedFor(1707))[3];
+            var shot = new NeighborhoodShot(lot, portrait);
+            Assert.AreEqual(count, shot.Frames);
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => shot.Sample(-1));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => shot.Sample(count));
+            double previous = 0;
+            for (int frame = 0; frame < count; frame++)
+            {
+                var (year, pose) = shot.Sample(frame);
+                Assert.That(year, Is.InRange(previous, 1000d));
+                Assert.Less(Mathf.Abs(pose.position.z), CityPlan.NeighborhoodLength/2);
+                Assert.Less(Mathf.Abs(pose.position.x), CityPlan.NeighborhoodHalfWidth);
+                Assert.Greater(pose.position.y, 0);
+                previous = year;
+            }
+            Assert.AreEqual(0, shot.Sample(0).year);
+            Assert.AreEqual(1000, previous);
+            Assert.AreEqual(shot.Sample(0).pose, shot.Sample(count-1).pose);
+        }
+
+        [UnityTest]
+        public IEnumerator GardenPreviewRestoresTransportAndCamera()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(NeighborhoodScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world = Object.FindAnyObjectByType<NeighborhoodWorld>();
+            var eye = Camera.main;
+            var root = world.GetComponentInChildren<UIDocument>().rootVisualElement;
+            void Click(string id)
+            {
+                var button = root.Q<Button>(id);
+                using var evt = NavigationSubmitEvent.GetPooled();
+                evt.target = button;
+                button.SendEvent(evt);
+            }
+            Click("climates2");
+            Assert.AreEqual(ClimateModel.Preset(ClimatePreset.Tropical), world.Climate);
+            root.Q<Slider>("timeline").value = 35;
+            Assert.AreEqual(35, world.Clock.Year);
+            Click("jumps3");
+            Assert.AreEqual(65, world.Clock.Year);
+            Assert.AreEqual("65년", root.Q<Label>("year").text);
+            Click("roof");
+            var start = eye.transform.position;
+            var rotation = eye.transform.rotation;
+            var rect = eye.rect;
+            float fov = eye.fieldOfView;
+            Click("rates1");
+            Click("reverse");
+            Assert.AreEqual(-10, world.Clock.YearsPerSecond);
+            foreach (string id in new[] { "vertical", "landscape" })
+            {
+                Click(id);
+                Assert.AreEqual(0, world.Clock.Year);
+                Assert.IsFalse(world.Clock.IsPlaying);
+                Assert.AreEqual(DisplayStyle.None, root.Q("hud").style.display.value);
+                Assert.AreEqual(id == "vertical" ? 76 : 54, eye.fieldOfView, .001f);
+                yield return null;
+                world.SetClimate(DecayEnvironment.Baseline);
+                Assert.AreEqual(65, world.Clock.Year);
+                Assert.IsTrue(world.Clock.IsPlaying);
+                Assert.AreEqual(-10, world.Clock.YearsPerSecond);
+                Assert.AreEqual(DisplayStyle.Flex, root.Q("hud").style.display.value);
+                Assert.AreEqual(start, eye.transform.position);
+                Assert.Less(Quaternion.Angle(rotation, eye.transform.rotation), .05f);
+                Assert.AreEqual(rect, eye.rect);
+                Assert.AreEqual(fov, eye.fieldOfView, .001f);
+            }
+            Click("play");
+            Assert.IsFalse(world.Clock.IsPlaying);
+        }
+
         [UnityTearDown]
         public IEnumerator Exit()
         {

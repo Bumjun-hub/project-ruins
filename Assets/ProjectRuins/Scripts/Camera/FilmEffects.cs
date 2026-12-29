@@ -34,12 +34,21 @@ namespace ProjectRuins.Cinematics
 
         public FilmEffects(IntersectionWorld world, Camera camera, double[] years, string focus,
             FilmOptions options, bool preview)
+            : this(camera, world ? world.Seed : throw new ArgumentNullException(nameof(world)), world.Climate,
+                new ImpactTimeline(world.Seed, world.Climate, years, focus), options, preview, "EP.01") { }
+
+        public FilmEffects(NeighborhoodWorld world, Camera camera, NeighborhoodShot shot, bool preview)
+            : this(camera, world.View.Seed, world.Climate, new ImpactTimeline(shot.Frames),
+                FilmOptions.Sound | (shot.Portrait ? FilmOptions.Portrait : FilmOptions.None), preview, "EP.02") { }
+
+        private FilmEffects(Camera camera, int seed, DecayEnvironment climate, ImpactTimeline timeline,
+            FilmOptions options, bool preview, string episode)
         {
-            if (!world || !camera) throw new ArgumentException("Missing world or camera.");
+            if (!camera) throw new ArgumentException("Missing camera.");
             if ((options & ~(FilmOptions.Standard | FilmOptions.Portrait)) != 0)
                 throw new ArgumentOutOfRangeException(nameof(options));
             Options = options;
-            Timeline = new ImpactTimeline(world.Seed, world.Climate, years, focus);
+            Timeline = timeline;
             this.camera = camera;
             originalRect = camera.rect;
             originalFov = camera.fieldOfView;
@@ -55,7 +64,7 @@ namespace ProjectRuins.Cinematics
                         camera.rect = new Rect((1-w)/2, (1-h)/2, w, h);
                     }
                 }
-                host = new GameObject("EP.01 Film") { hideFlags = HideFlags.HideAndDontSave };
+                host = new GameObject(episode + " Film") { hideFlags = HideFlags.HideAndDontSave };
                 if ((options & FilmOptions.Grade) != 0)
                 {
                     profile = ScriptableObject.CreateInstance<VolumeProfile>();
@@ -67,13 +76,13 @@ namespace ProjectRuins.Cinematics
                     volume.sharedProfile = profile;
                 }
                 if ((options & FilmOptions.Sound) == 0) return;
-                pcm = StreetSound.Render(Timeline, world.Seed, world.Climate);
+                pcm = StreetSound.Render(Timeline, seed, climate);
                 if (!preview || !Application.isPlaying) return;
                 if (!Object.FindAnyObjectByType<AudioListener>()) host.AddComponent<AudioListener>();
                 source = host.AddComponent<AudioSource>();
                 source.playOnAwake = false;
                 source.spatialBlend = 0;
-                clip = AudioClip.Create("EP.01 Street", pcm.Length / StreetSound.Channels,
+                clip = AudioClip.Create(episode + " Street", pcm.Length / StreetSound.Channels,
                     StreetSound.Channels, StreetSound.SampleRate, false);
                 if (!clip.SetData(pcm, 0)) throw new InvalidOperationException("Could not prepare film sound.");
                 source.clip = clip;

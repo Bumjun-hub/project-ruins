@@ -10,12 +10,15 @@ namespace ProjectRuins.Editor
     public static class IntersectionRelease
     {
         // One scene and a fresh directory. Never reuse the development player's data.
-        public static void Build()
+        public static void Build() => BuildPlayer(false);
+        public static void BuildNeighborhood() => BuildPlayer(true);
+
+        private static void BuildPlayer(bool neighborhood)
         {
             if (!Application.isBatchMode || EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64)
                 throw new InvalidOperationException("Run in batch mode with Windows x64 active.");
 
-            foreach (string name in new[] { "Bench", "Bin", "Lamp", "Shelter", "Signal", "Sedan", "SUV" })
+            if (!neighborhood) foreach (string name in new[] { "Bench", "Bin", "Lamp", "Shelter", "Signal", "Sedan", "SUV" })
             {
                 var record = AssetDatabase.LoadAssetAtPath<AssetRecord>($"{AssetCatalog.Records}/{name}.asset");
                 if (!record || record.usage != AssetUse.Production)
@@ -28,9 +31,10 @@ namespace ProjectRuins.Editor
             if (!plants || !plants.enableInstancing || plants.shader != Resources.Load<Shader>("RuinsVegetation"))
                 throw new InvalidOperationException("Missing vegetation instancing material.");
 
-            const string folder = "Builds/EP01-Windows";
+            string episode = neighborhood ? "EP02" : "EP01";
+            string folder = $"Builds/{episode}-Windows";
             if (Directory.Exists(folder))
-                throw new IOException("Archive the previous EP.01 build first: " + folder);
+                throw new IOException("Archive the previous build first: " + folder);
             string company = PlayerSettings.companyName, product = PlayerSettings.productName;
             bool analytics = AnalyticsSettings.initializeOnStartup;
             try
@@ -38,18 +42,18 @@ namespace ProjectRuins.Editor
                 // This standalone experience never requests analytics consent or initializes the service.
                 AnalyticsSettings.initializeOnStartup = false;
                 PlayerSettings.companyName = "Project Ruins";
-                PlayerSettings.productName = "The Last Intersection";
+                PlayerSettings.productName = neighborhood ? "Silent Neighborhood" : "The Last Intersection";
                 var build = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
-                    scenes = new[] { IntersectionScene.ScenePath },
+                    scenes = new[] { neighborhood ? NeighborhoodScene.ScenePath : IntersectionScene.ScenePath },
                     locationPathName = folder + "/ProjectRuins.exe",
                     target = BuildTarget.StandaloneWindows64,
                     options = BuildOptions.CompressWithLz4
                 });
                 if (build.summary.result != BuildResult.Succeeded ||
                     (build.summary.options & BuildOptions.Development) != 0)
-                    throw new InvalidOperationException("EP.01 release failed: " + build.summary.result);
-                Debug.Log($"[EP01] Windows x64 {build.summary.options}, {build.summary.totalSize} bytes");
+                    throw new InvalidOperationException(episode + " release failed: " + build.summary.result);
+                Debug.Log($"[{episode}] Windows x64 {build.summary.options}, {build.summary.totalSize} bytes");
             }
             finally
             {

@@ -17,11 +17,15 @@ namespace ProjectRuins.Editor
         private static readonly Vector3 Start = new(-4, 10, -29);
         private static readonly Vector3 Centre = new(1, 3.9f, 0);
 
-        public static void Capture()
+        public static void Capture() => BeginCapture(Sequence());
+
+        public static void CaptureNeighborhood() => BeginCapture(Neighborhood());
+
+        private static void BeginCapture(IEnumerable<int> sequence)
         {
             if (!Application.isBatchMode || Application.isPlaying)
                 throw new InvalidOperationException("Use the Editor in batch mode.");
-            var frames = Sequence().GetEnumerator();
+            var frames = sequence.GetEnumerator();
             EditorApplication.update += Step;
             void Step()
             {
@@ -46,6 +50,53 @@ namespace ProjectRuins.Editor
                 frames.Dispose();
                 EditorApplication.Exit(0);
             }
+        }
+
+        private static IEnumerable<int> Neighborhood()
+        {
+            EditorSceneManager.OpenScene(NeighborhoodScene.ScenePath);
+            var world = UnityEngine.Object.FindAnyObjectByType<NeighborhoodWorld>();
+            var eye = Camera.main;
+            world.Clock.Pause();
+            world.SetClimate(DecayEnvironment.Baseline);
+            if (world.Seed != IntersectionPlan.DefaultSeed) world.Generate(IntersectionPlan.DefaultSeed);
+            string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings",
+                $"EP02-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}"));
+            bool asyncShaders = ShaderUtil.allowAsyncCompilation;
+            try
+            {
+                ShaderUtil.allowAsyncCompilation = false;
+                yield return -1;
+                foreach (bool portrait in new[] { false, true })
+                {
+                    var shot = new NeighborhoodShot(world.View.Lots[3], portrait);
+                    int width = portrait ? 1080 : 1920, height = portrait ? 1920 : 1080;
+                    string format = portrait ? "Vertical" : "Landscape";
+                    eye.aspect = (float)width / height;
+                    eye.fieldOfView = shot.Fov;
+                    using var effects = new FilmEffects(world, eye, shot, false);
+                    string settings = $"path={format},seconds={shot.Frames/NeighborhoodShot.Fps},cut=1";
+                    using var take = new IntersectionMovie(null, Path.Combine(folder, format), width, height,
+                        settings, effects, world);
+                    for (int i = -4; i < shot.Frames; i++)
+                    {
+                        world.ApplyShot(shot, Math.Max(0, i));
+                        if (i < 0) eye.Render();
+                        else
+                        {
+                            string still = i == 0 ? "Year-0000.png" : i == shot.Frames-1 ? "Year-1000.png" :
+                                i == shot.Frames/4 ? "Yard.png" : i == shot.Frames*13/30 ? "Door.png" :
+                                i == shot.Frames*7/10 ? "Roof.png" : null;
+                            take.Write(eye, i, still);
+                            if (i % 150 == 0) Debug.Log($"[EP02] {format} frame {i}");
+                        }
+                        yield return i;
+                    }
+                    take.Complete();
+                }
+            }
+            finally { ShaderUtil.allowAsyncCompilation = asyncShaders; }
+            Debug.Log("[EP02] Media complete " + folder);
         }
 
         private static IEnumerable<int> Sequence()

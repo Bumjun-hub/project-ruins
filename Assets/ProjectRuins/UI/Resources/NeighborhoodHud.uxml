@@ -1,0 +1,52 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="IntersectionHud.uss" />
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement class="row header" picking-mode="Ignore">
+            <ui:VisualElement class="row plate mast">
+                <ui:VisualElement class="row emblem">
+                    <ui:VisualElement class="bar high"/>
+                    <ui:VisualElement class="bar mid"/>
+                    <ui:VisualElement class="bar low"/>
+                </ui:VisualElement>
+                <ui:VisualElement>
+                    <ui:Label class="brand" text="SILENT NEIGHBORHOOD"/>
+                    <ui:Label name="seed" class="micro"/>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="space"/>
+            <ui:VisualElement class="row plate tools">
+                <ui:Button name="street" text="거리"/>
+                <ui:Button name="door" text="현관"/>
+                <ui:Button name="roof" text="지붕"/>
+                <ui:Button name="yard" text="마당"/>
+                <ui:VisualElement class="divider"/>
+                <ui:Button name="landscape" text="가로 30초"/>
+                <ui:Button name="vertical" text="세로 15초"/>
+                <ui:VisualElement class="divider"/>
+                <ui:Button name="hide" text="숨기기  H"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="space" picking-mode="Ignore"/>
+        <ui:VisualElement name="dock" class="plate">
+            <ui:VisualElement class="row">
+                <ui:VisualElement class="row readout">
+                    <ui:Label class="micro accent" text="경과"/>
+                    <ui:Label name="year"/>
+                </ui:VisualElement>
+                <ui:Button name="reverse"/>
+                <ui:Button name="play"/>
+                <ui:VisualElement name="rates" class="row"/>
+                <ui:VisualElement class="divider"/>
+                <ui:VisualElement name="climates" class="row"/>
+                <ui:VisualElement class="space"/>
+                <ui:Label name="growth" class="hint"/>
+            </ui:VisualElement>
+            <ui:Slider name="timeline" low-value="0" high-value="1000"/>
+            <ui:VisualElement class="row">
+                <ui:VisualElement name="jumps" class="row"/>
+                <ui:VisualElement class="space"/>
+                <ui:Label class="hint" text="WASD 이동    Q · E 높이    우클릭 회전    Esc 촬영 종료"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

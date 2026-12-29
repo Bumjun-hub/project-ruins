@@ -1,5 +1,6 @@
 using ProjectRuins.Cinematics;
 using ProjectRuins.Simulation;
+using ProjectRuins.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -14,11 +15,17 @@ namespace ProjectRuins.WorldGeneration
         [SerializeField] private int citySeed = IntersectionPlan.DefaultSeed;
         private readonly CitySession session = new(IntersectionPlan.DefaultSeed);
         private Material[] palette;
+        private NeighborhoodHud hud;
         private Texture2D decay;
+        public int Seed => session.Seed;
         public NorthRoadView View { get; private set; }
         public SimulationClock Clock => session.Clock;
         public DecayEnvironment Climate => session.Climate;
-        public void SetClimate(DecayEnvironment climate) => session.SetClimate(climate);
+        public void SetClimate(DecayEnvironment climate)
+        {
+            hud?.Stop();
+            session.SetClimate(climate);
+        }
 
         public void Initialize(Material template, Shader surface, Camera camera)
         {
@@ -32,6 +39,7 @@ namespace ProjectRuins.WorldGeneration
         {
             session.ClimateChanged += Refresh;
             Clock.TimeChanged += ApplyYear;
+            if (Application.IsPlaying(gameObject)) Clock.SetRate(25);
             if (prototype && streetShader) Generate(citySeed);
 #if UNITY_EDITOR
             UnityEditor.Undo.undoRedoPerformed += RestoreSeed;
@@ -48,6 +56,7 @@ namespace ProjectRuins.WorldGeneration
         public void Generate(int seed)
         {
             if (!prototype || !streetShader) throw new System.InvalidOperationException("Missing EP.02 materials.");
+            hud?.Stop();
             Clear();
             session.SetSeed(seed);
             citySeed = seed;
@@ -66,6 +75,7 @@ namespace ProjectRuins.WorldGeneration
             View.Prepare(transform, palette, 1, 1);
             Refresh();
             View.Show();
+            if (Application.IsPlaying(gameObject) && eye) hud ??= new NeighborhoodHud(this, eye);
         }
 
         private void Refresh()
@@ -75,6 +85,7 @@ namespace ProjectRuins.WorldGeneration
                 if (material.shader == streetShader)
                     material.SetFloat("_Moisture", (float)ClimateModel.Moisture(Climate));
             ApplyYear(Clock.Year);
+            hud?.Refresh(true);
         }
 
         private void ApplyYear(double year)
@@ -82,46 +93,37 @@ namespace ProjectRuins.WorldGeneration
             if (View == null) return;
             decay.SetPixel(1, 0, View.Evaluate(year, Climate));
             decay.Apply(false);
+            hud?.Refresh(false);
         }
 
-        public void InspectHouse(bool rooftop)
+        public void InspectHouse(bool rooftop) => Inspect(rooftop ? GardenView.Roof : GardenView.Door);
+        public void InspectYard() => Inspect(GardenView.Yard);
+
+        public void Inspect(GardenView view)
         {
             if (!eye || View == null) return;
-            var lot = View.Lots[3]; // E-2, the second east-side house.
-            var center = new Vector3(lot.X, IntersectionPlan.CurbHeight, lot.Z);
-            var from = center + (rooftop ? new Vector3(-4.55f,lot.Eaves+8.5f,-2.48f)
-                : new Vector3(-8.57f,1.73f,0));
-            var target = center + (rooftop ? new Vector3(0,lot.Eaves+.72f,0) : new Vector3(-4,1.7f,0));
-            eye.transform.SetPositionAndRotation(transform.TransformPoint(from),
-                transform.rotation * Quaternion.LookRotation(target-from));
+            Place(new NeighborhoodShot(View.Lots[3], false).Mark(view));
         }
 
-        public void InspectYard()
+        public void ApplyShot(NeighborhoodShot shot, int frame)
         {
-            if (!eye || View == null) return;
-            var lot = View.Lots[3];
-            float side = -Mathf.Sign(lot.TreeZ);
-            var from = new Vector3(lot.X-7.2f,1.37f,lot.Z+side*1.35f);
-            var target = new Vector3(lot.X-5.28f,.96f,lot.Z+side*3.35f);
-            eye.transform.SetPositionAndRotation(transform.TransformPoint(from),
-                transform.rotation * Quaternion.LookRotation(target-from));
+            var (year, pose) = shot.Sample(frame);
+            Clock.Seek(year);
+            Place(pose);
         }
+
+        private void Place(Pose pose) => eye.transform.SetPositionAndRotation(
+            transform.TransformPoint(pose.position), transform.rotation * pose.rotation);
 
         private void Update()
         {
             if (!Application.IsPlaying(gameObject) || View == null) return;
+            var keys = Application.isFocused ? Keyboard.current : null;
+            if (hud != null && hud.Tick(Time.unscaledDeltaTime, keys)) return;
             if (Clock.IsPlaying) session.Advance(Time.unscaledDeltaTime);
             if (!Application.isFocused) return;
-            var keys = Keyboard.current;
             if (keys != null)
             {
-                if (keys.spaceKey.wasPressedThisFrame)
-                {
-                    if (Clock.IsPlaying) Clock.Pause();
-                    else { Clock.SetRate(Clock.Year >= SimulationClock.MaxYear ? -25 : 25); Clock.Play(); }
-                }
-                if (keys.rKey.wasPressedThisFrame) { Clock.SetRate(-Clock.YearsPerSecond); Clock.Play(); }
-                if (keys.homeKey.wasPressedThisFrame) { Clock.Pause(); Clock.Seek(0); }
                 if (keys.digit1Key.wasPressedThisFrame) SetClimate(DecayEnvironment.Baseline);
                 if (keys.digit2Key.wasPressedThisFrame) SetClimate(ClimateModel.Preset(ClimatePreset.Arid));
                 if (keys.digit3Key.wasPressedThisFrame) SetClimate(ClimateModel.Preset(ClimatePreset.Tropical));
@@ -145,6 +147,8 @@ namespace ProjectRuins.WorldGeneration
 #if UNITY_EDITOR
             UnityEditor.Undo.undoRedoPerformed -= RestoreSeed;
 #endif
+            hud?.Dispose();
+            hud = null;
             session.ClimateChanged -= Refresh;
             Clock.TimeChanged -= ApplyYear;
             Clear();

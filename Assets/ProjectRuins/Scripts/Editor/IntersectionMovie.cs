@@ -22,6 +22,7 @@ namespace ProjectRuins.Editor
         private readonly FilmEffects effects;
         private int written;
         private readonly IntersectionWorld host;
+        private readonly NeighborhoodWorld garden;
         private bool published;
 
         static IntersectionMovie()
@@ -37,9 +38,11 @@ namespace ProjectRuins.Editor
         }
 
         internal IntersectionMovie(IntersectionWorld world, string folder, int width, int height, string settings,
-            FilmEffects effects = null)
+            FilmEffects effects = null, NeighborhoodWorld garden = null)
         {
+            if ((world == null) == (garden == null)) throw new ArgumentException("Expected one region host.");
             host = world;
+            this.garden = garden;
             this.effects = effects;
             directory = folder;
             Directory.CreateDirectory(directory);
@@ -52,8 +55,10 @@ namespace ProjectRuins.Editor
                     cues = new StreamWriter(Path.Combine(directory, "cues.csv"));
                     cues.WriteLine("frame,release,impact,dust,pitch,roll,lift,firstSample,sampleCount");
                 }
-                var c = world.Climate;
-                log.WriteLine(FormattableString.Invariant($"# EP01 v{TimelapseShot.Version},seed={world.Seed},heat={c.Heat:R},humidity={c.Humidity:R},rain={c.Rain:R},wind={c.Wind:R},{settings},fps={TimelapseShot.Fps}"));
+                var c = garden ? garden.Climate : world.Climate;
+                string episode = garden ? "EP02" : "EP01";
+                int seed = garden ? garden.Seed : world.Seed;
+                log.WriteLine(FormattableString.Invariant($"# {episode} v{TimelapseShot.Version},seed={seed},heat={c.Heat:R},humidity={c.Humidity:R},rain={c.Rain:R},wind={c.Wind:R},{settings},fps={TimelapseShot.Fps}"));
                 log.WriteLine("frame,year,x,y,z,qx,qy,qz,qw,fov,rgbaHash");
                 regions = new StreamWriter(Path.Combine(directory, "regions.csv"));
                 regions.WriteLine("frame,region,version,seed,year,heat,humidity,rain,wind,localX,localY,localZ,qx,qy,qz,qw");
@@ -105,17 +110,23 @@ namespace ProjectRuins.Editor
                 var q = camera.transform.rotation;
                 var hash = Hash128.Compute(pixels.GetRawTextureData<byte>());
                 if (still != null) File.WriteAllBytes(Path.Combine(directory, still), pixels.EncodeToPNG());
-                double year = host.Clock.Year;
+                double year = garden ? garden.Clock.Year : host.Clock.Year;
                 log.WriteLine(FormattableString.Invariant($"{frame},{year:R},{p.x:R},{p.y:R},{p.z:R},{q.x:R},{q.y:R},{q.z:R},{q.w:R},{camera.fieldOfView:R},{hash}"));
-                var link = host.NorthRoad;
-                var eye = host.transform.InverseTransformPoint(p);
-                bool inside = link != null && CityPlan.InsideNeighborhood(eye.x, eye.z);
-                var area = inside ? CityPlan.Neighborhood : CityPlan.Intersection;
-                var root = inside ? link.Root : host.transform;
+                var root = garden ? garden.transform : host.transform;
+                var area = garden ? CityPlan.Neighborhood : CityPlan.Intersection;
+                if (host && host.NorthRoad != null)
+                {
+                    var eye = root.InverseTransformPoint(p);
+                    if (CityPlan.InsideNeighborhood(eye.x, eye.z))
+                    {
+                        root = host.NorthRoad.Root;
+                        area = CityPlan.Neighborhood;
+                    }
+                }
                 var local = root.InverseTransformPoint(p);
                 var rotation = Quaternion.Inverse(root.rotation) * q;
-                var c = host.Climate;
-                regions.WriteLine(FormattableString.Invariant($"{frame},{area.Id},{area.Version},{area.SeedFor(host.Seed)},{year:R},{c.Heat:R},{c.Humidity:R},{c.Rain:R},{c.Wind:R},{local.x:R},{local.y:R},{local.z:R},{rotation.x:R},{rotation.y:R},{rotation.z:R},{rotation.w:R}"));
+                var c = garden ? garden.Climate : host.Climate;
+                regions.WriteLine(FormattableString.Invariant($"{frame},{area.Id},{area.Version},{area.SeedFor(garden ? garden.Seed : host.Seed)},{year:R},{c.Heat:R},{c.Humidity:R},{c.Rain:R},{c.Wind:R},{local.x:R},{local.y:R},{local.z:R},{rotation.x:R},{rotation.y:R},{rotation.z:R},{rotation.w:R}"));
             }
             finally
             {

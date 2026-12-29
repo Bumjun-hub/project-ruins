@@ -1,12 +1,13 @@
 #requires -Version 7.2
 [CmdletBinding()]
-param([string]$Project = (Split-Path -Parent $PSScriptRoot))
+param([string]$Project = (Split-Path -Parent $PSScriptRoot),
+    [ValidateSet('EP01','EP02')][string]$Episode = 'EP01')
 
 $ErrorActionPreference = 'Stop'
 $builds = (Resolve-Path -LiteralPath (Join-Path $Project 'Builds')).Path
-$player = Join-Path $builds 'EP01-Windows'
-$guide = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../docs/EP01-Windows.txt')).Path
-$name = 'ProjectRuins-EP01-Windows-x64'
+$player = Join-Path $builds "$Episode-Windows"
+$guide = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "../docs/$Episode-Windows.txt")).Path
+$name = "ProjectRuins-$Episode-Windows-x64"
 $archive = Join-Path $builds "$name.zip"
 $partial = "$archive.partial"
 foreach ($path in @($archive, $partial, "$archive.sha256")) {

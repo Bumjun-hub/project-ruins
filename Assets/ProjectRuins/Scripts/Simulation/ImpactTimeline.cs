@@ -24,6 +24,13 @@ namespace ProjectRuins.Simulation
         public int Count => cues.Length;
         public Cue this[int frame] => cues[frame];
 
+        // Ambient wind and rainfall only, without events from EP.01 buildings.
+        public ImpactTimeline(int frames)
+        {
+            if (frames < 2 || frames > Fps * 60) throw new ArgumentOutOfRangeException(nameof(frames));
+            cues = new Cue[frames];
+        }
+
         public ImpactTimeline(int seed, DecayEnvironment climate, double[] years, string focus = null)
         {
             if (years == null || years.Length < 2 || years.Length > Fps * 60)

@@ -15,6 +15,8 @@ namespace ProjectRuins.WorldGeneration
         {
             if (!Application.isBatchMode || Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ruinsCheck") < 0)
                 return;
+            var garden = UnityEngine.Object.FindAnyObjectByType<NeighborhoodWorld>();
+            if (garden) { garden.StartCoroutine(RunGarden(garden)); return; }
             var world = UnityEngine.Object.FindAnyObjectByType<IntersectionWorld>();
             if (!world) { Application.Quit(1); return; }
             world.StartCoroutine(Run(world));
@@ -22,7 +24,71 @@ namespace ProjectRuins.WorldGeneration
 
         private static void Require(bool ok, string action)
         {
-            if (!ok) throw new InvalidOperationException("EP.01 check failed: " + action);
+            if (!ok) throw new InvalidOperationException("Player check failed: " + action);
+        }
+
+        private static IEnumerator RunGarden(NeighborhoodWorld world)
+        {
+            bool passed = false;
+            try
+            {
+                yield return null;
+                yield return null;
+                var clock = world.Clock;
+                var eye = Camera.main;
+                var root = world.GetComponentInChildren<UIDocument>().rootVisualElement;
+                void Press(string name)
+                {
+                    var button = root.Q<Button>(name);
+                    Require(button != null && button.enabledInHierarchy, name);
+                    using var evt = NavigationSubmitEvent.GetPooled();
+                    evt.target = button;
+                    button.SendEvent(evt);
+                }
+
+                Require(!Debug.isDebugBuild && eye && world.View.Lots.Count == 8 && clock.Year == 0, "startup");
+                Press("street");
+                yield return null;
+                var initial = Frame(eye, out var opening);
+                Press("jumps7");
+                yield return null;
+                var late = Frame(eye, out _);
+                Require(clock.Year == 1000 && world.View.Saplings > 0 && initial != late, "late garden");
+                Debug.Log($"[EP02] seed={world.Seed} trees={world.View.Saplings} frames={initial}/{late}");
+                Press("climates2");
+                Require(world.Climate.Equals(ClimateModel.Preset(ClimatePreset.Tropical)), "climate");
+                Press("climates0");
+                Press("jumps3");
+                Press("roof");
+                var position = eye.transform.position;
+                var rect = eye.rect;
+                var fov = eye.fieldOfView;
+                Press("vertical");
+                yield return null;
+                Require(eye.fieldOfView == 76 && root.Q("hud").style.display.value == DisplayStyle.None, "portrait");
+                bool stereo = false;
+                foreach (var source in Resources.FindObjectsOfTypeAll<AudioSource>())
+                    if (source.clip && source.clip.name == "EP.02 Street" && source.gameObject.activeInHierarchy)
+                        stereo = source.clip.channels == 2 && source.clip.samples == 15 * StreetSound.SampleRate;
+                Require(stereo, "ambience");
+                double end = Time.realtimeSinceStartupAsDouble + 23;
+                bool lateGarden = false;
+                while (root.Q("hud").style.display.value == DisplayStyle.None && Time.realtimeSinceStartupAsDouble < end)
+                {
+                    lateGarden |= clock.Year > 500;
+                    yield return null;
+                }
+                Require(lateGarden && clock.Year == 65 && !clock.IsPlaying && eye.transform.position == position &&
+                    eye.rect == rect && eye.fieldOfView == fov, "restore");
+                Press("street");
+                Press("jumps0");
+                yield return null;
+                Frame(eye, out var restored);
+                CheckRestoredImage(opening, restored, "street");
+                Debug.Log("[EP02] PASS render garden climate roof stereo portrait restore");
+                passed = true;
+            }
+            finally { Application.Quit(passed ? 0 : 1); }
         }
 
         private static IEnumerator Run(IntersectionWorld world)
@@ -147,7 +213,7 @@ namespace ProjectRuins.WorldGeneration
                 if (Math.Max(r, Math.Max(g, b)) > 16) outliers++;
             }
             double mean = error / (3d * original.Length);
-            Debug.Log($"[EP01] {label} RGB mean={mean:F5} outliers={outliers}/{original.Length}");
+            Debug.Log($"[Ruins] {label} RGB mean={mean:F5} outliers={outliers}/{original.Length}");
             Require(mean < .15 && outliers < original.Length * .001, label + " image");
         }
 
