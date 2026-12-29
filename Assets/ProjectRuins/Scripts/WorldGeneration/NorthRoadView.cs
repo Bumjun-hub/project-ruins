@@ -13,6 +13,8 @@ namespace ProjectRuins.WorldGeneration
         private readonly List<GameObject> infill;
         private readonly GardenLot[] lots;
         private readonly Transform[] gardens;
+        private readonly HouseDamageView[] houses;
+        public HouseDamage DamageAt(int index) => houses[index].State;
         private VegetationView vegetation;
         public int Herbs => vegetation?.Weeds ?? 0;
         public int VineSections => vegetation?.Vines ?? 0;
@@ -29,6 +31,7 @@ namespace ProjectRuins.WorldGeneration
             Seed = CityPlan.Neighborhood.SeedFor(citySeed);
             lots = NeighborhoodPlan.Generate(Seed);
             gardens = new Transform[lots.Length];
+            houses = new HouseDamageView[lots.Length];
             asphalt = new DecayModel(Seed, CityPlan.Neighborhood[Heading.South].RoadId, DecayMaterial.Asphalt);
         }
 
@@ -72,9 +75,16 @@ namespace ProjectRuins.WorldGeneration
             for (int i = 0; i < lots.Length; i++)
             {
                 var lot = lots[i];
-                var parcel = Add(GardenHouse.Build(lot), lot.Id, slot);
+                var house = new GardenHouse(lot);
+                var parcel = Add(house.Shell, lot.Id, slot);
                 parcel.localPosition = new Vector3(lot.X, port.Curb, lot.Z);
                 if (lot.X < 0) parcel.localRotation = Quaternion.Euler(0,180,0);
+                houses[i] = new HouseDamageView(lot, house, (builder, label) =>
+                {
+                    var part = Add(builder, label, slot);
+                    part.SetParent(parcel, false);
+                    return part;
+                });
                 var tree = new BlockMesh();
                 tree.DistantTree(lot.Variant, Vector3.zero);
                 var canopy = Add(tree, lot.Id + " garden", slot);
@@ -123,7 +133,10 @@ namespace ProjectRuins.WorldGeneration
         internal Color Evaluate(double year, DecayEnvironment climate)
         {
             for (int i = 0; i < gardens.Length; i++)
+            {
                 gardens[i].localScale = Vector3.one * (.45f + 1.23f * lots[i].Growth(year, climate));
+                houses[i].Evaluate(year, climate);
+            }
             vegetation.Evaluate(year, climate);
             State = asphalt.Evaluate(year, climate);
             return new Color((float)State.Wear, 0, (float)State.Wear, (float)State.Wear);

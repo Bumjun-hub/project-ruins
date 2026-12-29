@@ -298,6 +298,95 @@ namespace ProjectRuins.Tests
             }
         }
 
+        [TestCase(1707)]
+        [TestCase(1716)]
+        public void HousesAgeByClimateAndLotAndRejectInvalidYears(int seed)
+        {
+            var lots = NeighborhoodPlan.Generate(CityPlan.Neighborhood.SeedFor(seed));
+            var normal = DecayEnvironment.Baseline;
+            var dry = ClimateModel.Preset(ClimatePreset.Arid);
+            var tropical = ClimateModel.Preset(ClimatePreset.Tropical);
+            Assert.Throws<System.ArgumentException>(() => HouseDamage.Evaluate(default, 20, normal));
+            foreach (double year in new[] { -1d, double.NaN, double.PositiveInfinity, 1001 })
+                Assert.Throws<System.ArgumentOutOfRangeException>(() => HouseDamage.Evaluate(lots[0], year, normal));
+            foreach (var lot in lots)
+            {
+                var saplings = GardenVegetation.Build(new[] { lot }).Where(p => p.Kind == PlantKind.Sapling);
+                foreach (var tree in saplings)
+                {
+                    float side = Mathf.Sign(lot.X);
+                    Assert.IsFalse(lot.OnPatio(side*(tree.X-lot.X),side*(tree.Z-lot.Z),.25f),tree.Id);
+                }
+                Assert.AreEqual(default(HouseDamage), HouseDamage.Evaluate(lot, 0, normal));
+                Assert.AreEqual(0, HouseDamage.Evaluate(lot, 65, dry).Roof);
+                Assert.Greater(HouseDamage.Evaluate(lot, 65, tropical).Roof, 0);
+                var previous = default(HouseDamage);
+                foreach (int year in new[] { 10, 20, 35, 45, 65, 90, 100, 1000 })
+                {
+                    var next = HouseDamage.Evaluate(lot, year, normal);
+                    Assert.GreaterOrEqual(next.BrokenGroups, previous.BrokenGroups);
+                    Assert.GreaterOrEqual(next.Roof, previous.Roof);
+                    Assert.GreaterOrEqual(next.Porch, previous.Porch);
+                    if (next.Roof > 0) Assert.AreEqual(1, next.Door);
+                    previous = next;
+                }
+                Assert.AreEqual(4, previous.BrokenGroups);
+                Assert.AreEqual(1, previous.Roof);
+                Assert.IsTrue(previous.Abandoned);
+            }
+            Assert.Greater(lots.Select(l => HouseDamage.Evaluate(l,65,normal).Roof).Distinct().Count(), 1);
+        }
+
+        [UnityTest]
+        public IEnumerator HousePartsRestoreInPlaceWithTheGarden()
+        {
+            yield return new EnterPlayMode();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(NeighborhoodScene.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var stand = Object.FindAnyObjectByType<NeighborhoodWorld>();
+            var view = stand.View;
+            var home = view.Root.Find("E-2");
+            var parts = home.GetComponentsInChildren<MeshFilter>(true);
+            var meshes = parts.Select(p => p.sharedMesh).ToArray();
+            var initial = parts.Select(p => (p.transform.localPosition, p.transform.localRotation,
+                p.transform.localScale, p.gameObject.activeSelf)).ToArray();
+            stand.InspectHouse(false);
+            var entry = Camera.main.transform.position;
+            stand.InspectHouse(true);
+            Assert.Greater(Camera.main.transform.position.y, entry.y);
+            stand.InspectYard();
+            Assert.Less(Camera.main.transform.position.y, entry.y);
+            stand.Clock.Seek(65);
+            var roof = home.Find("Roof bay 0");
+            stand.SetClimate(ClimateModel.Preset(ClimatePreset.Tropical));
+            var damaged = roof.localRotation;
+            stand.SetClimate(ClimateModel.Preset(ClimatePreset.Arid));
+            Assert.Greater(Quaternion.Angle(damaged, roof.localRotation), 5);
+            stand.SetClimate(DecayEnvironment.Baseline);
+            stand.Clock.Seek(1000);
+            foreach (var lot in view.Lots)
+            {
+                var parcel = view.Root.Find(lot.Id);
+                Assert.AreEqual(3, parcel.Cast<Transform>().Count(t => t.name.StartsWith("Fractured bay") && t.gameObject.activeSelf));
+                Assert.IsFalse(parcel.Find("Porch/Porch cover").gameObject.activeSelf);
+                Assert.IsTrue(parcel.Find("Fallen slats").gameObject.activeSelf);
+                Assert.IsFalse(parcel.Find("Personal items").gameObject.activeSelf);
+                Assert.Greater(Quaternion.Angle(Quaternion.identity,parcel.Find("Porch").localRotation), 60);
+                Assert.Greater(Quaternion.Angle(Quaternion.identity,parcel.Find("Fence rails 0").localRotation), 60);
+                for (int i=0;i<4;i++)
+                {
+                    Assert.IsFalse(parcel.Find("Glazing " + i).gameObject.activeSelf);
+                    Assert.IsTrue(parcel.Find("Broken glass " + i).gameObject.activeSelf);
+                }
+            }
+            stand.Clock.Seek(0);
+            CollectionAssert.AreEqual(initial, parts.Select(p => (p.transform.localPosition, p.transform.localRotation,
+                p.transform.localScale, p.gameObject.activeSelf)).ToArray());
+            CollectionAssert.AreEqual(meshes, home.GetComponentsInChildren<MeshFilter>(true).Select(p => p.sharedMesh));
+            Assert.AreEqual(0, view.VineSections + view.Herbs + view.Saplings);
+        }
+
         [UnityTest]
         public IEnumerator StandaloneAndConnectedGardensAgreeAfterSeekingAndReturning()
         {
@@ -315,6 +404,9 @@ namespace ProjectRuins.Tests
             stand.Clock.Seek(50);
             var expected = stand.View.Lots.ToArray();
             var wear = stand.View.State;
+            HouseDamage[] Damage(NorthRoadView area) =>
+                Enumerable.Range(0,area.Lots.Count).Select(area.DamageAt).ToArray();
+            var houses = Damage(stand.View);
             Vector3[] Scales(NorthRoadView area) => expected.Select(l =>
                 area.Root.Find(l.Id + "/" + l.Id + " garden").localScale).ToArray();
             (int herbs, int vines, int trees) Counts(NorthRoadView view) =>
@@ -350,6 +442,7 @@ namespace ProjectRuins.Tests
             CollectionAssert.AreEqual(expected, city.NorthRoad.Lots);
             CollectionAssert.AreEqual(sizes, Scales(city.NorthRoad));
             Assert.AreEqual(counts, Counts(city.NorthRoad));
+            CollectionAssert.AreEqual(houses, Damage(city.NorthRoad));
             var activeRoot = city.NorthRoad.Root.parent;
             var horizon = activeRoot.Find("E-block - backdrop/North skyline");
             Assert.IsTrue(activeRoot.gameObject.activeInHierarchy);
@@ -370,6 +463,7 @@ namespace ProjectRuins.Tests
             city.Clock.Seek(50);
             CollectionAssert.AreEqual(sizes, Scales(city.NorthRoad));
             Assert.AreEqual(counts, Counts(city.NorthRoad));
+            CollectionAssert.AreEqual(houses, Damage(city.NorthRoad));
         }
 
         [UnityTearDown]

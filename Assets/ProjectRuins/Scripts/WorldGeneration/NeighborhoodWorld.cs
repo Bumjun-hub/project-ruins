@@ -84,6 +84,29 @@ namespace ProjectRuins.WorldGeneration
             decay.Apply(false);
         }
 
+        public void InspectHouse(bool rooftop)
+        {
+            if (!eye || View == null) return;
+            var lot = View.Lots[3]; // E-2, the second east-side house.
+            var center = new Vector3(lot.X, IntersectionPlan.CurbHeight, lot.Z);
+            var from = center + (rooftop ? new Vector3(-4.55f,lot.Eaves+8.5f,-2.48f)
+                : new Vector3(-8.57f,1.73f,0));
+            var target = center + (rooftop ? new Vector3(0,lot.Eaves+.72f,0) : new Vector3(-4,1.7f,0));
+            eye.transform.SetPositionAndRotation(transform.TransformPoint(from),
+                transform.rotation * Quaternion.LookRotation(target-from));
+        }
+
+        public void InspectYard()
+        {
+            if (!eye || View == null) return;
+            var lot = View.Lots[3];
+            float side = -Mathf.Sign(lot.TreeZ);
+            var from = new Vector3(lot.X-7.2f,1.37f,lot.Z+side*1.35f);
+            var target = new Vector3(lot.X-5.28f,.96f,lot.Z+side*3.35f);
+            eye.transform.SetPositionAndRotation(transform.TransformPoint(from),
+                transform.rotation * Quaternion.LookRotation(target-from));
+        }
+
         private void Update()
         {
             if (!Application.IsPlaying(gameObject) || View == null) return;
@@ -102,6 +125,9 @@ namespace ProjectRuins.WorldGeneration
                 if (keys.digit1Key.wasPressedThisFrame) SetClimate(DecayEnvironment.Baseline);
                 if (keys.digit2Key.wasPressedThisFrame) SetClimate(ClimateModel.Preset(ClimatePreset.Arid));
                 if (keys.digit3Key.wasPressedThisFrame) SetClimate(ClimateModel.Preset(ClimatePreset.Tropical));
+                if (keys.digit4Key.wasPressedThisFrame) InspectHouse(false);
+                if (keys.digit5Key.wasPressedThisFrame) InspectHouse(true);
+                if (keys.digit6Key.wasPressedThisFrame) InspectYard();
             }
             if (!eye || !CinematicCamera.ReadFlight(Time.unscaledDeltaTime, out var move, out var look, out float distance)) return;
             var pose = new Pose(transform.InverseTransformPoint(eye.transform.position),

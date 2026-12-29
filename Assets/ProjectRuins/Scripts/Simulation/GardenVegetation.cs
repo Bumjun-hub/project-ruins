@@ -37,13 +37,17 @@ namespace ProjectRuins.Simulation
                 bool road = x < 8;
                 bool paved = x < fence;
                 bool path = !paved && x < house - 6.64f && Math.Abs(z) < .84f;
+                // The paved sitting area is on the opposite side of the path from the tree.
+                bool patio = lot.OnPatio(x-house,z);
+                if (patio) delay += 48;
                 float shade = Math.Clamp(1 - Math.Abs(front - x) / 4, 0, 1);
                 float light = .96f - .56f * shade;
-                float retention = road ? .13f : paved ? .21f : path ? .3f : .6f + .25f * shade;
+                float retention = road ? .13f : paved ? .21f : path || patio ? .3f : .6f + .25f * shade;
                 var habitat = PlantHabitat.Herbs(light, retention, Sample(id, "species"));
                 float scale = (.66f + .86f * Sample(id, "size")) * (road ? .78f : 1);
                 float need = .16f + .49f * Sample(id, "water");
-                plants.Add(new Plant(id, PlantKind.Weed, habitat, side*x, road ? 0 : paved ? curb : path ? curb+.13f : lawn,
+                float y = road ? 0 : paved ? curb : path ? curb+.13f : patio ? curb+.07f : lawn;
+                plants.Add(new Plant(id, PlantKind.Weed, habitat, side*x, y,
                     Z(z), 360 * Sample(id, "angle"), scale, scale * (.74f + Sample(id, "reach")),
                     delay, 4 + 18 * Sample(id, "duration"), need));
             }
@@ -119,7 +123,7 @@ namespace ProjectRuins.Simulation
                 Tree("side", 1, house+2.2f, sign*6.55f, 48, .62f);
                 Tree("walk", 0, 9.58f, sign*4.95f, 72, .29f);
                 if (sign != Math.Sign(lot.TreeZ))
-                    Tree("bed", 0, 14.3f, sign*3.3f, 14, .5f);
+                    Tree("bed", 0, 14.3f, sign*5.58f, 14, .5f);
 
                 void Tree(string zone, int index, float x, float z, float start, float retention)
                 {

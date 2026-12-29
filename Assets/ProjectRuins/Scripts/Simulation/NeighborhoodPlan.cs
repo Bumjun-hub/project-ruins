@@ -11,6 +11,11 @@ namespace ProjectRuins.Simulation
         public const float Fence = 11.25f;
         public const float TreeOffset = 3.7f;
         public float TreeZ => (Variant & 4) == 0 ? TreeOffset : -TreeOffset;
+        // House-local metres. West lots rotate by half a turn with their furniture.
+        public bool OnPatio(float x, float z, float margin = 0) =>
+            x >= -6.78f-margin && x <= -4.38f+margin &&
+            Math.Abs(z) >= 1.56f-margin && Math.Abs(z) <= 4.56f+margin && z*TreeZ < 0;
+
         public float Eaves => .45f + Floors * 3;
         public int Floors => 1 + (Variant & 1);
 
