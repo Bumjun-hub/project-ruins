@@ -9,7 +9,7 @@ EP.01~07은 각각 독립 실행과 촬영이 가능한 지역으로 제작한�
 | EP | 제목 | 지역과 주요 변화 | 진행 상태 |
 | --- | --- | --- | --- |
 | 01 | The Last Intersection | 중심 교차로 · 부식, 식생 확산, 건물 붕괴 | [Windows v0.2.0 공개](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.2.0) |
-| 02 | Silent Neighborhood | 북쪽 주택가 · 정원과 주택을 덮는 숲 | [주택가 독립판과 가로·세로 촬영](PLAY_GUIDE.md#주택가-촬영과-windows-빌드) · 로컬 검증 완료 |
+| 02 | Silent Neighborhood | 북쪽 주택가 · 정원과 주택을 덮는 숲 | [Windows v0.3.0 공개](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.3.0) |
 | 03 | Forgotten Highway | 남쪽 고속도로 · 도로 침식과 교량 붕괴 | 계획 |
 | 04 | Empty Mall | 동쪽 쇼핑몰 · 지붕 손상과 실내 식생 | 계획 |
 | 05 | The Last Station | 서쪽 기차역 · 열차 부식과 철로 침식 | 계획 |

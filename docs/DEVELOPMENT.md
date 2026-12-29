@@ -2,7 +2,13 @@
 
 [프로젝트 소개와 다운로드](../README.md) · [AI 활용 사례](#ai-활용-사례) · [구현과 검증](#구현과-검증) · [실행 방법](#실행-방법) · [향후 계획](#향후-계획)
 
-이 문서는 EP.01의 제작 과정과 단계별 검증 결과를 정리합니다. 시간과 기후에 따른 도시 변화는 창작을 위해 설계한 규칙입니다. README의 두 화면은 Seed 1707, 온대, 같은 카메라와 아침 조명으로 촬영했습니다.
+이 문서는 EP.01과 EP.02의 제작 과정과 단계별 검증 결과를 정리합니다. 시간과 기후에 따른 도시 변화는 창작을 위해 설계한 규칙입니다. README의 각 지역 전후 화면은 Seed 1707, 온대, 같은 카메라와 아침 조명으로 촬영했습니다.
+
+## EP.02 · Silent Neighborhood
+
+[Windows 데모 v0.3.0](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.3.0)에서는 주택 8채의 정원에서 시작한 식생이 울타리와 보도를 넘어 도로로 번집니다. [가로 영상](https://github.com/Bumjun-hub/project-ruins/releases/download/v0.3.0/ProjectRuins-EP02-Landscape-30s.mp4)의 **5~10초**에는 마당의 의자가 기울고, **16~23초**에는 지붕이 꺼지면서 서까래가 드러납니다.
+
+처음 촬영했을 때는 나무가 마당 가구와 겹치고 잎이 지붕을 가렸습니다. 식생이 자랄 수 있는 자리에서 포장된 마당을 빼고 카메라 위치를 조정했습니다. [검증 기록](TEST_PLAN.md#phase-25--ep02-주택-손상과-생활-흔적)과 [두 지역의 성능 비교](PERFORMANCE.md#phase-26--주택가와-교차로)에서 결과를 볼 수 있습니다.
 
 ## EP.01 · The Last Intersection
 
@@ -94,8 +100,8 @@ SUV를 요청할 때는 초기 상태와 시간에 따라 바뀌어야 할 부�
 
 1. Git LFS를 설치하고 저장소 루트에서 `git lfs pull`로 차량 FBX를 받습니다.
 2. Unity Hub에서 프로젝트를 [Unity 6000.7.0f1](../ProjectSettings/ProjectVersion.txt)로 엽니다. [패키지 설정](../Packages/manifest.json)은 URP 17.7.0, Input System 6.7.0을 사용합니다.
-3. **Tools → Project Ruins → Open or Create Last Intersection**에서 [교차로 씬](../Assets/ProjectRuins/Scenes/LastIntersection.unity)을 엽니다. 기본 Seed는 `1707`입니다.
-4. **Play**를 누르고 **Game** 뷰에서 아래 장면을 선택합니다.
+3. 주택가는 **Tools → Project Ruins → Open or Create Silent Neighborhood**에서 [독립 씬](PLAY_GUIDE.md#주택가에서-시작하기)을 엽니다. 교차로는 **Tools → Project Ruins → Open or Create Last Intersection**에서 [교차로 씬](../Assets/ProjectRuins/Scenes/LastIntersection.unity)을 엽니다. 기본 Seed는 `1707`입니다.
+4. **Play**를 누르고 **Game** 뷰에서 원하는 장면을 선택합니다. 아래는 교차로에서 시작할 때의 조작입니다.
 
 | 보고 싶은 장면 | 조작 |
 | --- | --- |
@@ -108,13 +114,12 @@ SUV를 요청할 때는 초기 상태와 시간에 따라 바뀌어야 할 부�
 
 ## 향후 계획
 
-### 일곱 지역을 하나의 도시로 · EP.02~08
+### 일곱 지역을 하나의 도시로 · EP.03~08
 
 EP.01~07은 각각 독립적으로 플레이하고 촬영할 수 있게 제작합니다. 새 지역을 만들 때마다 기존 지역과 연결해 보고, EP.08에서는 여섯 구간을 양방향으로 이동하면서 같은 시간과 기후를 공유하도록 설계했습니다.
 
 | 에피소드 | 지역과 연결 계획 | 관찰할 변화 |
 | --- | --- | --- |
-| EP.02 · Silent Neighborhood | 교차로 북쪽 주택가 | 정원과 주택을 덮는 숲 |
 | EP.03 · Forgotten Highway | 교차로 남쪽 고속도로 | 도로 침식과 교량 붕괴 |
 | EP.04 · Empty Mall | 교차로 동쪽 쇼핑몰 | 지붕 손상과 실내 식생 |
 | EP.05 · The Last Station | 교차로 서쪽 기차역 | 열차 부식과 철로를 뒤덮는 식생 |

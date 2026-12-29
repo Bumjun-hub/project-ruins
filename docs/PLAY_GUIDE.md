@@ -2,7 +2,7 @@
 
 [프로젝트 소개](../README.md) · [시각 비교 구도](VISUAL_GUIDE.md) · [검증 기록](TEST_PLAN.md)
 
-[Windows 데모 v0.2.0](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.2.0)은 Unity 설치 없이 실행할 수 있다. 소스에서 직접 실행할 때는 Git LFS로 차량 FBX를 먼저 받는다.
+[EP.02 주택가 v0.3.0](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.3.0)과 [EP.01 교차로 v0.2.0](https://github.com/Bumjun-hub/project-ruins/releases/tag/v0.2.0)은 Unity 설치 없이 각각 실행할 수 있다. 두 ZIP은 실행 파일 이름이 같으므로 다른 폴더에 푼다. 소스에서 직접 실행할 때는 Git LFS로 차량 FBX를 먼저 받는다.
 
 ## EP.01 — The Last Intersection
 
@@ -44,7 +44,7 @@ Last Intersection 씬을 열고 **Play**를 누른 다음 **Game** 뷰를 클릭
 
 ## EP.02 — Silent Neighborhood
 
-주택가 전용 Windows ZIP을 받았다면 모두 압축 해제한 뒤 **ProjectRuins.exe**를 실행한다. [Windows 조작표](EP02-Windows.txt)도 함께 들어 있다. Windows v0.2.0에는 EP.01과 기존 20m 시험 도로가 들어 있다.
+[주택가 전용 Windows ZIP](https://github.com/Bumjun-hub/project-ruins/releases/download/v0.3.0/ProjectRuins-EP02-Windows-x64.zip)을 모두 압축 해제한 뒤 **ProjectRuins.exe**를 실행한다. [Windows 조작표](EP02-Windows.txt)도 함께 들어 있다. [비교 자료 ZIP](https://github.com/Bumjun-hub/project-ruins/releases/download/v0.3.0/ProjectRuins-EP02-Media.zip)을 풀고 `EP02/Compare.html`을 열면 주택가의 시간과 기후에 따른 차이를 볼 수 있다. 교차로 왕복은 두 지역이 연결된 Unity 프로젝트에서 지원한다.
 
 ### 주택가에서 시작하기
 
